@@ -7,6 +7,7 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import {
   HashConsensus__Harness,
   OracleReportSanityChecker,
+  StakingModule__MockForKeyVerification,
   StakingRouter__MockForWithdrawalsOracle,
   TriggerableWithdrawalsBus__MockForWithdrawalsOracle,
   WithdrawalsOracle__Harness,
@@ -37,6 +38,8 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
   let oracleReportSanityChecker: OracleReportSanityChecker;
   let stakingRouter: StakingRouter__MockForWithdrawalsOracle;
   let triggerableWithdrawalsBus: TriggerableWithdrawalsBus__MockForWithdrawalsOracle;
+  let module1: StakingModule__MockForKeyVerification; // WC 0x01
+  let module5: StakingModule__MockForKeyVerification; // WC 0x02
 
   let oracleVersion: bigint;
 
@@ -82,6 +85,8 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
     oracleReportSanityChecker = deployed.oracleReportSanityChecker;
     stakingRouter = deployed.stakingRouter;
     triggerableWithdrawalsBus = deployed.triggerableWithdrawalsBus;
+    module1 = deployed.mockModules.module1;
+    module5 = deployed.mockModules.module5;
 
     await initWithdrawalsOracle({
       admin: admin.address,
@@ -248,6 +253,94 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
       });
     });
 
+    context("accepts only deposited keys", () => {
+      it("pass if keyIndex is the last deposited key", async () => {
+        await module5.setTotalDepositedValidators(3, 2);
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 5, nodeOpId: 3, keyIndex: 1, amount: 0n },
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.emit(oracle, "WithdrawalRequested")
+          .withArgs(5, 3, 1, makeMockPubkey(3, 1), 0n);
+      });
+
+      it("reverts if keyIndex equals the deposited keys count", async () => {
+        await module5.setTotalDepositedValidators(3, 2);
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 5, nodeOpId: 3, keyIndex: 2, amount: 0n },
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(0);
+      });
+
+      it("reverts if the node operator has no deposited keys", async () => {
+        await module5.setTotalDepositedValidators(3, 0);
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 5, nodeOpId: 3, keyIndex: 0, amount: 0n },
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(0);
+      });
+
+      it("checks the deposited keys of the record's node operator", async () => {
+        await module5.setTotalDepositedValidators(2, 10);
+        await module5.setTotalDepositedValidators(3, 1);
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 5, nodeOpId: 2, keyIndex: 5, amount: 0n }, // deposited for node operator 2
+          { moduleId: 5, nodeOpId: 3, keyIndex: 5, amount: 0n }, // not deposited for node operator 3
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(1);
+      });
+
+      it("checks the deposited keys of the record's module", async () => {
+        await module1.setTotalDepositedValidators(3, 10);
+        await module5.setTotalDepositedValidators(3, 1);
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 1, nodeOpId: 3, keyIndex: 5, amount: 0n }, // deposited in module 1
+          { moduleId: 5, nodeOpId: 3, keyIndex: 5, amount: 0n }, // not deposited in module 5
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(1);
+      });
+
+      it("reverts with the index of the first undeposited record", async () => {
+        await module5.setTotalDepositedValidators(3, 2);
+
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 5, nodeOpId: 3, keyIndex: 0, amount: 0n },
+          { moduleId: 5, nodeOpId: 3, keyIndex: 1, amount: 0n },
+          { moduleId: 5, nodeOpId: 3, keyIndex: 2, amount: 0n }, // not deposited
+          { moduleId: 5, nodeOpId: 3, keyIndex: 3, amount: 0n }, // not deposited
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(2);
+      });
+
+      it("reverts a partial withdrawal of an undeposited key", async () => {
+        await stakingRouter.setStakingModulePartialWithdrawalsAllowed(5, true);
+        await module5.setTotalDepositedValidators(3, 1);
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 5, nodeOpId: 3, keyIndex: 1, amount: 32n * GWEI_PER_ETH },
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(0);
+      });
+    });
+
     context("passes withdrawal intents to the bus", () => {
       // PWR first and module 5 again after module 1: no sorting, module cache is refreshed on every change
       const requests = [
@@ -371,7 +464,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
       expect(events.length).to.equal(requests.length);
       events.forEach((event, i) => {
         const { moduleId, nodeOpId, keyIndex, amount } = requests[i];
-        expect(event.args).to.deep.equal([moduleId, nodeOpId, makeMockPubkey(nodeOpId, keyIndex), amount]);
+        expect(event.args).to.deep.equal([moduleId, nodeOpId, keyIndex, makeMockPubkey(nodeOpId, keyIndex), amount]);
       });
     });
 

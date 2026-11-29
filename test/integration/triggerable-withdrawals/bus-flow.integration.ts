@@ -16,7 +16,7 @@ import { ether, impersonate, readWithdrawalRequests } from "lib";
 import { randomValidatorPubkey } from "lib/pdg";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
-  cmv2CreateOperatorWithKeys,
+  cmv2EnsureDepositedOperatorKeys,
   cmv2SuiteEnabled,
   drainWithdrawalRequestsQueue,
   ensureHashConsensusInitialEpoch,
@@ -24,7 +24,7 @@ import {
   ensureRoleFromAgent,
   fixedTriggerableWithdrawalsLimit,
   getCMv2ModuleId,
-  norSdvtAddOperatorKeys,
+  norEnsureDepositedOperatorKeys,
   reachConsensus,
   setTriggerableWithdrawalsConsumerLimits,
   updateOracleReportLimits,
@@ -285,16 +285,30 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
     it("queues a consensus report in its order, and the bus executes it as EIP-7002 requests", async () => {
       await processQueued();
 
+      // The WithdrawalsOracle accepts only deposited keys
+      const norKeys = await norEnsureDepositedOperatorKeys(ctx, ctx.contracts.nor, NOR_MODULE_ID, 2n);
+      const sdvtKeys = await norEnsureDepositedOperatorKeys(ctx, ctx.contracts.sdvt, SDVT_MODULE_ID, 1n, {
+        name: "bus-flow-sdvt",
+      });
+
+      // NOR, SDVT, NOR: the report order is kept across modules
       const requests: WithdrawalRequest[] = [
-        { moduleId: Number(NOR_MODULE_ID), nodeOpId: 0, keyIndex: 0, amount: 0n },
-        { moduleId: Number(SDVT_MODULE_ID), nodeOpId: 1, keyIndex: 2, amount: 0n },
-        { moduleId: Number(NOR_MODULE_ID), nodeOpId: 3, keyIndex: 5, amount: 0n },
+        { moduleId: Number(NOR_MODULE_ID), nodeOpId: norKeys.operatorId, keyIndex: norKeys.keyIndices[0], amount: 0n },
+        {
+          moduleId: Number(SDVT_MODULE_ID),
+          nodeOpId: sdvtKeys.operatorId,
+          keyIndex: sdvtKeys.keyIndices[0],
+          amount: 0n,
+        },
+        { moduleId: Number(NOR_MODULE_ID), nodeOpId: norKeys.operatorId, keyIndex: norKeys.keyIndices[1], amount: 0n },
       ];
       const pubkeys = await Promise.all(requests.map(pubkeyOf));
 
       const tx = submitReport(requests);
-      for (const [i, { moduleId, nodeOpId }] of requests.entries()) {
-        await expect(tx).to.emit(withdrawalsOracle, "WithdrawalRequested").withArgs(moduleId, nodeOpId, pubkeys[i], 0);
+      for (const [i, { moduleId, nodeOpId, keyIndex }] of requests.entries()) {
+        await expect(tx)
+          .to.emit(withdrawalsOracle, "WithdrawalRequested")
+          .withArgs(moduleId, nodeOpId, keyIndex, pubkeys[i], 0);
       }
       await expect(tx).to.emit(bus, "WithdrawalIntentsAdded").withArgs(anyValue, requests.length);
 
@@ -317,7 +331,18 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
     });
 
     it("rejects a partial withdrawal for a module without partial withdrawals", async () => {
-      const request = { moduleId: Number(NOR_MODULE_ID), nodeOpId: 0, keyIndex: 0, amount: GWEI_PER_ETH };
+      const { operatorId, keyIndices } = await norEnsureDepositedOperatorKeys(
+        ctx,
+        ctx.contracts.nor,
+        NOR_MODULE_ID,
+        1n,
+      );
+      const request = {
+        moduleId: Number(NOR_MODULE_ID),
+        nodeOpId: operatorId,
+        keyIndex: keyIndices[0],
+        amount: GWEI_PER_ETH,
+      };
 
       await expect(submitReport([request]))
         .to.be.revertedWithCustomError(withdrawalsOracle, "PartialWithdrawalsNotAllowed")
@@ -329,9 +354,8 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
       await processQueued();
 
       const moduleId = getCMv2ModuleId(ctx);
-      const { operatorId, keyIndices, pubkeys } = await cmv2CreateOperatorWithKeys(ctx, {
+      const { operatorId, keyIndices, pubkeys } = await cmv2EnsureDepositedOperatorKeys(ctx, 1n, {
         name: "bus-flow-pwr",
-        keysCount: 1n,
       });
       const amount = GWEI_PER_ETH;
 
@@ -339,7 +363,7 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
         submitReport([{ moduleId: Number(moduleId), nodeOpId: operatorId, keyIndex: keyIndices[0], amount }]),
       )
         .to.emit(withdrawalsOracle, "WithdrawalRequested")
-        .withArgs(moduleId, operatorId, pubkeys[0], amount);
+        .withArgs(moduleId, operatorId, keyIndices[0], pubkeys[0], amount);
 
       const fee = await withdrawalVault.getWithdrawalRequestFee();
       await expect(bus.connect(executor).processWithdrawalIntents(1, executor.address, { value: fee }))
@@ -361,7 +385,8 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
         await updateOracleReportLimits(ctx, { maxBalanceExitRequestedPerReportInEth: exitBalanceEth });
       }
 
-      // Distinct keys, so the WithdrawalsOracle reads every key cold, as in a real report
+      // Distinct deposited keys spread over the operators, so the WithdrawalsOracle reads every key and
+      // most operator summaries cold, as in a real report
       const operatorIds: bigint[] = [];
       for (let operatorId = 0n; operatorId < (await nor.getNodeOperatorsCount()); ++operatorId) {
         if (await nor.getNodeOperatorIsActive(operatorId)) operatorIds.push(operatorId);
@@ -369,12 +394,25 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
       const keysPerOperator = (maxRequests + BigInt(operatorIds.length) - 1n) / BigInt(operatorIds.length);
 
       const requests: WithdrawalRequest[] = [];
+      const usedOperatorIds: bigint[] = [];
       for (const operatorId of operatorIds) {
-        const keysCount = await nor.getTotalSigningKeyCount(operatorId);
-        if (keysCount < keysPerOperator) {
-          await norSdvtAddOperatorKeys(ctx, nor, { operatorId, keysToAdd: keysPerOperator - keysCount });
+        const { totalDepositedValidators } = await nor.getNodeOperator(operatorId, false);
+        const keysCount = totalDepositedValidators < keysPerOperator ? totalDepositedValidators : keysPerOperator;
+        if (keysCount > 0n) usedOperatorIds.push(operatorId);
+        for (let keyIndex = 0n; keyIndex < keysCount && requests.length < maxRequests; ++keyIndex) {
+          requests.push({ moduleId: Number(NOR_MODULE_ID), nodeOpId: operatorId, keyIndex, amount: 0n });
         }
-        for (let keyIndex = 0n; keyIndex < keysPerOperator && requests.length < maxRequests; ++keyIndex) {
+      }
+      // Too few deposited keys on the existing operators: deposit the rest to another operator
+      if (BigInt(requests.length) < maxRequests) {
+        const { operatorId, keyIndices } = await norEnsureDepositedOperatorKeys(
+          ctx,
+          nor,
+          NOR_MODULE_ID,
+          maxRequests - BigInt(requests.length),
+          { excludeOperatorIds: usedOperatorIds },
+        );
+        for (const keyIndex of keyIndices) {
           requests.push({ moduleId: Number(NOR_MODULE_ID), nodeOpId: operatorId, keyIndex, amount: 0n });
         }
       }
