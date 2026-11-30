@@ -20,10 +20,10 @@ activatedBalance = max(fundedPendingBalance - postPendingBalance, 0n);
 activatedBalanceLimit = appearedBalanceAllowance + 2048 ETH;
 ```
 
-The module-growth budget consists of activated balance, the annual soft rewards allowance calculated on `preValidatorsBalance + activatedBalance`, and the consolidation allowance:
+The module-growth budget consists of activated balance, the annual rewards allowance at the hard increase limit calculated on `preValidatorsBalance + activatedBalance`, and the consolidation allowance. The hard limit is used so that every aggregate increase the CL rebase check can accept, with or without the second opinion, also fits the module budget:
 
 ```ts
-moduleGrowthLimit = activatedBalance + annualSoftAllowance + consolidationAllowance;
+moduleGrowthLimit = activatedBalance + annualHardAllowance + consolidationAllowance;
 ```
 
 Only positive deltas of modules with a previous accounting baseline consume this budget:

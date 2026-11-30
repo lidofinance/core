@@ -2,7 +2,7 @@ import { ether } from "lib";
 
 import { DAY, HOUR, MAX_VALIDATOR_EFFECTIVE_BALANCE, ModuleBalanceFixtureSet, moduleReport } from "../lib";
 
-const ZERO_ANNUAL_SOFT_LIMIT = { annualCLRebaseIncreaseSoftBPLimit: 0n };
+const ZERO_ANNUAL_INCREASE_LIMITS = { annualCLRebaseIncreaseSoftBPLimit: 0n, annualCLRebaseIncreaseHardBPLimit: 0n };
 
 export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
   title: "current module-growth formula",
@@ -43,7 +43,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
       expected: {
         outcome: "accepted",
         formula: {
-          annualSoftAllowance: 273_972n,
+          annualHardAllowance: 547_945n,
           grossPositiveModuleDeltas: 0n,
         },
       },
@@ -51,7 +51,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
     {
       title: "funds activation from deposits and calculates rewards on the activated balance",
       rationale:
-        "Deposits join pending before activation, and the annual soft allowance uses validators plus activation.",
+        "Deposits join pending before activation, and the annual hard allowance uses validators plus activation.",
       limits: {
         consolidationEthAmountPerDayLimit: 0n,
       },
@@ -61,7 +61,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
           {
             moduleId: 1n,
             previousValidatorsBalance: ether("3600"),
-            postValidatorsBalance: ether("3651"),
+            postValidatorsBalance: ether("3652"),
           },
         ],
       }),
@@ -70,9 +70,9 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
         formula: {
           fundedPendingBalance: ether("50"),
           activatedBalance: ether("50"),
-          annualSoftAllowance: ether("1"),
-          grossPositiveModuleDeltas: ether("51"),
-          moduleGrowthLimit: ether("51"),
+          annualHardAllowance: ether("2"),
+          grossPositiveModuleDeltas: ether("52"),
+          moduleGrowthLimit: ether("52"),
         },
       },
     },
@@ -126,7 +126,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
       title: "allows period-limited activation while the remaining deposits stay pending",
       rationale: "Only consumed pending is activation; unactivated deposits remain in the bounded pending balance.",
       limits: {
-        ...ZERO_ANNUAL_SOFT_LIMIT,
+        ...ZERO_ANNUAL_INCREASE_LIMITS,
         consolidationEthAmountPerDayLimit: 0n,
       },
       report: moduleReport({
@@ -176,7 +176,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
     {
       title: "accepts redistribution exactly at the consolidation allowance",
       rationale: "A flat aggregate balance may move between modules up to the consolidation throughput budget.",
-      limits: ZERO_ANNUAL_SOFT_LIMIT,
+      limits: ZERO_ANNUAL_INCREASE_LIMITS,
       report: moduleReport({
         modules: [
           {
@@ -203,7 +203,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
     {
       title: "rejects redistribution one wei above the consolidation allowance",
       rationale: "Only positive module deltas count, even when another module offsets the increase.",
-      limits: ZERO_ANNUAL_SOFT_LIMIT,
+      limits: ZERO_ANNUAL_INCREASE_LIMITS,
       report: moduleReport({
         modules: [
           {
@@ -229,7 +229,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
     {
       title: "aggregates simultaneous positive deltas across modules",
       rationale: "Splitting growth across modules cannot bypass the shared gross-positive budget.",
-      limits: ZERO_ANNUAL_SOFT_LIMIT,
+      limits: ZERO_ANNUAL_INCREASE_LIMITS,
       report: moduleReport({
         modules: [
           {
@@ -261,7 +261,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
       title: "uses a one-hour allowance window when elapsed time is zero",
       rationale:
         "Scratch-deploy reports use the same bounded effective interval for appeared and consolidation limits.",
-      limits: ZERO_ANNUAL_SOFT_LIMIT,
+      limits: ZERO_ANNUAL_INCREASE_LIMITS,
       report: (() => {
         const appearedAllowance = (ether("100") * HOUR) / DAY;
         const consolidationAllowance = (ether("10") * HOUR) / DAY;
@@ -297,7 +297,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
     {
       title: "rejects activation one wei above the one-hour allowance",
       rationale: "The zero-elapsed fallback applies to the appeared limit as well as the consolidation limit.",
-      limits: ZERO_ANNUAL_SOFT_LIMIT,
+      limits: ZERO_ANNUAL_INCREASE_LIMITS,
       report: (() => {
         const activatedBalance = (ether("100") * HOUR) / DAY + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n;
 

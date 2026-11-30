@@ -421,6 +421,8 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     }
 
     /// @notice Checks per-module validators balances consistency and their deterministic growth budget, all in wei.
+    /// @dev The growth budget is activated balance, rewards up to the hard annual increase limit, and the
+    ///      consolidation allowance. It does not consult the second-opinion provider.
     function checkModuleAndCLBalancesChangeRates(
         uint256[] calldata _stakingModuleIdsWithUpdatedBalance,
         uint256[] calldata _validatorBalancesWeiByStakingModule,
@@ -636,7 +638,7 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
             activatedBalance +
             _calculateAnnualCLRebaseIncreaseLimit(
                 _checkParams.preCLValidatorsBalance + activatedBalance,
-                _limitsList.annualCLRebaseIncreaseSoftBPLimit,
+                _limitsList.annualCLRebaseIncreaseHardBPLimit,
                 result.effectiveTimeElapsed
             );
     }
@@ -662,6 +664,8 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
             activationCheckResult.effectiveTimeElapsed
         );
         // Positive module deltas include validator activations and ordinary CL rewards.
+        // The rewards allowance uses the hard annual increase limit, so every aggregate
+        // increase the CL rebase check can accept, with or without a second opinion, fits here.
         // Consolidations may move additional balance between modules, so their throughput
         // allowance is added separately.
         uint256 totalPositiveModuleDeltasLimit =
