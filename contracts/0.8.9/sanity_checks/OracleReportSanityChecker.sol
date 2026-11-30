@@ -664,8 +664,9 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
             activationCheckResult.effectiveTimeElapsed
         );
         // Positive module deltas include validator activations and ordinary CL rewards.
-        // The rewards allowance uses the hard annual increase limit, so every aggregate
-        // increase the CL rebase check can accept, with or without a second opinion, fits here.
+        // The rewards allowance uses the hard annual increase limit. The aggregate CL rebase check
+        // alone decides when an increase needs the second opinion, so this budget must accept every
+        // increase inside that range.
         // Consolidations may move additional balance between modules, so their throughput
         // allowance is added separately.
         uint256 totalPositiveModuleDeltasLimit =

@@ -558,8 +558,9 @@ describe("Integration: Accounting", () => {
 
     // `report()` submits the raw post-vs-pre CL delta. In this seeded scenario the
     // seeded pending baseline is activated inside the same report, while migrated
-    // pending remains pending. The raw boundary is the safety-cap component
-    // computed from the post-activation validators base.
+    // pending remains pending. The raw boundary is the aggregate soft increase
+    // allowance on the post-activation validators base. The module budget uses
+    // the hard limit, so it is not the binding bound here.
     let rebaseAmount =
       ((clValidatorsBalanceAtLastReport + activatedPendingBalance) * annualCLRebaseIncreaseSoftBPLimit * timeElapsed) /
       (365n * ONE_DAY) /

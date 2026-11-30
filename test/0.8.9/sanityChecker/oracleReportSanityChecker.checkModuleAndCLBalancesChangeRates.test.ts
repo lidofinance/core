@@ -143,15 +143,15 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
       .withArgs(0n, moduleGrowth);
   });
 
-  it("allows gross growth concentrated in one module up to the hard annual allowance, not the soft one", async () => {
+  it("allows gross growth concentrated in one module up to the hard annual allowance", async () => {
     const { admin, checker, seedPreviousBalances } = await loadFixture(deployFixture);
     const preModuleBalance = ether("500");
     const preValidators = ether("1000");
     const softRewardsAllowance =
       (preValidators * limits.annualCLRebaseIncreaseSoftBPLimit) / (TOTAL_BASIS_POINTS * DAYS_PER_YEAR);
-    const normalRewardsAllowance =
+    const hardRewardsAllowance =
       (preValidators * limits.annualCLRebaseIncreaseHardBPLimit) / (TOTAL_BASIS_POINTS * DAYS_PER_YEAR);
-    expect(normalRewardsAllowance).to.be.gt(softRewardsAllowance);
+    expect(hardRewardsAllowance).to.be.gt(softRewardsAllowance);
     const consolidationRole = await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE();
     await checker.connect(admin).grantRole(consolidationRole, admin.address);
     await checker.connect(admin).setConsolidationEthAmountPerDayLimit(0n);
@@ -160,7 +160,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance - normalRewardsAllowance, preModuleBalance + normalRewardsAllowance],
+        [preModuleBalance - hardRewardsAllowance, preModuleBalance + hardRewardsAllowance],
         preValidators,
         0n,
         preValidators,
@@ -173,7 +173,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance - normalRewardsAllowance - 1n, preModuleBalance + normalRewardsAllowance + 1n],
+        [preModuleBalance - hardRewardsAllowance - 1n, preModuleBalance + hardRewardsAllowance + 1n],
         preValidators,
         0n,
         preValidators,
@@ -183,7 +183,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
       ),
     )
       .to.be.revertedWithCustomError(checker, "IncorrectTotalModuleValidatorsBalanceIncrease")
-      .withArgs(normalRewardsAllowance, normalRewardsAllowance + 1n);
+      .withArgs(hardRewardsAllowance, hardRewardsAllowance + 1n);
   });
 
   it("enforces module growth on the first check when stored accounting is available", async () => {

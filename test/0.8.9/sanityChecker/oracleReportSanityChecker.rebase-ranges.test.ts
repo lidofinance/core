@@ -502,7 +502,7 @@ describe("OracleReportSanityChecker: CL rebase ranges", () => {
     ).not.to.be.reverted;
   });
 
-  it("sizes the module rewards budget by the hard increase limit so attested growth above soft is not blocked", async () => {
+  it("bounds the module rewards budget by the hard increase limit without a second opinion", async () => {
     const fixture = await deployFixture();
     const preCLBalance = ether("1000");
     await fixture.stakingRouter.mock__registerStakingModule(1n);
@@ -527,7 +527,7 @@ describe("OracleReportSanityChecker: CL rebase ranges", () => {
         ONE_DAY,
       );
 
-    // Between soft and hard the aggregate check needs the committee; the module budget does not.
+    // Between soft and hard, the aggregate check needs the committee. The module budget does not.
     await expect(checkModules(preCLBalance + softIncrease + 1n)).not.to.be.reverted;
     await expect(checkModules(preCLBalance + hardIncrease)).not.to.be.reverted;
     await expect(checkModules(preCLBalance + hardIncrease + 1n))
