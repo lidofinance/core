@@ -323,7 +323,7 @@ describe.skip("Integration: TopUp Flow (DSM -> StakingRouter -> Real CMv2)", () 
       const [stranger] = await ethers.getSigners();
 
       await expect(topUp(singleKey(0), [TOP_UP_PER_KEY], stranger))
-        .to.be.revertedWithCustomError(dsm, "NotATopUpDepositor")
+        .to.be.revertedWithCustomError(dsm, "NotTopUpDepositor")
         .withArgs(stranger.address);
     });
 

@@ -1330,7 +1330,7 @@ describe("DepositSecurityModule.sol", () => {
       expect(await dsm.getTopUpDepositor()).to.equal(ZeroAddress);
 
       for (const caller of [admin, stranger, topUpDepositor]) {
-        await expect(topUp(caller)).to.be.revertedWithCustomError(dsm, "NotATopUpDepositor").withArgs(caller.address);
+        await expect(topUp(caller)).to.be.revertedWithCustomError(dsm, "NotTopUpDepositor").withArgs(caller.address);
       }
     });
 
@@ -1341,7 +1341,7 @@ describe("DepositSecurityModule.sol", () => {
 
       it("Reverts if called by not the top-up depositor", async () => {
         for (const caller of [admin, stranger]) {
-          await expect(topUp(caller)).to.be.revertedWithCustomError(dsm, "NotATopUpDepositor").withArgs(caller.address);
+          await expect(topUp(caller)).to.be.revertedWithCustomError(dsm, "NotTopUpDepositor").withArgs(caller.address);
         }
       });
 
@@ -1349,7 +1349,7 @@ describe("DepositSecurityModule.sol", () => {
         await dsm.setTopUpDepositor(stranger);
 
         await expect(topUp(topUpDepositor))
-          .to.be.revertedWithCustomError(dsm, "NotATopUpDepositor")
+          .to.be.revertedWithCustomError(dsm, "NotTopUpDepositor")
           .withArgs(topUpDepositor.address);
         await expect(topUp(stranger)).to.emit(stakingRouter, "StakingModuleToppedUp");
       });
@@ -1364,7 +1364,7 @@ describe("DepositSecurityModule.sol", () => {
         await pauseByGuardian();
 
         await expect(topUp(stranger))
-          .to.be.revertedWithCustomError(dsm, "NotATopUpDepositor")
+          .to.be.revertedWithCustomError(dsm, "NotTopUpDepositor")
           .withArgs(stranger.address);
       });
 

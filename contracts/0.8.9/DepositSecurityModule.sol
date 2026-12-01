@@ -74,7 +74,7 @@ contract DepositSecurityModule {
     error UnvetUnexpectedBlockHash();
     error NotAGuardian(address addr);
     error ZeroParameter(string parameter);
-    error NotATopUpDepositor(address caller);
+    error NotTopUpDepositor(address caller);
 
     /// @notice Represents the code version to help distinguish contract interfaces.
     uint256 public constant VERSION = 6;
@@ -551,7 +551,7 @@ contract DepositSecurityModule {
         uint256[] calldata operatorIds,
         uint256[] calldata topUpLimits
     ) external {
-        if (msg.sender != topUpDepositor) revert NotATopUpDepositor(msg.sender);
+        if (msg.sender != topUpDepositor) revert NotTopUpDepositor(msg.sender);
         if (isDepositsPaused) revert DepositsArePaused();
         if (!_isMinDepositDistancePassed(stakingModuleId)) revert DepositTooFrequent();
 
