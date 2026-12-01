@@ -12,6 +12,10 @@ contract StakingModule__MockForKeyVerification {
     // Storage: nodeOpId => keyIndex => pubkey (48 bytes)
     mapping(uint256 => mapping(uint256 => bytes)) private _keys;
 
+    // Storage: nodeOpId => totalDepositedValidators, used only when set for the node operator
+    mapping(uint256 => uint256) private _totalDeposited;
+    mapping(uint256 => bool) private _totalDepositedSet;
+
     /// @notice Configure a signing key for testing
     /// @param nodeOpId Node operator ID
     /// @param keyIndex Key index
@@ -19,6 +23,35 @@ contract StakingModule__MockForKeyVerification {
     function setSigningKey(uint256 nodeOpId, uint256 keyIndex, bytes calldata pubkey) external {
         require(pubkey.length == 48, "Invalid pubkey length");
         _keys[nodeOpId][keyIndex] = pubkey;
+    }
+
+    /// @notice Configure the deposited keys count of a node operator
+    /// @dev Until it is set, every key of the node operator counts as deposited
+    function setTotalDepositedValidators(uint256 nodeOpId, uint256 totalDeposited) external {
+        _totalDeposited[nodeOpId] = totalDeposited;
+        _totalDepositedSet[nodeOpId] = true;
+    }
+
+    /// @notice IStakingModule interface: only `totalDepositedValidators` is meaningful
+    function getNodeOperatorSummary(
+        uint256 _nodeOperatorId
+    )
+        external
+        view
+        returns (
+            uint256 targetLimitMode,
+            uint256 targetValidatorsCount,
+            uint256 stuckValidatorsCount,
+            uint256 refundedValidatorsCount,
+            uint256 stuckPenaltyEndTimestamp,
+            uint256 totalExitedValidators,
+            uint256 totalDepositedValidators,
+            uint256 depositableValidatorsCount
+        )
+    {
+        totalDepositedValidators = _totalDepositedSet[_nodeOperatorId]
+            ? _totalDeposited[_nodeOperatorId]
+            : type(uint256).max;
     }
 
     /// @notice Legacy interface (NOR, SDVT): getSigningKeys returns pubkeys, signatures, and used flags
