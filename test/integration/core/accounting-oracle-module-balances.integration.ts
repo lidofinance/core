@@ -335,7 +335,7 @@ describe("Integration: AccountingOracle module balances sanity", () => {
     expect(totalPendingBalanceBeforeGwei).to.be.gt(0n);
 
     const { reportTimeElapsed } = await getNextReportContext(ctx);
-    const { annualCLRebaseIncreaseSoftBPLimit, consolidationEthAmountPerDayLimit } =
+    const { annualCLRebaseIncreaseSoftBPLimit, annualCLRebaseIncreaseHardBPLimit, consolidationEthAmountPerDayLimit } =
       await oracleReportSanityChecker.getOracleReportLimits();
     const allowedValidatorsGrowthGwei =
       (totalValidatorsBalanceBeforeGwei * annualCLRebaseIncreaseSoftBPLimit * reportTimeElapsed) /
@@ -344,7 +344,7 @@ describe("Integration: AccountingOracle module balances sanity", () => {
     const excessiveValidatorsGrowthWei = excessiveValidatorsGrowthGwei * ONE_GWEI;
     const moduleRewardsAllowanceWei =
       (balanceStatsBeforeReport.clValidatorsBalanceAtLastReport *
-        annualCLRebaseIncreaseSoftBPLimit *
+        annualCLRebaseIncreaseHardBPLimit *
         reportTimeElapsed) /
       (SECONDS_PER_YEAR * MAX_BASIS_POINTS);
     const residualModuleGrowthWei = excessiveValidatorsGrowthWei - moduleRewardsAllowanceWei;

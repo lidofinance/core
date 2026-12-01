@@ -52,7 +52,7 @@ export type ModuleBalanceFormula = {
   activatedBalance: bigint;
   appearedBalanceAllowance: bigint;
   activatedBalanceLimit: bigint;
-  annualSoftAllowance: bigint;
+  annualHardAllowance: bigint;
   consolidationAllowance: bigint;
   grossPositiveModuleDeltas: bigint;
   moduleGrowthLimit: bigint;
@@ -120,9 +120,9 @@ export const calcModuleBalanceFormula = (
   const appearedBalanceAllowance = (ether(limits.appearedEthAmountPerDayLimit.toString()) * effectiveTimeElapsed) / DAY;
   const activatedBalanceLimit = appearedBalanceAllowance + MAX_VALIDATOR_EFFECTIVE_BALANCE;
   const annualAllowanceBase = report.preCLValidatorsBalance + activatedBalance;
-  const annualSoftAllowance =
+  const annualHardAllowance =
     ((annualAllowanceBase === 0n ? DEFAULT_CL_BALANCE : annualAllowanceBase) *
-      limits.annualCLRebaseIncreaseSoftBPLimit *
+      limits.annualCLRebaseIncreaseHardBPLimit *
       effectiveTimeElapsed) /
     ANNUAL_BALANCE_INCREASE_DENOMINATOR;
   const consolidationAllowance =
@@ -140,9 +140,9 @@ export const calcModuleBalanceFormula = (
     activatedBalance,
     appearedBalanceAllowance,
     activatedBalanceLimit,
-    annualSoftAllowance,
+    annualHardAllowance,
     consolidationAllowance,
     grossPositiveModuleDeltas,
-    moduleGrowthLimit: activatedBalance + annualSoftAllowance + consolidationAllowance,
+    moduleGrowthLimit: activatedBalance + annualHardAllowance + consolidationAllowance,
   };
 };
