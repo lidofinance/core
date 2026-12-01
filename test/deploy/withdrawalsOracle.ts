@@ -142,6 +142,12 @@ export async function deployWithdrawalsOracle(
   const mockModule5 = await ethers.deployContract("StakingModule__MockForKeyVerification");
   const mockModule7 = await ethers.deployContract("StakingModule__MockForKeyVerification");
 
+  // Modules 1 and 2 answer like NOR and SDVT (the `used` flag marks a deposited key),
+  // modules 3, 4, 5 and 7 like CSM and CuratedV2 (`getNodeOperatorTotalDepositedKeys`)
+  for (const mockModule of [mockModule3, mockModule4, mockModule5, mockModule7]) {
+    await mockModule.setNewInterface(true);
+  }
+
   await stakingRouter.setStakingModuleAddress(1, await mockModule1.getAddress());
   await stakingRouter.setStakingModuleAddress(2, await mockModule2.getAddress());
   await stakingRouter.setStakingModuleAddress(3, await mockModule3.getAddress());

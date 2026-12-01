@@ -16,6 +16,14 @@ contract StakingModule__MockForKeyVerification {
     mapping(uint256 => uint256) private _totalDeposited;
     mapping(uint256 => bool) private _totalDepositedSet;
 
+    // When set, getSigningKeys returns only pubkeys, as the new modules (CSM, CuratedV2) do
+    bool private _newInterface;
+
+    /// @notice Switch between the legacy (NOR, SDVT) and the new (CSM, CuratedV2) `getSigningKeys` return shape
+    function setNewInterface(bool newInterface) external {
+        _newInterface = newInterface;
+    }
+
     /// @notice Configure a signing key for testing
     /// @param nodeOpId Node operator ID
     /// @param keyIndex Key index
@@ -32,35 +40,19 @@ contract StakingModule__MockForKeyVerification {
         _totalDepositedSet[nodeOpId] = true;
     }
 
-    /// @notice IStakingModule interface: only `totalDepositedValidators` is meaningful
-    function getNodeOperatorSummary(
-        uint256 _nodeOperatorId
-    )
-        external
-        view
-        returns (
-            uint256 targetLimitMode,
-            uint256 targetValidatorsCount,
-            uint256 stuckValidatorsCount,
-            uint256 refundedValidatorsCount,
-            uint256 stuckPenaltyEndTimestamp,
-            uint256 totalExitedValidators,
-            uint256 totalDepositedValidators,
-            uint256 depositableValidatorsCount
-        )
-    {
-        totalDepositedValidators = _totalDepositedSet[_nodeOperatorId]
-            ? _totalDeposited[_nodeOperatorId]
-            : type(uint256).max;
+    /// @notice New module interface (CSM, CuratedV2): number of the node operator's deposited keys
+    function getNodeOperatorTotalDepositedKeys(uint256 _nodeOperatorId) public view returns (uint256) {
+        return _totalDepositedSet[_nodeOperatorId] ? _totalDeposited[_nodeOperatorId] : type(uint256).max;
     }
 
-    /// @notice Legacy interface (NOR, SDVT): getSigningKeys returns pubkeys, signatures, and used flags
+    /// @notice Legacy interface (NOR, SDVT): getSigningKeys returns pubkeys, signatures, and used flags.
+    ///         After `setNewInterface(true)` it returns only pubkeys, as CSM and CuratedV2 do.
     /// @param _nodeOperatorId Node operator ID
     /// @param _offset Key index to start from
     /// @param _limit Number of keys to return
     /// @return pubkeys Concatenated public keys (48 bytes each)
     /// @return signatures Empty (not needed for exit verification)
-    /// @return used Empty (not needed for exit verification)
+    /// @return used `true` for a deposited key
     function getSigningKeys(
         uint256 _nodeOperatorId,
         uint256 _offset,
@@ -83,8 +75,16 @@ contract StakingModule__MockForKeyVerification {
             }
         }
 
+        if (_newInterface) {
+            bytes memory encoded = abi.encode(key);
+            assembly {
+                return(add(encoded, 32), mload(encoded))
+            }
+        }
+
         pubkeys = key;
         signatures = new bytes(0);
         used = new bool[](1);
+        used[0] = _offset < getNodeOperatorTotalDepositedKeys(_nodeOperatorId);
     }
 }

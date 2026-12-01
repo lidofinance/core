@@ -254,6 +254,8 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
     });
 
     context("accepts only deposited keys", () => {
+      // Module 5 answers like CSM and CuratedV2 (`getNodeOperatorTotalDepositedKeys`),
+      // module 1 like NOR and SDVT (the `used` flag of `getSigningKeys`)
       it("pass if keyIndex is the last deposited key", async () => {
         await module5.setTotalDepositedValidators(3, 2);
         const { reportData } = await prepareReportAndSubmitHash([
@@ -338,6 +340,29 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
           .withArgs(0);
+      });
+
+      it("legacy module: pass if the used flag marks the key as deposited", async () => {
+        await module1.setTotalDepositedValidators(3, 2);
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 1, nodeOpId: 3, keyIndex: 1, amount: 0n },
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.emit(oracle, "WithdrawalRequested")
+          .withArgs(1, 3, 1, makeMockPubkey(3, 1), 0n);
+      });
+
+      it("legacy module: reverts if the used flag is not set", async () => {
+        await module1.setTotalDepositedValidators(3, 2);
+        const { reportData } = await prepareReportAndSubmitHash([
+          { moduleId: 1, nodeOpId: 3, keyIndex: 0, amount: 0n },
+          { moduleId: 1, nodeOpId: 3, keyIndex: 2, amount: 0n }, // not deposited
+        ]);
+
+        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(1);
       });
     });
 

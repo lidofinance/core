@@ -125,5 +125,56 @@ describe("WithdrawalsOracle.sol:edge coverage", () => {
       expect(intents.length).to.equal(1);
       expect(intents[0].pubkey).to.equal(PUBKEY_AA);
     });
+
+    context("legacy return data", () => {
+      // `(bytes pubkeys, bytes signatures, bool[] used)`, as NOR and SDVT return it
+      const legacyData = (used: boolean[]) =>
+        ethers.AbiCoder.defaultAbiCoder().encode(["bytes", "bytes", "bool[]"], [PUBKEY_AA, "0x", used]);
+      // Replaces the ABI word at `index`
+      const setWord = (data: string, index: number, value: bigint) =>
+        data.slice(0, 2 + index * 64) + ethers.toBeHex(value, 32).slice(2) + data.slice(2 + (index + 1) * 64);
+
+      beforeEach(async () => await badModule.setRaw(true));
+
+      it("accepts a key with the used flag set", async () => {
+        await badModule.setReturned(legacyData([true]));
+
+        const [intents] = await oracle.processWithdrawalRequests.staticCall(fwr(BAD_MODULE_ID));
+        expect(intents[0].pubkey).to.equal(PUBKEY_AA);
+      });
+
+      it("rejects a key without the used flag", async () => {
+        await badModule.setReturned(legacyData([false]));
+
+        await expect(oracle.processWithdrawalRequests(fwr(BAD_MODULE_ID)))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(0);
+      });
+
+      it("rejects data with more than one used flag", async () => {
+        await badModule.setReturned(legacyData([true, true]));
+
+        await expect(oracle.processWithdrawalRequests(fwr(BAD_MODULE_ID)))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(0);
+      });
+
+      it("rejects a used flag other than 1", async () => {
+        const data = legacyData([true]);
+        await badModule.setReturned(setWord(data, (data.length - 2) / 64 - 1, 2n)); // used[0] is the last word
+
+        await expect(oracle.processWithdrawalRequests(fwr(BAD_MODULE_ID)))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(0);
+      });
+
+      it("rejects a used offset outside the data", async () => {
+        await badModule.setReturned(setWord(legacyData([true]), 2, 0x1000n)); // the third head word
+
+        await expect(oracle.processWithdrawalRequests(fwr(BAD_MODULE_ID)))
+          .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
+          .withArgs(0);
+      });
+    });
   });
 });

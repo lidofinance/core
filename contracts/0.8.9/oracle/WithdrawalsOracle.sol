@@ -15,30 +15,21 @@ import {BaseOracle} from "./BaseOracle.sol";
 /// @notice New interface for staking modules (CSM, CuratedV2)
 /// @dev Returns only pubkeys
 interface IUnifiedStakingModule {
-    /// @dev It also works for legacy staking modules (NOR, SDVT) where `getSigningKeys` returns different
-    ///      tuple `(bytes memory pubkeys, bytes memory signatures, bool[] memory used)`.
-    ///      The trick: `abi.decode(returndata, (bytes))` will decode only the first tuple element.
-    ///      This is safe as long as the first returned value really is `bytes pubkeys` in that position.
+    /// @dev Legacy staking modules (NOR, SDVT) answer the same call with a different tuple:
+    ///      `(bytes memory pubkeys, bytes memory signatures, bool[] memory used)`, where `used` marks
+    ///      the deposited keys. The WithdrawalsOracle tells the two return shapes apart, see `_getKey`.
     function getSigningKeys(
         uint256 nodeOperatorId,
         uint256 startIndex,
         uint256 keysCount
     ) external view returns (bytes memory);
 
-    /// @dev Same signature in all staking modules (NOR, SDVT, CSM, CuratedV2), see `IStakingModule`
-    function getNodeOperatorSummary(uint256 nodeOperatorId)
+    /// @dev Number of the node operator's deposited keys: keys `[0, totalDepositedKeys)` are deposited.
+    ///      Legacy staking modules do not have it: they report a deposited key through its `used` flag.
+    function getNodeOperatorTotalDepositedKeys(uint256 nodeOperatorId)
         external
         view
-        returns (
-            uint256 targetLimitMode,
-            uint256 targetValidatorsCount,
-            uint256 stuckValidatorsCount,
-            uint256 refundedValidatorsCount,
-            uint256 stuckPenaltyEndTimestamp,
-            uint256 totalExitedValidators,
-            uint256 totalDepositedValidators,
-            uint256 depositableValidatorsCount
-        );
+        returns (uint256 totalDepositedKeys);
 }
 
 interface IStakingRouter {
@@ -207,6 +198,10 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
 
     uint256 internal constant PUBLIC_KEY_LENGTH = 48;
 
+    /// @dev First ABI offset in the `getSigningKeys` return data of a legacy staking module: the head of
+    ///      `(bytes, bytes, bool[])` takes three words. A new module returns one `bytes`, so its offset is 0x20.
+    uint256 internal constant LEGACY_SIGNING_KEYS_HEAD_LENGTH = 0x60;
+
     ILidoLocator public immutable LOCATOR;
 
     /// @notice Maximum number of records in a single report
@@ -324,7 +319,8 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     ///
     ///  `amount == 0` is a full withdrawal request (FWR), `amount > 0` is a partial
     /// withdrawal request (PWR). The validator pubkey is read from the staking module by `keyIndex`;
-    /// the key must be deposited: `keyIndex` is below the node operator's `totalDepositedValidators`.
+    /// the key must be deposited: its `used` flag is set in a legacy module (NOR, SDVT), and `keyIndex`
+    /// is below `getNodeOperatorTotalDepositedKeys` in a new module (CSM, CuratedV2).
     /// All records are tightly packed into a byte array without any separator or padding.
     /// Records are not sorted: their order is the execution priority and is kept in the
     /// TriggerableWithdrawalsBus queue.
@@ -582,6 +578,10 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      * @notice Returns the deposited validator pubkey registered in the staking module
      * @dev `getSigningKeys` also returns keys that were added but never deposited. A deposited key cannot be
      *      removed or replaced, so only it ties the pubkey to the module and node operator of the record.
+     *      A legacy module (NOR, SDVT) returns `(pubkeys, signatures, used)`, and the `used` flag of the key
+     *      says whether it is deposited, so the check needs no other call. A new module (CSM, CuratedV2)
+     *      returns only `pubkeys`, and the key is checked against `getNodeOperatorTotalDepositedKeys`, which
+     *      reads the same node operator slot as `getSigningKeys`.
      * @param moduleAddress Staking module address
      * @param nodeOpId Node operator ID
      * @param keyIndex Index of the node operator's key in the module
@@ -594,22 +594,79 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
         uint256 keyIndex,
         uint256 recordIndex
     ) internal view returns (bytes memory pubkey) {
-        (, , , , , , uint256 totalDepositedValidators, ) =
-            IUnifiedStakingModule(moduleAddress).getNodeOperatorSummary(nodeOpId);
-        if (keyIndex >= totalDepositedValidators) {
-            revert KeyNotDeposited(recordIndex);
-        }
-
-        pubkey = IUnifiedStakingModule(moduleAddress)
-            .getSigningKeys(
+        (bool success, bytes memory returnData) = moduleAddress.staticcall(
+            abi.encodeWithSelector(
+                IUnifiedStakingModule.getSigningKeys.selector,
                 nodeOpId,
                 keyIndex, // startIndex
                 1 // keysCount: get only 1 key
-            );
+            )
+        );
+        if (!success) {
+            // bubble up the module's revert data
+            assembly {
+                revert(add(returnData, 32), mload(returnData))
+            }
+        }
+
+        // `bytes pubkeys` is the first returned value in both shapes
+        pubkey = abi.decode(returnData, (bytes));
+
+        bool deposited = _isLegacySigningKeysData(returnData)
+            ? _isLegacyKeyUsed(returnData)
+            : keyIndex < IUnifiedStakingModule(moduleAddress).getNodeOperatorTotalDepositedKeys(nodeOpId);
+
+        if (!deposited) {
+            revert KeyNotDeposited(recordIndex);
+        }
 
         if (pubkey.length != PUBLIC_KEY_LENGTH) {
             revert InvalidRetrievedKeyLength();
         }
+    }
+
+    /**
+     * @notice Tells whether `getSigningKeys` return data has the legacy shape `(bytes, bytes, bool[])`
+     * @dev The first ABI word is the offset of the first returned value: 0x60 after the three-word head of the
+     *      legacy tuple, 0x20 after the one-word head of a single `bytes`.
+     * @param returnData Return data of `getSigningKeys`
+     */
+    function _isLegacySigningKeysData(bytes memory returnData) internal pure returns (bool) {
+        if (returnData.length < 32) return false;
+
+        uint256 firstOffset;
+        assembly {
+            firstOffset := mload(add(returnData, 32))
+        }
+        return firstOffset == LEGACY_SIGNING_KEYS_HEAD_LENGTH;
+    }
+
+    /**
+     * @notice Reads the `used` flag of the only key in legacy `getSigningKeys` return data
+     * @dev The data is `(bytes pubkeys, bytes signatures, bool[] used)`. The flag is read in place, so the
+     *      signature is not copied. Data that does not hold exactly one flag counts as not deposited.
+     * @param returnData Return data of `getSigningKeys` with the legacy shape
+     */
+    function _isLegacyKeyUsed(bytes memory returnData) internal pure returns (bool) {
+        uint256 dataLength = returnData.length;
+        if (dataLength < LEGACY_SIGNING_KEYS_HEAD_LENGTH) return false;
+
+        uint256 usedOffset;
+        assembly {
+            // the third head word is the offset of `used`
+            usedOffset := mload(add(returnData, 96))
+        }
+        // `used` must hold its length word and one element
+        if (usedOffset > dataLength || dataLength - usedOffset < 64) return false;
+
+        uint256 usedLength;
+        uint256 usedFlag;
+        assembly {
+            let usedPtr := add(add(returnData, 32), usedOffset)
+            usedLength := mload(usedPtr)
+            usedFlag := mload(add(usedPtr, 32))
+        }
+        return usedLength == 1 && usedFlag == 1;
     }
 
     function _getMaxEffectiveBalanceWeights() internal view returns (uint16 maxEBWeightType1, uint16 maxEBWeightType2) {

@@ -7,28 +7,20 @@ pragma solidity 0.8.9;
 contract StakingModule__MockBadKeys {
     bytes private _returned;
 
+    bool private _raw;
+
     function setReturned(bytes calldata data) external {
         _returned = data;
     }
 
+    /// @notice Return the configured data as the whole return data, without encoding it as `bytes`
+    function setRaw(bool raw) external {
+        _raw = raw;
+    }
+
     /// @dev Every key counts as deposited
-    function getNodeOperatorSummary(
-        uint256 /* nodeOpId */
-    )
-        external
-        pure
-        returns (
-            uint256 targetLimitMode,
-            uint256 targetValidatorsCount,
-            uint256 stuckValidatorsCount,
-            uint256 refundedValidatorsCount,
-            uint256 stuckPenaltyEndTimestamp,
-            uint256 totalExitedValidators,
-            uint256 totalDepositedValidators,
-            uint256 depositableValidatorsCount
-        )
-    {
-        totalDepositedValidators = type(uint256).max;
+    function getNodeOperatorTotalDepositedKeys(uint256 /* nodeOpId */) external pure returns (uint256) {
+        return type(uint256).max;
     }
 
     function getSigningKeys(
@@ -36,6 +28,12 @@ contract StakingModule__MockBadKeys {
         uint256 /* startIndex */,
         uint256 /* keysCount */
     ) external view returns (bytes memory) {
+        if (_raw) {
+            bytes memory data = _returned;
+            assembly {
+                return(add(data, 32), mload(data))
+            }
+        }
         return _returned;
     }
 }
