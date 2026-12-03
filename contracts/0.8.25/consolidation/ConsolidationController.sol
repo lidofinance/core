@@ -20,6 +20,7 @@ interface IStakingRouter {
  * @dev Minimal interface of a staking module built on BaseModule (CSM, CSM 0x02, CMv2).
  *      Not the legacy NOR/SDVT interface: `getSigningKeys` returns only the pubkeys
  *      and the module exposes `getNodeOperatorOwner`.
+ *      `getNodeOperatorTotalDepositedKeys` comes with the staking-modules phase-2 upgrade.
  */
 interface IBaseModule {
     function getNodeOperatorOwner(uint256 nodeOperatorId) external view returns (address);
@@ -30,21 +31,8 @@ interface IBaseModule {
         uint256 keysCount
     ) external view returns (bytes memory);
 
-    function getNodeOperatorSummary(
-        uint256 _nodeOperatorId
-    )
-        external
-        view
-        returns (
-            uint256 targetLimitMode,
-            uint256 targetValidatorsCount,
-            uint256 stuckValidatorsCount,
-            uint256 refundedValidatorsCount,
-            uint256 stuckPenaltyEndTimestamp,
-            uint256 totalExitedValidators,
-            uint256 totalDepositedValidators,
-            uint256 depositableValidatorsCount
-        );
+    /// @dev Keys `[0, totalDepositedKeys)` of the node operator are deposited
+    function getNodeOperatorTotalDepositedKeys(uint256 nodeOperatorId) external view returns (uint256);
 }
 
 /**
@@ -327,7 +315,7 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
         ConsolidationGroup[] calldata groups
     ) internal view returns (IConsolidationBus.ConsolidationGroup[] memory pubkeyGroups) {
         uint256 groupsCount = groups.length;
-        uint256 sourceTotalDeposited = _getDepositedValidatorsCount(module, sourceOperatorId);
+        uint256 sourceTotalDeposited = module.getNodeOperatorTotalDepositedKeys(sourceOperatorId);
 
         pubkeyGroups = new IConsolidationBus.ConsolidationGroup[](groupsCount);
         for (uint256 i = 0; i < groupsCount; ++i) {
@@ -340,7 +328,7 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
             pubkeyGroups[i].targetPubkey = _validateAndExtractKey(
                 module,
                 groups[i].targetOperatorId,
-                _getDepositedValidatorsCount(module, groups[i].targetOperatorId),
+                module.getNodeOperatorTotalDepositedKeys(groups[i].targetOperatorId),
                 groups[i].targetKeyIndex
             );
         }
@@ -377,12 +365,5 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
     function _getModule() internal view returns (IBaseModule) {
         StakingModule memory sm = STAKING_ROUTER.getStakingModule(MODULE_ID);
         return IBaseModule(sm.stakingModuleAddress);
-    }
-
-    function _getDepositedValidatorsCount(
-        IBaseModule module,
-        uint256 operatorId
-    ) internal view returns (uint256 totalDeposited) {
-        (, , , , , , totalDeposited, ) = module.getNodeOperatorSummary(operatorId);
     }
 }
