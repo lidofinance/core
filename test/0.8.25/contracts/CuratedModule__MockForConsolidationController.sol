@@ -11,7 +11,7 @@ contract CuratedModule__MockForConsolidationController {
 
     struct NodeOperatorData {
         address owner;
-        uint256 totalDepositedValidators;
+        uint256 totalDepositedKeys;
         bytes[] pubkeys;
     }
 
@@ -21,11 +21,11 @@ contract CuratedModule__MockForConsolidationController {
     function mock__setOperatorData(
         uint256 operatorId,
         address owner,
-        uint256 totalDepositedValidators,
+        uint256 totalDepositedKeys,
         bytes[] calldata pubkeys
     ) external {
         _operators[operatorId].owner = owner;
-        _operators[operatorId].totalDepositedValidators = totalDepositedValidators;
+        _operators[operatorId].totalDepositedKeys = totalDepositedKeys;
         delete _operators[operatorId].pubkeys;
         for (uint256 i = 0; i < pubkeys.length; ++i) {
             _operators[operatorId].pubkeys.push(pubkeys[i]);
@@ -40,24 +40,8 @@ contract CuratedModule__MockForConsolidationController {
         return _operators[nodeOperatorId].owner;
     }
 
-    function getNodeOperatorSummary(
-        uint256 _nodeOperatorId
-    )
-        external
-        view
-        returns (
-            uint256 targetLimitMode,
-            uint256 targetValidatorsCount,
-            uint256 stuckValidatorsCount,
-            uint256 refundedValidatorsCount,
-            uint256 stuckPenaltyEndTimestamp,
-            uint256 totalExitedValidators,
-            uint256 totalDepositedValidators,
-            uint256 depositableValidatorsCount
-        )
-    {
-        totalDepositedValidators = _operators[_nodeOperatorId].totalDepositedValidators;
-        return (0, 0, 0, 0, 0, 0, totalDepositedValidators, 0);
+    function getNodeOperatorTotalDepositedKeys(uint256 nodeOperatorId) external view returns (uint256) {
+        return _operators[nodeOperatorId].totalDepositedKeys;
     }
 
     function getSigningKeys(
