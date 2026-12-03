@@ -17,9 +17,11 @@ interface IStakingRouter {
 }
 
 /**
- * @dev Minimal interface for Curated Module v2
+ * @dev Minimal interface of a staking module built on BaseModule (CSM, CSM 0x02, CMv2).
+ *      Not the legacy NOR/SDVT interface: `getSigningKeys` returns only the pubkeys
+ *      and the module exposes `getNodeOperatorOwner`.
  */
-interface ICuratedModule {
+interface IBaseModule {
     function getNodeOperatorOwner(uint256 nodeOperatorId) external view returns (address);
 
     function getSigningKeys(
@@ -280,7 +282,7 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
     function submitConsolidationBatch(uint256 sourceOperatorId, ConsolidationGroup[] calldata groups) external {
         if (!_allowedOperators[sourceOperatorId]) revert OperatorNotAllowed(sourceOperatorId);
 
-        ICuratedModule module = _getModule();
+        IBaseModule module = _getModule();
 
         if (!_isAuthorized(module, sourceOperatorId, msg.sender)) {
             revert NotAuthorized(msg.sender, sourceOperatorId);
@@ -301,7 +303,7 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
     //  Internal Methods
     // ==================
 
-    function _isAuthorized(ICuratedModule module, uint256 operatorId, address account) internal view returns (bool) {
+    function _isAuthorized(IBaseModule module, uint256 operatorId, address account) internal view returns (bool) {
         address owner = module.getNodeOperatorOwner(operatorId);
         if (account == owner) return true;
 
@@ -309,7 +311,7 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
         return info.submitter != address(0) && account == info.submitter && info.setBy == owner;
     }
 
-    function _getValidSubmitter(ICuratedModule module, uint256 operatorId) internal view returns (address) {
+    function _getValidSubmitter(IBaseModule module, uint256 operatorId) internal view returns (address) {
         SubmitterInfo memory info = _submitters[operatorId];
         if (info.setBy != module.getNodeOperatorOwner(operatorId)) return address(0);
         return info.submitter;
@@ -320,7 +322,7 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
      *      Ensures all referenced keys are deposited.
      */
     function _getValidatedConsolidationPubkeys(
-        ICuratedModule module,
+        IBaseModule module,
         uint256 sourceOperatorId,
         ConsolidationGroup[] calldata groups
     ) internal view returns (IConsolidationBus.ConsolidationGroup[] memory pubkeyGroups) {
@@ -345,7 +347,7 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
     }
 
     function _validateAndExtractSourceKeys(
-        ICuratedModule module,
+        IBaseModule module,
         uint256 operatorId,
         uint256 totalDeposited,
         uint256[] calldata keyIndices
@@ -359,7 +361,7 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
     }
 
     function _validateAndExtractKey(
-        ICuratedModule module,
+        IBaseModule module,
         uint256 operatorId,
         uint256 totalDeposited,
         uint256 keyIndex
@@ -372,13 +374,13 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
         assert(pubkey.length == PUBKEY_LENGTH); // Should always be 48 bytes for a single key
     }
 
-    function _getModule() internal view returns (ICuratedModule) {
+    function _getModule() internal view returns (IBaseModule) {
         StakingModule memory sm = STAKING_ROUTER.getStakingModule(MODULE_ID);
-        return ICuratedModule(sm.stakingModuleAddress);
+        return IBaseModule(sm.stakingModuleAddress);
     }
 
     function _getDepositedValidatorsCount(
-        ICuratedModule module,
+        IBaseModule module,
         uint256 operatorId
     ) internal view returns (uint256 totalDeposited) {
         (, , , , , , totalDeposited, ) = module.getNodeOperatorSummary(operatorId);

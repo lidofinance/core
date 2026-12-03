@@ -506,10 +506,16 @@ export async function main() {
 
   await makeTx(consolidationController, "initialize", [admin], { from: deployer });
 
-  // Grant ALLOW_OPERATOR_ROLE to deployer for testing: there is no CMC on scratch
+  // Grant the operator roles to deployer for testing: there is no CMC on scratch, so the deployer stands in for it
   await makeTx(consolidationController, "grantRole", [await consolidationController.ALLOW_OPERATOR_ROLE(), deployer], {
     from: deployer,
   });
+  await makeTx(
+    consolidationController,
+    "grantRole",
+    [await consolidationController.DISALLOW_OPERATOR_ROLE(), deployer],
+    { from: deployer },
+  );
 
   // Register ConsolidationController as publisher on ConsolidationBus
   await makeTx(
