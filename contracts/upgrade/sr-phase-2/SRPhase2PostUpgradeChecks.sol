@@ -19,6 +19,7 @@ import {
     ACTIVE_REBALANCING_RATE_LIMIT,
     EXIT_ITERATION_CHUNK,
     GatewayConsumerLimits,
+    IConsolidationController,
     IDepositSecurityModule,
     IOracleDaemonConfig,
     IOracleReportSanityChecker,
@@ -215,11 +216,41 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertTiebreakerBlocker("tiebreaker-old-gateway", config.DUAL_GOVERNANCE(), oldGateway, false);
         _assertTiebreakerBlocker("tiebreaker-new-gateway", config.DUAL_GOVERNANCE(), newGateway, true);
 
+        _assertConsolidationController(config);
+
         // --- Bus ---
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(bus);
         _assertSingleRoleHolder("bus-publisher", busAcl, ADD_WITHDRAWAL_INTENTS_ROLE, withdrawalsOracle);
         // Only a DAO vote that clears the queue may hold this role, and only within that vote
         _assertUint("bus-clear-members", busAcl.getRoleMemberCount(CLEAR_WITHDRAWAL_INTENTS_ROLE), 0);
+    }
+
+    /// @dev The controller sits behind a proxy owned by the Agent, is bound to the CMv2 module and the bus, publishes
+    ///      to the bus next to the other publishers, and the CMC is its only operator manager. The CMC removes pending
+    ///      batches of the controller through its own REMOVE_ROLE on the bus. There is no pre-upgrade counterpart:
+    ///      nothing here is changed by the vote except the granted roles, and a role held by anyone else before
+    ///      the vote fails the single holder check.
+    function _assertConsolidationController(SRPhase2UpgradeConfig config) private view {
+        address agent = config.AGENT();
+        address controller = config.CONSOLIDATION_CONTROLLER();
+        address consolidationBus = config.CONSOLIDATION_BUS();
+        address committee = config.CURATED_MODULE_COMMITTEE();
+
+        _assertAddress("cc-proxy-admin", IOssifiableProxy(controller).proxy__getAdmin(), agent);
+        _assertAddress(
+            "cc-staking-router", IConsolidationController(controller).getStakingRouter(), config.STAKING_ROUTER()
+        );
+        _assertAddress("cc-bus", IConsolidationController(controller).getConsolidationBus(), consolidationBus);
+        _assertUint("cc-module-id", IConsolidationController(controller).moduleId(), config.CMV2_STAKING_MODULE_ID());
+
+        IAccessControlEnumerable controllerAcl = IAccessControlEnumerable(controller);
+        _assertSingleRoleHolder("cc-admin", controllerAcl, DEFAULT_ADMIN_ROLE, agent);
+        _assertSingleRoleHolder("cc-allow-role", controllerAcl, ALLOW_OPERATOR_ROLE, committee);
+        _assertSingleRoleHolder("cc-disallow-role", controllerAcl, DISALLOW_OPERATOR_ROLE, committee);
+
+        IAccessControlEnumerable busAcl = IAccessControlEnumerable(consolidationBus);
+        if (!busAcl.hasRole(PUBLISH_ROLE, controller)) revert InvalidFlag("cons-bus-cc-publisher", controller);
+        if (!busAcl.hasRole(REMOVE_ROLE, committee)) revert InvalidFlag("cons-bus-cmc-remover", committee);
     }
 
     function _assertDaemonConfigValue(

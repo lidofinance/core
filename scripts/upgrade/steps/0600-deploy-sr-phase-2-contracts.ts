@@ -2,6 +2,8 @@ import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
   ActiveRebalancingConfigManager__factory,
+  ConsolidationController,
+  ConsolidationController__factory,
   DepositSecurityModule,
   DepositSecurityModule__factory,
   LidoLocator,
@@ -42,7 +44,8 @@ import { encodeFunctionCall, InitializeArgs } from "lib/contract";
  * immutable and `LidoLocator` lists it, so both get a new implementation; `StakingRouter` gets one
  * without the exit hooks, and `WithdrawalsOracle` one that publishes its reports to the bus.
  * `ActiveRebalancingConfigManager` is new: the vote makes it the CMC's only path to the ACTIVE_REBALANCING_*
- * keys of the OracleDaemonConfig.
+ * keys of the OracleDaemonConfig. `ConsolidationController` is new too (LIP-42): the vote makes it a publisher
+ * on the ConsolidationBus and grants its operator roles to the CMC.
  *
  * `DepositSecurityModule` is not upgradeable either: the new one adds optimistic top-ups. It copies the
  * guardians and the quorum of the live DSM, takes the top-up caller from the parameters, and is handed
@@ -165,6 +168,35 @@ export async function main() {
     "ActiveRebalancingConfigManager",
     deployer,
     activeRebalancingConfigManagerArgs,
+  );
+
+  //
+  // ConsolidationController: intra-module consolidations for CMv2 (LIP-42), owned by the Agent from birth.
+  // The vote grants it PUBLISH_ROLE on the bus and its operator roles to the CMC.
+  //
+  const consolidationControllerArgs: ConstructorArgs<ConsolidationController__factory> = [
+    await locator.stakingRouter(),
+    getAddress(Sk.consolidationBus, state),
+    parameters.srPhase2UpgradeVoteScript.cmv2StakingModuleId,
+  ];
+
+  logStartReview();
+  await logArgs("ConsolidationController", consolidationControllerArgs);
+  log("ConsolidationController proxy admin and DEFAULT_ADMIN_ROLE holder:", agentAddress);
+  await logConfirmReview();
+
+  await deployBehindOssifiableProxy(
+    Sk.consolidationController,
+    "ConsolidationController",
+    agentAddress,
+    deployer,
+    consolidationControllerArgs,
+    null,
+    true,
+    undefined,
+    await encodeFunctionCall<InitializeArgs<ConsolidationController>>("ConsolidationController", "initialize", [
+      agentAddress,
+    ]),
   );
 
   //

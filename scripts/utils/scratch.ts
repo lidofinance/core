@@ -135,6 +135,9 @@ export function scratchParametersToDeploymentState(params: ScratchParameters): R
     consolidationMigrator: {
       deployParameters: params.consolidationMigrator,
     },
+    consolidationController: {
+      deployParameters: params.consolidationController,
+    },
     predepositGuarantee: {
       deployParameters: params.predepositGuarantee,
     },

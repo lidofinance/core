@@ -203,7 +203,37 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertUint(
             "ar-manager-members", rebalancingManagerAcl.getRoleMemberCount(ACTIVE_REBALANCING_MANAGER_ROLE), 0
         );
+
+        // The ConsolidationController check is disabled: with it this contract grows to 26 755 bytes, above the
+        // EIP-170 limit of 24 576 bytes in force on mainnet and hoodi (Osaka). The post-upgrade checks cover the same
+        // state after the vote. Re-enable it, with the IConsolidationController import, once the limit is raised
+        // (EIP-7954 is planned for Glamsterdam).
+        // _assertConsolidationController(config);
     }
+
+    // /// @dev The controller is initialized behind a proxy owned by the Agent, bound to the CMv2 module and the bus,
+    // ///      and has no operator role granted yet. The Agent can grant it PUBLISH_ROLE on the bus.
+    // function _assertConsolidationController(SRPhase2UpgradeConfig config) private view {
+    //     address agent = config.AGENT();
+    //     address controller = config.CONSOLIDATION_CONTROLLER();
+    //     address consolidationBus = config.CONSOLIDATION_BUS();
+
+    //     _assertAddress("cc-proxy-admin", IOssifiableProxy(controller).proxy__getAdmin(), agent);
+    //     _assertAddress(
+    //         "cc-staking-router", IConsolidationController(controller).getStakingRouter(), config.STAKING_ROUTER()
+    //     );
+    //     _assertAddress("cc-bus", IConsolidationController(controller).getConsolidationBus(), consolidationBus);
+    //     _assertUint("cc-module-id", IConsolidationController(controller).moduleId(), config.CMV2_STAKING_MODULE_ID());
+
+    //     IAccessControlEnumerable controllerAcl = IAccessControlEnumerable(controller);
+    //     _assertSingleRoleHolder("cc-admin", controllerAcl, DEFAULT_ADMIN_ROLE, agent);
+    //     _assertUint("cc-allow-members", controllerAcl.getRoleMemberCount(ALLOW_OPERATOR_ROLE), 0);
+    //     _assertUint("cc-disallow-members", controllerAcl.getRoleMemberCount(DISALLOW_OPERATOR_ROLE), 0);
+
+    //     IAccessControlEnumerable busAcl = IAccessControlEnumerable(consolidationBus);
+    //     if (!busAcl.hasRole(DEFAULT_ADMIN_ROLE, agent)) revert InvalidFlag("cons-bus-admin", agent);
+    //     if (busAcl.hasRole(PUBLISH_ROLE, controller)) revert InvalidFlag("cons-bus-cc-publisher", controller);
+    // }
 
     /// @dev The new DSM is a copy of the old one: the same guardians, quorum and parameters, the top-up depositor
     ///      of the config, the Agent as its owner, and not paused. The depositor of the config is the only account

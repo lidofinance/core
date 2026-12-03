@@ -142,6 +142,11 @@ const ConsolidationMigratorSchema = z.object({
   consolidationCommittee: EthereumAddressSchema.optional(),
 });
 
+// Consolidation controller schema: intra-module consolidations for CMv2 (LIP-42)
+const ConsolidationControllerSchema = z.object({
+  moduleId: PositiveIntSchema,
+});
+
 // Top-up gateway schema
 const TopUpGatewaySchema = z.object({
   maxValidatorsPerTopUp: PositiveIntSchema,
@@ -509,6 +514,7 @@ export const ScratchParametersSchema = z.object({
   consolidationGateway: ConsolidationGatewaySchema,
   consolidationBus: ConsolidationBusSchema,
   consolidationMigrator: ConsolidationMigratorSchema,
+  consolidationController: ConsolidationControllerSchema,
   predepositGuarantee: PredepositGuaranteeSchema.omit({ genesisForkVersion: true }),
   operatorGrid: OperatorGridSchema,
   stakingRouter: StakingRouterSchema,
