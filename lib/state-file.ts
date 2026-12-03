@@ -107,6 +107,7 @@ export enum Sk {
   consolidationBus = "consolidationBus",
   consolidationMigrator = "consolidationMigrator",
   consolidationMigratorCMv2 = "consolidationMigratorCMv2",
+  consolidationController = "consolidationController",
   // Vaults
   predepositGuarantee = "predepositGuarantee",
   stakingVaultImplementation = "stakingVaultImplementation",
@@ -183,6 +184,7 @@ export function getAddress(contractKey: Sk, state: DeploymentState): string {
     case Sk.consolidationBus:
     case Sk.consolidationMigrator:
     case Sk.consolidationMigratorCMv2:
+    case Sk.consolidationController:
     case Sk.topUpGateway:
     case Sk.triggerableWithdrawalsBus:
     case Sk.sm_CSM:

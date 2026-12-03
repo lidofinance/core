@@ -164,6 +164,9 @@ export async function main() {
     activeRebalancingConfigManager: getAddress(Sk.activeRebalancingConfigManager, state),
     curatedModuleCommittee: parameters.activeRebalancingConfigManager.committee,
     activeRebalancingBounds: parameters.activeRebalancingConfigManager.bounds,
+
+    consolidationBus: getAddress(Sk.consolidationBus, state),
+    consolidationController: getAddress(Sk.consolidationController, state),
   };
 
   const preUpgradeChecks = await deployWithoutProxy(

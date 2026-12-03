@@ -1,7 +1,13 @@
 import { ethers } from "hardhat";
 import { DaoCall, executeScratchDecision } from "scripts/utils/scratch-governance";
 
-import { Burner, ConsolidationMigrator, StakingRouter, TriggerableWithdrawalsGateway } from "typechain-types";
+import {
+  Burner,
+  ConsolidationController,
+  ConsolidationMigrator,
+  StakingRouter,
+  TriggerableWithdrawalsGateway,
+} from "typechain-types";
 
 import { WithdrawalCredentialsType } from "lib";
 import { loadContract } from "lib/contract";
@@ -388,6 +394,20 @@ export async function main() {
         `CMv2 module id mismatch: assigned id ${cmv2ModuleId} (${cmv2Module.name} at ${cmv2Module.stakingModuleAddress}), ` +
           `but ConsolidationMigrator.targetModuleId() is ${expectedTargetModuleId}. ` +
           `Update [consolidationMigrator].targetModuleId in the scratch deploy params.`,
+      );
+    }
+
+    // ConsolidationController is deployed in 0083 with an immutable module id as well
+    const consolidationController = await loadContract<ConsolidationController>(
+      "ConsolidationController",
+      state[Sk.consolidationController].proxy.address,
+    );
+    const controllerModuleId = await consolidationController.moduleId();
+    if (cmv2ModuleId !== controllerModuleId) {
+      throw new Error(
+        `CMv2 module id mismatch: assigned id ${cmv2ModuleId}, ` +
+          `but ConsolidationController.moduleId() is ${controllerModuleId}. ` +
+          `Update [consolidationController].moduleId in the scratch deploy params.`,
       );
     }
 

@@ -8,6 +8,7 @@ import {
   ACL,
   Burner,
   ConsolidationBus,
+  ConsolidationController,
   ConsolidationGateway,
   ConsolidationMigrator,
   DepositSecurityModule,
@@ -62,6 +63,7 @@ export type ProtocolNetworkItems = {
   consolidationGateway: string;
   consolidationBus: string;
   consolidationMigrator: string;
+  consolidationController: string;
   withdrawalQueue: string;
   withdrawalVault: string;
   oracleDaemonConfig: string;
@@ -111,6 +113,7 @@ export interface ContractTypes {
   ConsolidationGateway: ConsolidationGateway;
   ConsolidationBus: ConsolidationBus;
   ConsolidationMigrator: ConsolidationMigrator;
+  ConsolidationController: ConsolidationController;
   VaultFactory: VaultFactory;
   UpgradeableBeacon: UpgradeableBeacon;
   VaultHub: VaultHub;
@@ -148,6 +151,7 @@ export type CoreContracts = {
   consolidationGateway: LoadedContract<ConsolidationGateway>;
   consolidationBus: LoadedContract<ConsolidationBus>;
   consolidationMigrator: LoadedContract<ConsolidationMigrator>;
+  consolidationController: LoadedContract<ConsolidationController>;
 };
 
 export type AragonContracts = {

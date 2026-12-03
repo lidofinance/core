@@ -130,6 +130,7 @@ const getCoreContracts = async (
           ),
           consolidationBus: loadContract("ConsolidationBus", config.get("consolidationBus")),
           consolidationMigrator: loadContract("ConsolidationMigrator", config.get("consolidationMigrator")),
+          consolidationController: loadContract("ConsolidationController", config.get("consolidationController")),
           accounting: loadContract("Accounting", config.get("accounting") || (await locator.accounting())),
         }),
   })) as CoreContracts;
@@ -275,6 +276,7 @@ export async function discover(skipV3Contracts: boolean) {
     "Consolidation Gateway": contracts.consolidationGateway?.address,
     "Consolidation Bus": contracts.consolidationBus?.address,
     "Consolidation Migrator": contracts.consolidationMigrator?.address,
+    "Consolidation Controller": contracts.consolidationController?.address,
     // Vaults
     "Staking Vault Factory": contracts.stakingVaultFactory?.address,
     "Staking Vault Beacon": contracts.stakingVaultBeacon?.address,
