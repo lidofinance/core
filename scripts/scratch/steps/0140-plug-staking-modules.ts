@@ -77,7 +77,6 @@ type ExternalDeployArtifact = {
   Accounting?: string;
   CSModule?: string;
   CuratedModule?: string;
-  CuratedVerifier?: string;
   Ejector?: string;
   FeeOracle?: string;
   HashConsensus?: string;
@@ -99,12 +98,12 @@ const CSM_CIRCUIT_BREAKER_PAUSABLES: ExternalArtifactField[] = [
   "VettedGate",
   "IdentifiedDVTClusterGate",
 ];
-// CMv2 uses CuratedVerifier, not Verifier. Its curated gates are paused by their own pause manager.
+// CMv2 curated gates are paused by their own pause manager.
 const CMV2_CIRCUIT_BREAKER_PAUSABLES: ExternalArtifactField[] = [
   "CuratedModule",
   "Accounting",
   "FeeOracle",
-  "CuratedVerifier",
+  "Verifier",
   "Ejector",
 ];
 const CSM0X02_CIRCUIT_BREAKER_PAUSABLES: ExternalArtifactField[] = [
