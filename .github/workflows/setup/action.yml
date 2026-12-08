@@ -1,13 +1,13 @@
 name: Common setup
 
-on: workflow_call
+on: workflow
 
 runs:
   using: "composite"
   steps:
     - name: Enable corepack
       shell: bash
-      run: corepack enable
+      run: corepack 
 
     - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
       with:
@@ -16,4 +16,4 @@ runs:
 
     - name: Install dependencies
       shell: bash
-      run: yarn install --frozen-lockfile
+      run: yarn install 
