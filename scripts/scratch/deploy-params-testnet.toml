@@ -104,7 +104,6 @@ pauseIntentValidityPeriodBlocks = 6646  # Pause intent validity period in blocks
 # Oracle report sanity checker configuration
 [oracleReportSanityChecker]
 exitedEthAmountPerDayLimit = 57600                     # Exited ETH amount per day limit
-appearedEthAmountPerDayLimit = 57600                   # Appeared ETH amount per day limit
 annualCLRebaseIncreaseSoftBPLimit = 700                # Soft annual CL rebase increase limit (BP)
 simulatedShareRateDeviationBPLimit = 250               # Simulated share rate deviation limit (BP)
 maxBalanceExitRequestedPerReportInEth = 19200          # Maximum exit ETH per report (600*32)

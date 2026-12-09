@@ -8,13 +8,12 @@ import { ether } from "lib";
 const ONE_DAY = 24n * 60n * 60n;
 const ONE_HOUR = 60n * 60n;
 const ONE_GWEI = 10n ** 9n;
-const MAX_VALIDATOR_EFFECTIVE_BALANCE = ether("2048");
 const TOTAL_BASIS_POINTS = 10_000n;
 const DAYS_PER_YEAR = 365n;
 
 const limits = {
   exitedEthAmountPerDayLimit: 100n,
-  appearedEthAmountPerDayLimit: 100n,
+  appearedEthAmountPerDayLimit: 0n,
   annualCLRebaseIncreaseSoftBPLimit: 2_000n,
   simulatedShareRateDeviationBPLimit: 250n,
   maxBalanceExitRequestedPerReportInEth: 65_000n,
@@ -281,16 +280,13 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
       .withArgs(0n, unexpectedGrowth);
   });
 
-  it("prorates appeared and consolidation allowances for sub-day report intervals", async () => {
+  it("accepts activation of the whole funded pending balance in one report", async () => {
     const { admin, checker, seedPreviousBalances } = await loadFixture(deployFixture);
     const preModuleBalance = ether("3000");
     const preValidators = 2n * preModuleBalance;
     const halfDay = ONE_DAY / 2n;
-    const appearedAllowance = ether(String(limits.appearedEthAmountPerDayLimit)) / 2n;
-    const activationAtLimit = appearedAllowance + MAX_VALIDATOR_EFFECTIVE_BALANCE;
-    const consolidationRole = await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE();
+    const activatedBalance = ether("100000");
     const annualLimitsRole = await checker.ANNUAL_CL_REBASE_INCREASE_LIMITS_MANAGER_ROLE();
-    await checker.connect(admin).grantRole(consolidationRole, admin.address);
     await checker.connect(admin).grantRole(annualLimitsRole, admin.address);
     await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, 0n);
     await seedPreviousBalances([1n, 2n], [preModuleBalance, preModuleBalance]);
@@ -298,29 +294,41 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance, preModuleBalance + activationAtLimit],
+        [preModuleBalance, preModuleBalance + activatedBalance],
         preValidators,
-        activationAtLimit,
-        preValidators + activationAtLimit,
+        activatedBalance,
+        preValidators + activatedBalance,
         0n,
         0n,
         halfDay,
       ),
     ).not.to.be.reverted;
+    const consolidationAllowance = ether(String(limits.consolidationEthAmountPerDayLimit)) / 2n;
+    const moduleGrowthLimit = activatedBalance + consolidationAllowance;
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance, preModuleBalance + activationAtLimit + 1n],
+        [preModuleBalance, preModuleBalance + moduleGrowthLimit + 1n],
         preValidators,
-        activationAtLimit + 1n,
-        preValidators + activationAtLimit + 1n,
+        activatedBalance,
+        preValidators + moduleGrowthLimit + 1n,
         0n,
         0n,
         halfDay,
       ),
     )
-      .to.be.revertedWithCustomError(checker, "IncorrectTotalActivatedBalance")
-      .withArgs(activationAtLimit, activationAtLimit + 1n);
+      .to.be.revertedWithCustomError(checker, "IncorrectTotalModuleValidatorsBalanceIncrease")
+      .withArgs(moduleGrowthLimit, moduleGrowthLimit + 1n);
+  });
+
+  it("prorates the consolidation allowance for sub-day report intervals", async () => {
+    const { admin, checker, seedPreviousBalances } = await loadFixture(deployFixture);
+    const preModuleBalance = ether("3000");
+    const preValidators = 2n * preModuleBalance;
+    const annualLimitsRole = await checker.ANNUAL_CL_REBASE_INCREASE_LIMITS_MANAGER_ROLE();
+    await checker.connect(admin).grantRole(annualLimitsRole, admin.address);
+    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, 0n);
+    await seedPreviousBalances([1n, 2n], [preModuleBalance, preModuleBalance]);
 
     const oneHourConsolidationAllowance =
       (ether(String(limits.consolidationEthAmountPerDayLimit)) * ONE_HOUR) / ONE_DAY;

@@ -3,12 +3,15 @@ import { ether } from "lib";
 import { DAY, HOUR, MAX_VALIDATOR_EFFECTIVE_BALANCE, ModuleBalanceFixtureSet, moduleReport } from "../lib";
 
 const ZERO_ANNUAL_INCREASE_LIMITS = { annualCLRebaseIncreaseSoftBPLimit: 0n, annualCLRebaseIncreaseHardBPLimit: 0n };
+// The activation churn of 256 ETH per epoch, 57_600 ETH per day. Honest reports can exceed it, because
+// deposits to withdrawable validators are credited without the churn.
+const DAILY_ACTIVATION_CHURN = ether("57600");
 
 export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
   title: "current module-growth formula",
   limits: {
     exitedEthAmountPerDayLimit: 100n,
-    appearedEthAmountPerDayLimit: 100n,
+    appearedEthAmountPerDayLimit: 0n,
     annualCLRebaseIncreaseSoftBPLimit: 1_000n,
     simulatedShareRateDeviationBPLimit: 250n,
     maxBalanceExitRequestedPerReportInEth: 65_000n,
@@ -123,7 +126,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
       },
     },
     {
-      title: "allows period-limited activation while the remaining deposits stay pending",
+      title: "treats only the consumed pending balance as activation",
       rationale: "Only consumed pending is activation; unactivated deposits remain in the bounded pending balance.",
       limits: {
         ...ZERO_ANNUAL_INCREASE_LIMITS,
@@ -145,31 +148,29 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
         formula: {
           fundedPendingBalance: ether("2200"),
           activatedBalance: ether("2148"),
-          activatedBalanceLimit: ether("2148"),
           grossPositiveModuleDeltas: ether("2148"),
           moduleGrowthLimit: ether("2148"),
         },
       },
     },
     {
-      title: "rejects activation above the period allowance plus one 2048 ETH validator",
-      rationale: "The discrete-activation allowance is inclusive and the next wei must fail.",
+      title: "accepts activation above the daily churn plus one 2048 ETH validator",
+      rationale: "The funded pending balance is the only bound on the activated balance.",
       report: moduleReport({
-        preCLPendingBalance: ether("100") + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
+        preCLPendingBalance: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
         modules: [
           {
             moduleId: 1n,
             previousValidatorsBalance: ether("1000"),
-            postValidatorsBalance: ether("1000"),
+            postValidatorsBalance: ether("1000") + DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
           },
         ],
       }),
       expected: {
-        outcome: "IncorrectTotalActivatedBalance",
+        outcome: "accepted",
         formula: {
-          activatedBalance: ether("100") + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
-          appearedBalanceAllowance: ether("100"),
-          activatedBalanceLimit: ether("100") + MAX_VALIDATOR_EFFECTIVE_BALANCE,
+          activatedBalance: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
+          grossPositiveModuleDeltas: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
         },
       },
     },
@@ -259,13 +260,11 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
     },
     {
       title: "uses a one-hour allowance window when elapsed time is zero",
-      rationale:
-        "Scratch-deploy reports use the same bounded effective interval for appeared and consolidation limits.",
+      rationale: "Scratch-deploy reports use a bounded effective interval for the consolidation limit.",
       limits: ZERO_ANNUAL_INCREASE_LIMITS,
       report: (() => {
-        const appearedAllowance = (ether("100") * HOUR) / DAY;
         const consolidationAllowance = (ether("10") * HOUR) / DAY;
-        const activatedBalance = appearedAllowance + MAX_VALIDATOR_EFFECTIVE_BALANCE;
+        const activatedBalance = MAX_VALIDATOR_EFFECTIVE_BALANCE;
 
         return moduleReport({
           timeElapsed: 0n,
@@ -288,18 +287,17 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
         outcome: "accepted",
         formula: {
           effectiveTimeElapsed: HOUR,
-          appearedBalanceAllowance: (ether("100") * HOUR) / DAY,
-          activatedBalanceLimit: (ether("100") * HOUR) / DAY + MAX_VALIDATOR_EFFECTIVE_BALANCE,
+          activatedBalance: MAX_VALIDATOR_EFFECTIVE_BALANCE,
           consolidationAllowance: (ether("10") * HOUR) / DAY,
         },
       },
     },
     {
-      title: "rejects activation one wei above the one-hour allowance",
-      rationale: "The zero-elapsed fallback applies to the appeared limit as well as the consolidation limit.",
+      title: "accepts activation above the daily churn with zero elapsed time",
+      rationale: "The one-hour effective interval bounds the consolidation allowance, not the activated balance.",
       limits: ZERO_ANNUAL_INCREASE_LIMITS,
       report: (() => {
-        const activatedBalance = (ether("100") * HOUR) / DAY + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n;
+        const activatedBalance = DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n;
 
         return moduleReport({
           timeElapsed: 0n,
@@ -308,17 +306,17 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
             {
               moduleId: 1n,
               previousValidatorsBalance: ether("5000"),
-              postValidatorsBalance: ether("5000"),
+              postValidatorsBalance: ether("5000") + activatedBalance,
             },
           ],
         });
       })(),
       expected: {
-        outcome: "IncorrectTotalActivatedBalance",
+        outcome: "accepted",
         formula: {
           effectiveTimeElapsed: HOUR,
-          appearedBalanceAllowance: (ether("100") * HOUR) / DAY,
-          activatedBalanceLimit: (ether("100") * HOUR) / DAY + MAX_VALIDATOR_EFFECTIVE_BALANCE,
+          activatedBalance: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
+          grossPositiveModuleDeltas: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
         },
       },
     },
