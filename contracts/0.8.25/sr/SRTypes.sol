@@ -131,7 +131,8 @@ struct ModuleStateConfig {
     StakingModuleStatus status;
     /// @notice Withdrawal credentials type (0x01/0x02)
     uint8 withdrawalCredentialsType;
-    // uint8 _reserved;
+    /// @notice Whether partial withdrawal requests (PWRs) are allowed for this module's validators
+    bool partialWithdrawalsAllowed;
     // uint8 _reserved;
 }
 
@@ -189,7 +190,7 @@ struct RouterState {
     RouterStateAccounting accounting; // slot 3
     bytes32 withdrawalCredentials; // slot 4
     uint24 lastModuleId; // slot 5
-    uint64 maxTopUpPerBlockGwei; // slot 5
+    // uint64 _reserved; // slot 5, was maxTopUpPerBlockGwei, keeps its old value
 }
 
 /// @notice A summary of the staking module's validators.
@@ -272,10 +273,4 @@ struct ValidatorsCountsCorrection {
     uint256 newModuleExitedValidatorsCount;
     /// @notice The corrected number of exited validators of the node operator.
     uint256 newNodeOperatorExitedValidatorsCount;
-}
-
-struct ValidatorExitData {
-    uint256 stakingModuleId;
-    uint256 nodeOperatorId;
-    bytes pubkey;
 }

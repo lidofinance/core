@@ -14,15 +14,15 @@ contract LidoLocator__MockForSanityChecker is ILidoLocator {
         address accountingOracle;
         address oracleReportSanityChecker;
         address burner;
-        address validatorsExitBusOracle;
+        address withdrawalsOracle;
         address stakingRouter;
         address treasury;
         address withdrawalQueue;
         address withdrawalVault;
         address postTokenRebaseReceiver;
         address oracleDaemonConfig;
-        address validatorExitDelayVerifier;
         address triggerableWithdrawalsGateway;
+        address triggerableWithdrawalsBus;
         address consolidationGateway;
         address accounting;
         address predepositGuarantee;
@@ -31,7 +31,6 @@ contract LidoLocator__MockForSanityChecker is ILidoLocator {
         address vaultFactory;
         address lazyOracle;
         address operatorGrid;
-        address topUpGateway;
     }
 
     address public immutable lido;
@@ -40,6 +39,7 @@ contract LidoLocator__MockForSanityChecker is ILidoLocator {
     address public immutable accountingOracle;
     address public immutable oracleReportSanityChecker;
     address public immutable burner;
+    address public immutable withdrawalsOracle;
     address public immutable validatorsExitBusOracle;
     address public immutable stakingRouter;
     address public immutable treasury;
@@ -47,8 +47,8 @@ contract LidoLocator__MockForSanityChecker is ILidoLocator {
     address public immutable withdrawalVault;
     address public immutable postTokenRebaseReceiver;
     address public immutable oracleDaemonConfig;
-    address public immutable validatorExitDelayVerifier;
     address public immutable triggerableWithdrawalsGateway;
+    address public immutable triggerableWithdrawalsBus;
     address public immutable consolidationGateway;
     address public immutable accounting;
     address public immutable predepositGuarantee;
@@ -57,7 +57,6 @@ contract LidoLocator__MockForSanityChecker is ILidoLocator {
     address public immutable vaultFactory;
     address public immutable lazyOracle;
     address public immutable operatorGrid;
-    address public immutable topUpGateway;
 
     constructor(ContractAddresses memory addresses) {
         lido = addresses.lido;
@@ -66,15 +65,16 @@ contract LidoLocator__MockForSanityChecker is ILidoLocator {
         accountingOracle = addresses.accountingOracle;
         oracleReportSanityChecker = addresses.oracleReportSanityChecker;
         burner = addresses.burner;
-        validatorsExitBusOracle = addresses.validatorsExitBusOracle;
+        withdrawalsOracle = addresses.withdrawalsOracle;
+        validatorsExitBusOracle = addresses.withdrawalsOracle;
         stakingRouter = addresses.stakingRouter;
         treasury = addresses.treasury;
         withdrawalQueue = addresses.withdrawalQueue;
         withdrawalVault = addresses.withdrawalVault;
         postTokenRebaseReceiver = addresses.postTokenRebaseReceiver;
         oracleDaemonConfig = addresses.oracleDaemonConfig;
-        validatorExitDelayVerifier = addresses.validatorExitDelayVerifier;
         triggerableWithdrawalsGateway = addresses.triggerableWithdrawalsGateway;
+        triggerableWithdrawalsBus = addresses.triggerableWithdrawalsBus;
         consolidationGateway = addresses.consolidationGateway;
         accounting = addresses.accounting;
         wstETH = addresses.wstETH;
@@ -83,7 +83,6 @@ contract LidoLocator__MockForSanityChecker is ILidoLocator {
         vaultFactory = addresses.vaultFactory;
         lazyOracle = addresses.lazyOracle;
         operatorGrid = addresses.operatorGrid;
-        topUpGateway = addresses.topUpGateway;
     }
 
     function coreComponents() external view returns (address, address, address, address, address, address) {

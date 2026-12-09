@@ -1,16 +1,18 @@
 import { ethers } from "hardhat";
 
 import {
+  ActiveRebalancingConfigManager,
+  ActiveRebalancingConfigManager__factory,
   ConsolidationBus,
+  ConsolidationController,
   ConsolidationGateway,
   ConsolidationMigrator,
   StakingRouter,
-  TopUpGateway,
+  TriggerableWithdrawalsBus,
   TriggerableWithdrawalsGateway,
 } from "typechain-types";
 
-import { MAX_TOP_UP_PER_BLOCK_GWEI } from "lib";
-import { encodeFunctionCall, getContractPath, InitializeArgs, loadContract } from "lib/contract";
+import { ConstructorArgs, encodeFunctionCall, getContractPath, InitializeArgs, loadContract } from "lib/contract";
 import {
   deployBehindOssifiableProxy,
   deployContract,
@@ -24,15 +26,7 @@ import { log } from "lib/log";
 import { readNetworkState, Sk, updateObjectInState } from "lib/state-file";
 import { en0x } from "lib/string";
 
-import { ACTIVE_VALIDATOR_PROOF } from "test/0.8.25/validatorState";
-
 const ZERO_LAST_PROCESSING_REF_SLOT = 0;
-
-// These exports are kept for compatibility with other modules that might import them
-export const FIRST_SUPPORTED_SLOT = ACTIVE_VALIDATOR_PROOF.beaconBlockHeader.slot;
-export const PIVOT_SLOT = ACTIVE_VALIDATOR_PROOF.beaconBlockHeader.slot;
-export const CAPELLA_SLOT = ACTIVE_VALIDATOR_PROOF.beaconBlockHeader.slot;
-export const SLOTS_PER_HISTORICAL_ROOT = 8192;
 
 export async function main() {
   const deployer = (await ethers.provider.getSigner()).address;
@@ -45,9 +39,8 @@ export async function main() {
   const chainSpec = state[Sk.chainSpec];
   const depositSecurityModuleParams = state[Sk.depositSecurityModule].deployParameters;
   const hashConsensusForAccountingParams = state[Sk.hashConsensusForAccountingOracle].deployParameters;
-  const hashConsensusForExitBusParams = state[Sk.hashConsensusForValidatorsExitBusOracle].deployParameters;
+  const hashConsensusForWithdrawalsOracleParams = state[Sk.hashConsensusForWithdrawalsOracle].deployParameters;
   const withdrawalQueueERC721Params = state[Sk.withdrawalQueueERC721].deployParameters;
-  const validatorExitDelayVerifierParams = state[Sk.validatorExitDelayVerifier].deployParameters;
 
   const proxyContractsOwner = deployer;
   const admin = deployer;
@@ -98,6 +91,39 @@ export async function main() {
     await makeTx(oracleDaemonConfig, "set", [key, en0x(value as number)], { from: deployer });
   }
   await makeTx(oracleDaemonConfig, "renounceRole", [CONFIG_MANAGER_ROLE, deployer], { from: deployer });
+
+  //
+  // Deploy ActiveRebalancingConfigManager: the only path to the ACTIVE_REBALANCING_* keys (LIP-38)
+  //
+
+  const activeRebalancingParams = state[Sk.activeRebalancingConfigManager].deployParameters;
+  const activeRebalancingConfigManagerArgs: ConstructorArgs<ActiveRebalancingConfigManager__factory> = [
+    admin,
+    oracleDaemonConfig_.address,
+    activeRebalancingParams.bounds,
+  ];
+  const activeRebalancingConfigManager_ = await deployWithoutProxy(
+    Sk.activeRebalancingConfigManager,
+    "ActiveRebalancingConfigManager",
+    deployer,
+    activeRebalancingConfigManagerArgs,
+  );
+  await makeTx(oracleDaemonConfig, "grantRole", [CONFIG_MANAGER_ROLE, activeRebalancingConfigManager_.address], {
+    from: deployer,
+  });
+  // A scratch deploy has no CMC: the manager role is granted only when a committee is configured
+  if (activeRebalancingParams.committee) {
+    const activeRebalancingConfigManager = await loadContract<ActiveRebalancingConfigManager>(
+      "ActiveRebalancingConfigManager",
+      activeRebalancingConfigManager_.address,
+    );
+    await makeTx(
+      activeRebalancingConfigManager,
+      "grantRole",
+      [await activeRebalancingConfigManager.ACTIVE_REBALANCING_MANAGER_ROLE(), activeRebalancingParams.committee],
+      { from: deployer },
+    );
+  }
 
   //
   // Deploy WstETH
@@ -175,7 +201,6 @@ export async function main() {
 
   const stakingRouterParams = state[Sk.stakingRouter].deployParameters;
   const withdrawalCredentials = `0x010000000000000000000000${withdrawalsManagerProxy.address.slice(2)}`;
-  const maxTopUpPerBlockGwei = stakingRouterParams.maxTopUpPerBlockGwei || MAX_TOP_UP_PER_BLOCK_GWEI;
 
   const stakingRouter_ = await deployBehindOssifiableProxy(
     Sk.stakingRouter,
@@ -194,10 +219,8 @@ export async function main() {
     await encodeFunctionCall<InitializeArgs<StakingRouter>>("StakingRouter", "initialize", [
       admin,
       withdrawalCredentials,
-      maxTopUpPerBlockGwei,
     ]),
   );
-  const stakingRouter = await loadContract<StakingRouter>("StakingRouter", stakingRouter_.address);
 
   //
   // Deploy or use predefined DepositSecurityModule
@@ -211,6 +234,8 @@ export async function main() {
         stakingRouter_.address,
         depositSecurityModuleParams.pauseIntentValidityPeriodBlocks,
         depositSecurityModuleParams.maxOperatorsPerUnvetting,
+        // Devnet activation sets the top-up depositor, as it sets the guardians
+        ethers.ZeroAddress,
       ])
     ).address;
   } else {
@@ -218,38 +243,6 @@ export async function main() {
       `NB: skipping deployment of DepositSecurityModule - using the predefined address ${depositSecurityModuleAddress} instead`,
     );
   }
-
-  //
-  // Deploy TopUpGateway behind OssifiableProxy (before StakingRouter initialization)
-  //
-
-  const topUpGatewayParams = state[Sk.topUpGateway].deployParameters;
-
-  const topUpGateway_ = await deployBehindOssifiableProxy(
-    Sk.topUpGateway,
-    "TopUpGateway",
-    proxyContractsOwner,
-    deployer,
-    [
-      locator.address,
-      topUpGatewayParams.gIFirstValidatorPrev,
-      topUpGatewayParams.gIFirstValidatorCurr,
-      topUpGatewayParams.pivotSlot,
-      chainSpec.slotsPerEpoch,
-    ],
-    null, // implementation
-    true, // withStateFile
-    undefined, // factoryOptions
-    await encodeFunctionCall<InitializeArgs<TopUpGateway>>("TopUpGateway", "initialize", [
-      admin,
-      topUpGatewayParams.maxValidatorsPerTopUp,
-      topUpGatewayParams.minBlockDistance,
-      topUpGatewayParams.maxRootAge,
-      topUpGatewayParams.targetBalanceGwei,
-      topUpGatewayParams.minTopUpGwei,
-    ]),
-  );
-  await loadContract<TopUpGateway>("TopUpGateway", topUpGateway_.address);
 
   //
   // Deploy Accounting
@@ -297,45 +290,41 @@ export async function main() {
   );
 
   //
-  // Deploy ValidatorsExitBusOracle and its HashConsensus
+  // Deploy WithdrawalsOracle and its HashConsensus
   //
 
-  const validatorsExitBusOracleParams = state[Sk.validatorsExitBusOracle].deployParameters;
-  const validatorsExitBusOracle = await deployBehindOssifiableProxy(
-    Sk.validatorsExitBusOracle,
-    "ValidatorsExitBusOracle",
+  const withdrawalsOracleParams = state[Sk.withdrawalsOracle].deployParameters;
+  const withdrawalsOracle = await deployBehindOssifiableProxy(
+    Sk.withdrawalsOracle,
+    "WithdrawalsOracle",
     proxyContractsOwner,
     deployer,
-    [chainSpec.secondsPerSlot, chainSpec.genesisTime, locator.address],
+    [chainSpec.secondsPerSlot, chainSpec.genesisTime, locator.address, withdrawalsOracleParams.maxRequestsPerReport],
   );
 
-  const hashConsensusForVebo = await deployWithoutProxy(
-    Sk.hashConsensusForValidatorsExitBusOracle,
+  const hashConsensusForWithdrawalsOracle = await deployWithoutProxy(
+    Sk.hashConsensusForWithdrawalsOracle,
     "HashConsensus",
     deployer,
     [
       chainSpec.slotsPerEpoch,
       chainSpec.secondsPerSlot,
       chainSpec.genesisTime,
-      hashConsensusForExitBusParams.epochsPerFrame,
-      hashConsensusForExitBusParams.fastLaneLengthSlots,
+      hashConsensusForWithdrawalsOracleParams.epochsPerFrame,
+      hashConsensusForWithdrawalsOracleParams.fastLaneLengthSlots,
       admin, // admin
-      validatorsExitBusOracle.address, // reportProcessor
+      withdrawalsOracle.address, // reportProcessor
     ],
   );
 
   await makeTx(
-    await loadContract("ValidatorsExitBusOracle", validatorsExitBusOracle.address),
+    await loadContract("WithdrawalsOracle", withdrawalsOracle.address),
     "initialize",
     [
       admin,
-      hashConsensusForVebo.address,
-      validatorsExitBusOracleParams.consensusVersion,
+      hashConsensusForWithdrawalsOracle.address,
+      withdrawalsOracleParams.consensusVersion,
       ZERO_LAST_PROCESSING_REF_SLOT,
-      validatorsExitBusOracleParams.maxValidatorsPerReport,
-      validatorsExitBusOracleParams.maxExitBalanceEth,
-      validatorsExitBusOracleParams.balancePerFrameEth,
-      validatorsExitBusOracleParams.frameDurationInSec,
     ],
     { from: deployer },
   );
@@ -349,28 +338,50 @@ export async function main() {
     Sk.triggerableWithdrawalsGateway,
     "TriggerableWithdrawalsGateway",
     deployer,
-    [
-      admin,
-      locator.address,
-      triggerableWithdrawalsGatewayParams.maxExitRequestsLimit,
-      triggerableWithdrawalsGatewayParams.exitsPerFrame,
-      triggerableWithdrawalsGatewayParams.frameDurationInSec,
-    ],
-  );
-  await makeTx(
-    stakingRouter,
-    "grantRole",
-    [await stakingRouter.REPORT_VALIDATOR_EXIT_TRIGGERED_ROLE(), triggerableWithdrawalsGateway_.address],
-    { from: deployer },
+    [admin, locator.address],
   );
   const triggerableWithdrawalsGateway = await loadContract<TriggerableWithdrawalsGateway>(
     "TriggerableWithdrawalsGateway",
     triggerableWithdrawalsGateway_.address,
   );
+
+  //
+  // Deploy Triggerable Withdrawals Bus
+  //
+
+  const triggerableWithdrawalsBus_ = await deployBehindOssifiableProxy(
+    Sk.triggerableWithdrawalsBus,
+    "TriggerableWithdrawalsBus",
+    proxyContractsOwner,
+    deployer,
+    [locator.address],
+  );
+  const triggerableWithdrawalsBus = await loadContract<TriggerableWithdrawalsBus>(
+    "TriggerableWithdrawalsBus",
+    triggerableWithdrawalsBus_.address,
+  );
+
+  await makeTx(triggerableWithdrawalsBus, "initialize", [admin], { from: deployer });
+
+  // The deployer sets the consumer limits until `0150` hands TW_EXIT_LIMIT_MANAGER_ROLE over to the Agent.
+  // A consumer without limits cannot submit requests, so this also lets the bus call the gateway.
   await makeTx(
     triggerableWithdrawalsGateway,
     "grantRole",
-    [await triggerableWithdrawalsGateway.ADD_FULL_WITHDRAWAL_REQUEST_ROLE(), validatorsExitBusOracle.address],
+    [await triggerableWithdrawalsGateway.TW_EXIT_LIMIT_MANAGER_ROLE(), deployer],
+    { from: deployer },
+  );
+  const { busLimits } = triggerableWithdrawalsGatewayParams;
+  await makeTx(
+    triggerableWithdrawalsGateway,
+    "setConsumerLimits",
+    [triggerableWithdrawalsBus_.address, busLimits.pwr, busLimits.fwr],
+    { from: deployer },
+  );
+  await makeTx(
+    triggerableWithdrawalsBus,
+    "grantRole",
+    [await triggerableWithdrawalsBus.ADD_WITHDRAWAL_INTENTS_ROLE(), withdrawalsOracle.address],
     { from: deployer },
   );
 
@@ -385,9 +396,7 @@ export async function main() {
     consolidationGatewayParams.maxConsolidationRequestsLimit,
     consolidationGatewayParams.consolidationsPerFrame,
     consolidationGatewayParams.frameDurationInSec,
-    consolidationGatewayParams.gIFirstValidatorPrev,
-    consolidationGatewayParams.gIFirstValidatorCurr,
-    consolidationGatewayParams.pivotSlot,
+    consolidationGatewayParams.gloasSlot,
   ]);
 
   const consolidationGateway = await loadContract<ConsolidationGateway>(
@@ -478,33 +487,42 @@ export async function main() {
   });
 
   //
-  // Deploy ValidatorExitDelayVerifier
+  // Deploy Consolidation Controller: intra-module consolidations for CMv2 (LIP-42)
   //
+  const consolidationControllerParams = state[Sk.consolidationController].deployParameters;
 
-  const validatorExitDelayVerifierCtorArgs = [
-    locator.address,
-    {
-      gIFirstValidatorPrev: validatorExitDelayVerifierParams.gIFirstValidatorPrev,
-      gIFirstValidatorCurr: validatorExitDelayVerifierParams.gIFirstValidatorCurr,
-      gIFirstHistoricalSummaryPrev: validatorExitDelayVerifierParams.gIFirstHistoricalSummaryPrev,
-      gIFirstHistoricalSummaryCurr: validatorExitDelayVerifierParams.gIFirstHistoricalSummaryCurr,
-      gIFirstBlockRootInSummaryPrev: validatorExitDelayVerifierParams.gIFirstBlockRootInSummaryPrev,
-      gIFirstBlockRootInSummaryCurr: validatorExitDelayVerifierParams.gIFirstBlockRootInSummaryCurr,
-    },
-    validatorExitDelayVerifierParams.firstSupportedSlot,
-    validatorExitDelayVerifierParams.pivotSlot,
-    validatorExitDelayVerifierParams.capellaSlot,
-    validatorExitDelayVerifierParams.slotsPerHistoricalRoot,
-    chainSpec.slotsPerEpoch,
-    chainSpec.secondsPerSlot,
-    chainSpec.genesisTime,
-    validatorExitDelayVerifierParams.shardCommitteePeriodInSeconds,
-  ];
-  await deployWithoutProxy(
-    Sk.validatorExitDelayVerifier,
-    "ValidatorExitDelayVerifier",
+  const consolidationController_ = await deployBehindOssifiableProxy(
+    Sk.consolidationController,
+    "ConsolidationController",
+    proxyContractsOwner,
     deployer,
-    validatorExitDelayVerifierCtorArgs,
+    [stakingRouter_.address, consolidationBus_.address, consolidationControllerParams.moduleId],
+  );
+
+  const consolidationController = await loadContract<ConsolidationController>(
+    "ConsolidationController",
+    consolidationController_.address,
+  );
+
+  await makeTx(consolidationController, "initialize", [admin], { from: deployer });
+
+  // Grant the operator roles to deployer for testing: there is no CMC on scratch, so the deployer stands in for it
+  await makeTx(consolidationController, "grantRole", [await consolidationController.ALLOW_OPERATOR_ROLE(), deployer], {
+    from: deployer,
+  });
+  await makeTx(
+    consolidationController,
+    "grantRole",
+    [await consolidationController.DISALLOW_OPERATOR_ROLE(), deployer],
+    { from: deployer },
+  );
+
+  // Register ConsolidationController as publisher on ConsolidationBus
+  await makeTx(
+    consolidationBus,
+    "grantRole",
+    [await consolidationBus.PUBLISH_ROLE(), consolidationController_.address],
+    { from: deployer },
   );
 
   //
@@ -514,7 +532,7 @@ export async function main() {
   const withdrawalVaultImpl = await deployImplementation(Sk.withdrawalVault, "WithdrawalVault", deployer, [
     lidoAddress,
     treasuryAddress,
-    triggerableWithdrawalsGateway.address,
+    triggerableWithdrawalsGateway_.address,
     consolidationGateway.address,
     EIP7002_ADDRESS,
     EIP7251_ADDRESS,
@@ -535,8 +553,15 @@ export async function main() {
   await makeTx(burner, "initialize", [deployer, isMigrationAllowed], { from: deployer });
 
   //
-  // Deploy OracleReportSanityChecker
+  // Deploy SecondOpinionOracle and OracleReportSanityChecker
   //
+
+  // Scratch uses the DAO Agent for both roles so no transient deployer privilege remains.
+  // Production deployments require an explicitly configured independent committee.
+  const secondOpinionOracle = await deployWithoutProxy(Sk.secondOpinionOracle, "SecondOpinionOracle", deployer, [
+    agentAddress,
+    agentAddress,
+  ]);
 
   const sanityCheckerParams = state["oracleReportSanityChecker"].deployParameters;
   // TODO: set final NEW sanity limits in deploy params before release deployment:
@@ -547,7 +572,7 @@ export async function main() {
   const sanityLimits = {
     exitedEthAmountPerDayLimit: sanityCheckerParams.exitedEthAmountPerDayLimit,
     appearedEthAmountPerDayLimit: sanityCheckerParams.appearedEthAmountPerDayLimit,
-    annualBalanceIncreaseBPLimit: sanityCheckerParams.annualBalanceIncreaseBPLimit,
+    annualCLRebaseIncreaseSoftBPLimit: sanityCheckerParams.annualCLRebaseIncreaseSoftBPLimit,
     simulatedShareRateDeviationBPLimit: sanityCheckerParams.simulatedShareRateDeviationBPLimit,
     maxBalanceExitRequestedPerReportInEth: sanityCheckerParams.maxBalanceExitRequestedPerReportInEth,
     maxEffectiveBalanceWeightWCType01: sanityCheckerParams.maxEffectiveBalanceWeightWCType01,
@@ -555,15 +580,16 @@ export async function main() {
     maxItemsPerExtraDataTransaction: sanityCheckerParams.maxItemsPerExtraDataTransaction,
     maxNodeOperatorsPerExtraDataItem: sanityCheckerParams.maxNodeOperatorsPerExtraDataItem,
     requestTimestampMargin: sanityCheckerParams.requestTimestampMargin,
-    maxPositiveTokenRebase: sanityCheckerParams.maxPositiveTokenRebase,
-    maxCLBalanceDecreaseBP: sanityCheckerParams.maxCLBalanceDecreaseBP,
-    clBalanceOraclesErrorUpperBPLimit: sanityCheckerParams.clBalanceOraclesErrorUpperBPLimit,
+    annualCLRebaseIncreaseHardBPLimit: sanityCheckerParams.annualCLRebaseIncreaseHardBPLimit,
+    clRebaseDecreaseSoftBPLimit: sanityCheckerParams.clRebaseDecreaseSoftBPLimit,
+    dailyCLRebaseDecreaseHardBPLimit: sanityCheckerParams.dailyCLRebaseDecreaseHardBPLimit,
+    clRebaseDecreaseHardBPLimit: sanityCheckerParams.clRebaseDecreaseHardBPLimit,
     consolidationEthAmountPerDayLimit: sanityCheckerParams.consolidationEthAmountPerDayLimit,
     exitedValidatorEthAmountLimit: sanityCheckerParams.exitedValidatorEthAmountLimit,
     externalPendingBalanceCapEth: sanityCheckerParams.externalPendingBalanceCapEth,
   };
 
-  const oracleReportSanityCheckerArgs = [locator.address, accounting.address, admin, sanityLimits];
+  const oracleReportSanityCheckerArgs = [locator.address, admin, sanityLimits, secondOpinionOracle.address];
 
   await deployWithoutProxy(
     Sk.oracleReportSanityChecker,

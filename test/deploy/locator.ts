@@ -23,12 +23,12 @@ async function deployDummyLocator(config?: Partial<LidoLocator.ConfigStruct>, de
     burner: certainAddress("dummy-locator:burner"),
     stakingRouter: certainAddress("dummy-locator:stakingRouter"),
     treasury: certainAddress("dummy-locator:treasury"),
-    validatorsExitBusOracle: certainAddress("dummy-locator:validatorsExitBusOracle"),
+    withdrawalsOracle: certainAddress("dummy-locator:withdrawalsOracle"),
     withdrawalQueue: certainAddress("dummy-locator:withdrawalQueue"),
     withdrawalVault: certainAddress("dummy-locator:withdrawalVault"),
     oracleDaemonConfig: certainAddress("dummy-locator:oracleDaemonConfig"),
-    validatorExitDelayVerifier: certainAddress("dummy-locator:validatorExitDelayVerifier"),
     triggerableWithdrawalsGateway: certainAddress("dummy-locator:triggerableWithdrawalsGateway"),
+    triggerableWithdrawalsBus: certainAddress("dummy-locator:triggerableWithdrawalsBus"),
     consolidationGateway: certainAddress("dummy-locator:consolidationGateway"),
     accounting: certainAddress("dummy-locator:accounting"),
     predepositGuarantee: certainAddress("dummy-locator:predepositGuarantee"),
@@ -37,7 +37,6 @@ async function deployDummyLocator(config?: Partial<LidoLocator.ConfigStruct>, de
     vaultFactory: certainAddress("dummy-locator:vaultFactory"),
     operatorGrid: certainAddress("dummy-locator:operatorGrid"),
     lazyOracle: certainAddress("dummy-locator:lazyOracle"),
-    topUpGateway: certainAddress("dummy-locator:topUpGateway"),
     ...config,
   });
 
@@ -107,12 +106,12 @@ async function getLocatorConfig(locatorAddress: string): Promise<LidoLocator.Con
     "burner",
     "stakingRouter",
     "treasury",
-    "validatorsExitBusOracle",
+    "withdrawalsOracle",
     "withdrawalQueue",
     "withdrawalVault",
     "oracleDaemonConfig",
-    "validatorExitDelayVerifier",
     "triggerableWithdrawalsGateway",
+    "triggerableWithdrawalsBus",
     "consolidationGateway",
     "accounting",
     "predepositGuarantee",
@@ -121,7 +120,6 @@ async function getLocatorConfig(locatorAddress: string): Promise<LidoLocator.Con
     "vaultFactory",
     "lazyOracle",
     "operatorGrid",
-    "topUpGateway",
   ] as Partial<keyof LidoLocator.ConfigStruct>[];
 
   const configPromises = addresses.map((name) => locator[name]());

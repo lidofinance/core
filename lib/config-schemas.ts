@@ -2,11 +2,18 @@ import { z } from "zod";
 
 // Common schemas
 const EthereumAddressSchema = z.string().regex(/^0x[a-fA-F0-9]{40}$/, "Invalid Ethereum address");
+const NonZeroEthereumAddressSchema = EthereumAddressSchema.refine(
+  (address) => !/^0x0{40}$/i.test(address),
+  "Ethereum address cannot be zero",
+);
 const HexStringSchema = z.string().regex(/^0x[a-fA-F0-9]+$/, "Invalid hex string");
 const BigIntStringSchema = z.string().regex(/^\d+$/, "Invalid BigInt string");
 const BasisPointsSchema = z.number().int().min(0).max(10000);
 const PositiveIntSchema = z.number().int().positive();
 const NonNegativeIntSchema = z.number().int().nonnegative();
+const Uint64Schema = z
+  .union([NonNegativeIntSchema.max(Number.MAX_SAFE_INTEGER), BigIntStringSchema])
+  .refine((value) => BigInt(value) <= (1n << 64n) - 1n, "Value exceeds uint64");
 const PercentSchema = z.number().int().min(0).max(100);
 
 // Chain specification schema
@@ -15,18 +22,13 @@ const ChainSpecSchema = z.object({
   secondsPerSlot: PositiveIntSchema,
   genesisTime: z.number().int().optional(),
   depositContract: EthereumAddressSchema.optional(),
+  capellaSlot: NonNegativeIntSchema.optional(),
 });
 
 // Validator exit delay verifier schema
 const ValidatorExitDelayVerifierSchema = z.object({
-  gIFirstValidatorPrev: HexStringSchema,
-  gIFirstValidatorCurr: HexStringSchema,
-  gIFirstHistoricalSummaryPrev: HexStringSchema,
-  gIFirstHistoricalSummaryCurr: HexStringSchema,
-  gIFirstBlockRootInSummaryPrev: HexStringSchema,
-  gIFirstBlockRootInSummaryCurr: HexStringSchema,
   firstSupportedSlot: NonNegativeIntSchema,
-  pivotSlot: NonNegativeIntSchema,
+  gloasSlot: Uint64Schema,
   capellaSlot: NonNegativeIntSchema,
   slotsPerHistoricalRoot: PositiveIntSchema,
   shardCommitteePeriodInSeconds: PositiveIntSchema,
@@ -48,9 +50,7 @@ const LazyOracleSchema = z.object({
 // Predeposit guarantee schema
 const PredepositGuaranteeSchema = z.object({
   genesisForkVersion: HexStringSchema.optional(),
-  gIndex: HexStringSchema,
-  gIndexAfterChange: HexStringSchema,
-  changeSlot: NonNegativeIntSchema,
+  gloasSlot: Uint64Schema,
 });
 
 // Operator grid schema
@@ -77,11 +77,48 @@ const WithdrawalVaultSchema = z.object({
   consolidationRequestContract: EthereumAddressSchema,
 });
 
-// Triggerable withdrawals gateway schema (used in scratch configs)
+// A quota of the triggerable withdrawals gateway (`LimitConfig`): all zero disables it
+const TriggerableWithdrawalsLimitSchema = z
+  .object({
+    maxLimit: NonNegativeIntSchema,
+    limitPerFrame: NonNegativeIntSchema,
+    frameDurationInSec: NonNegativeIntSchema,
+  })
+  .refine(
+    ({ maxLimit, limitPerFrame, frameDurationInSec }) =>
+      maxLimit === 0
+        ? limitPerFrame === 0 && frameDurationInSec === 0
+        : limitPerFrame > 0 && limitPerFrame <= maxLimit && frameDurationInSec > 0,
+    { message: "a limit is either all zero (disabled) or has 0 < limitPerFrame <= maxLimit and a non-zero frame" },
+  );
+
+// Max partial withdrawal amount in gwei (LIP-38 MAX_PWR_AMOUNT): an enabled PWR limit must hold it
+const MAX_PWR_AMOUNT_GWEI = 2016 * 1e9;
+
+// Limits of one gateway consumer: partial withdrawals in gwei, full withdrawals in validators (LIP-38)
+const TriggerableWithdrawalsConsumerLimitsSchema = z.object({
+  pwr: TriggerableWithdrawalsLimitSchema.refine(({ maxLimit }) => maxLimit === 0 || maxLimit >= MAX_PWR_AMOUNT_GWEI, {
+    message: "an enabled PWR limit must be at least 2016 ETH in gwei",
+  }),
+  fwr: TriggerableWithdrawalsLimitSchema,
+});
+
+// Scratch: gateway limits of the bus, and default limits of a staking module ejector by WC type
 const TriggerableWithdrawalsGatewaySchema = z.object({
-  maxExitRequestsLimit: PositiveIntSchema,
-  exitsPerFrame: PositiveIntSchema,
-  frameDurationInSec: PositiveIntSchema,
+  busLimits: TriggerableWithdrawalsConsumerLimitsSchema,
+  ejectorLimitsWC0x01: TriggerableWithdrawalsConsumerLimitsSchema,
+  ejectorLimitsWC0x02: TriggerableWithdrawalsConsumerLimitsSchema,
+});
+
+// Upgrade: gateway limits the vote sets for the bus and each staking module ejector (LIP-38 "Initial limits")
+const TriggerableWithdrawalsGatewayUpgradeSchema = z.object({
+  busLimits: TriggerableWithdrawalsConsumerLimitsSchema,
+  ejectors: z.array(
+    TriggerableWithdrawalsConsumerLimitsSchema.extend({
+      name: z.string(),
+      address: EthereumAddressSchema,
+    }),
+  ),
 });
 
 // Consolidation gateway schema
@@ -89,9 +126,7 @@ const ConsolidationGatewaySchema = z.object({
   maxConsolidationRequestsLimit: PositiveIntSchema,
   consolidationsPerFrame: PositiveIntSchema,
   frameDurationInSec: PositiveIntSchema,
-  gIFirstValidatorPrev: HexStringSchema,
-  gIFirstValidatorCurr: HexStringSchema,
-  pivotSlot: NonNegativeIntSchema,
+  gloasSlot: Uint64Schema,
   pauser: EthereumAddressSchema.optional(),
 });
 
@@ -107,6 +142,11 @@ const ConsolidationMigratorSchema = z.object({
   consolidationCommittee: EthereumAddressSchema.optional(),
 });
 
+// Consolidation controller schema: intra-module consolidations for CMv2 (LIP-42)
+const ConsolidationControllerSchema = z.object({
+  moduleId: PositiveIntSchema,
+});
+
 // Top-up gateway schema
 const TopUpGatewaySchema = z.object({
   maxValidatorsPerTopUp: PositiveIntSchema,
@@ -114,16 +154,13 @@ const TopUpGatewaySchema = z.object({
   maxRootAge: PositiveIntSchema,
   targetBalanceGwei: PositiveIntSchema,
   minTopUpGwei: PositiveIntSchema,
-  gIFirstValidatorPrev: HexStringSchema,
-  gIFirstValidatorCurr: HexStringSchema,
-  pivotSlot: NonNegativeIntSchema,
+  gloasSlot: Uint64Schema,
   depositor: EthereumAddressSchema.optional(),
 });
 
 const StakingRouterSchema = z.object({
   maxEBType1: BigIntStringSchema,
   maxEBType2: BigIntStringSchema,
-  maxTopUpPerBlockGwei: PositiveIntSchema,
 });
 
 // Easy track schema
@@ -222,6 +259,49 @@ const UpgradeVoteScriptSchema = z.object({
   enabledDaySpanEnd: NonNegativeIntSchema.optional(),
 });
 
+// Keys LIP-38 adds to the OracleDaemonConfig; ACTIVE_REBALANCING_ENABLED is 0 or 1
+const LIP38OracleDaemonConfigSchema = z.object({
+  EXIT_ITERATION_CHUNK: PositiveIntSchema,
+  ACTIVE_REBALANCING_ENABLED: z.number().int().min(0).max(1),
+  ACTIVE_REBALANCING_RATE_LIMIT: NonNegativeIntSchema,
+  ACTIVE_REBALANCING_OPERATOR_EXCESS_BP: NonNegativeIntSchema,
+  ACTIVE_REBALANCING_MODULE_EXCESS_BP: NonNegativeIntSchema,
+  ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS: NonNegativeIntSchema,
+});
+
+// Inclusive bounds of one ACTIVE_REBALANCING_* key
+const ActiveRebalancingBoundsSchema = z
+  .object({ min: NonNegativeIntSchema, max: NonNegativeIntSchema })
+  .refine(({ min, max }) => min <= max, { message: "min must not exceed max" });
+
+// ActiveRebalancingConfigManager: the bounds within which the CMC updates the ACTIVE_REBALANCING_* keys (LIP-38)
+const ActiveRebalancingConfigManagerBoundsSchema = z.object({
+  rateLimit: ActiveRebalancingBoundsSchema,
+  operatorExcessBP: ActiveRebalancingBoundsSchema,
+  moduleExcessBP: ActiveRebalancingBoundsSchema,
+  gracePeriodEpochs: ActiveRebalancingBoundsSchema,
+});
+
+// Scratch: no CMC exists, so the manager role is granted only when a committee is given
+const ActiveRebalancingConfigManagerSchema = z.object({
+  committee: EthereumAddressSchema.optional(),
+  bounds: ActiveRebalancingConfigManagerBoundsSchema,
+});
+
+// Upgrade: the vote grants the manager role to the CMC multisig
+const ActiveRebalancingConfigManagerUpgradeSchema = ActiveRebalancingConfigManagerSchema.extend({
+  committee: NonZeroEthereumAddressSchema,
+});
+
+// SR phase 2 (LIP-38) vote script params: also removes the Easy Track factories of the exit request hash delivery
+const SRPhase2UpgradeVoteScriptSchema = UpgradeVoteScriptSchema.extend({
+  curatedSubmitExitRequestHashesFactory: EthereumAddressSchema,
+  sdvtSubmitExitRequestHashesFactory: EthereumAddressSchema,
+  maxBalanceExitRequestedPerReportInEth: PositiveIntSchema,
+  cmv2StakingModuleId: PositiveIntSchema,
+  oracleDaemonConfig: LIP38OracleDaemonConfigSchema,
+});
+
 // CircuitBreaker schema (for scratch deployment)
 const CircuitBreakerSchema = z.object({
   minPauseDuration: PositiveIntSchema,
@@ -230,6 +310,50 @@ const CircuitBreakerSchema = z.object({
   maxHeartbeatInterval: PositiveIntSchema,
   initialPauseDuration: PositiveIntSchema,
   initialHeartbeatInterval: PositiveIntSchema,
+});
+
+// Dual Governance schema (optional, for scratch deployment).
+// Durations are in seconds; rage quit support values are PercentD16 (1e16 = 1%).
+const DualGovernanceSchema = z.object({
+  tiebreakerActivationTimeout: PositiveIntSchema,
+  sanityCheckParams: z.object({
+    minWithdrawalsBatchSize: PositiveIntSchema,
+    minTiebreakerActivationTimeout: PositiveIntSchema,
+    maxTiebreakerActivationTimeout: PositiveIntSchema,
+    maxSealableWithdrawalBlockersCount: PositiveIntSchema,
+    maxMinAssetsLockDuration: PositiveIntSchema,
+  }),
+  configProvider: z.object({
+    firstSealRageQuitSupport: BigIntStringSchema,
+    secondSealRageQuitSupport: BigIntStringSchema,
+    minAssetsLockDuration: PositiveIntSchema,
+    vetoSignallingMinDuration: PositiveIntSchema,
+    vetoSignallingMinActiveDuration: PositiveIntSchema,
+    vetoSignallingMaxDuration: PositiveIntSchema,
+    vetoSignallingDeactivationMaxDuration: PositiveIntSchema,
+    vetoCooldownDuration: PositiveIntSchema,
+    rageQuitExtensionPeriodDuration: PositiveIntSchema,
+    rageQuitEthWithdrawalsMinDelay: PositiveIntSchema,
+    rageQuitEthWithdrawalsMaxDelay: PositiveIntSchema,
+    rageQuitEthWithdrawalsDelayGrowth: PositiveIntSchema,
+  }),
+  timelock: z.object({
+    afterSubmitDelay: NonNegativeIntSchema,
+    afterScheduleDelay: NonNegativeIntSchema,
+    sanityCheckParams: z.object({
+      minExecutionDelay: NonNegativeIntSchema,
+      maxAfterSubmitDelay: PositiveIntSchema,
+      maxAfterScheduleDelay: PositiveIntSchema,
+      maxEmergencyModeDuration: PositiveIntSchema,
+      maxEmergencyProtectionDuration: PositiveIntSchema,
+    }),
+    emergencyModeDuration: PositiveIntSchema,
+    // The emergency protection end date is the deploy block timestamp plus this duration
+    emergencyProtectionDuration: PositiveIntSchema,
+  }),
+  tiebreaker: z.object({
+    executionDelay: PositiveIntSchema,
+  }),
 });
 
 // DAO schema
@@ -275,12 +399,9 @@ const OracleSchema = z.object({
   consensusVersion: PositiveIntSchema,
 });
 
-const ValidatorsExitBusOracleSchema = OracleSchema.extend({
-  maxValidatorsPerReport: PositiveIntSchema,
-  maxExitBalanceEth: PositiveIntSchema,
-  balancePerFrameEth: PositiveIntSchema,
-  frameDurationInSec: PositiveIntSchema,
-  consensusVersion: PositiveIntSchema,
+// LIP-38: the exit limits moved to the TriggerableWithdrawalsGateway; the record cap is a constructor immutable
+const WithdrawalsOracleSchema = OracleSchema.extend({
+  maxRequestsPerReport: PositiveIntSchema,
 });
 
 // Deposit security module schema
@@ -292,13 +413,10 @@ const DepositSecurityModuleSchema = z.object({
 
 // Oracle report sanity checker schema
 export const OracleReportSanityCheckerBaseScheme = z.object({
-  annualBalanceIncreaseBPLimit: BasisPointsSchema,
   simulatedShareRateDeviationBPLimit: BasisPointsSchema,
   maxItemsPerExtraDataTransaction: PositiveIntSchema,
   maxNodeOperatorsPerExtraDataItem: PositiveIntSchema,
   requestTimestampMargin: PositiveIntSchema,
-  maxPositiveTokenRebase: PositiveIntSchema,
-  clBalanceOraclesErrorUpperBPLimit: BasisPointsSchema,
 });
 
 export const OracleReportSanityCheckerUpgradeScheme = z.object({
@@ -310,12 +428,20 @@ export const OracleReportSanityCheckerUpgradeScheme = z.object({
   externalPendingBalanceCapEth: NonNegativeIntSchema,
   consolidationEthAmountPerDayLimit: NonNegativeIntSchema,
   exitedValidatorEthAmountLimit: PositiveIntSchema,
-  maxCLBalanceDecreaseBP: BasisPointsSchema,
+  annualCLRebaseIncreaseSoftBPLimit: BasisPointsSchema,
+  annualCLRebaseIncreaseHardBPLimit: BasisPointsSchema,
+  clRebaseDecreaseSoftBPLimit: BasisPointsSchema,
+  dailyCLRebaseDecreaseHardBPLimit: BasisPointsSchema,
+  clRebaseDecreaseHardBPLimit: BasisPointsSchema,
 });
 
 export const OracleReportSanityCheckerSchema = z.object({
   ...OracleReportSanityCheckerBaseScheme.shape,
   ...OracleReportSanityCheckerUpgradeScheme.shape,
+});
+
+const SecondOpinionOracleSchema = z.object({
+  committee: NonZeroEthereumAddressSchema,
 });
 
 // Oracle daemon config schema
@@ -330,6 +456,7 @@ const OracleDaemonConfigSchema = z.object({
   PREDICTION_DURATION_IN_SLOTS: PositiveIntSchema,
   FINALIZATION_MAX_NEGATIVE_REBASE_EPOCH_SHIFT: PositiveIntSchema,
   EXIT_EVENTS_LOOKBACK_WINDOW_IN_SLOTS: PositiveIntSchema,
+  ...LIP38OracleDaemonConfigSchema.shape,
 });
 
 // Staking module schema
@@ -359,6 +486,7 @@ const LidoSchema = z.object({
 export const ScratchParametersSchema = z.object({
   chainSpec: ChainSpecSchema.omit({ genesisTime: true, depositContract: true }),
   circuitBreaker: CircuitBreakerSchema,
+  dualGovernance: DualGovernanceSchema.optional(),
   lidoApm: LidoApmSchema,
   lido: LidoSchema.optional(),
   dao: DaoSchema,
@@ -373,22 +501,22 @@ export const ScratchParametersSchema = z.object({
   }),
   lazyOracle: LazyOracleSchema,
   accountingOracle: OracleSchema,
-  hashConsensusForValidatorsExitBusOracle: HashConsensusSchema,
-  validatorsExitBusOracle: ValidatorsExitBusOracleSchema,
+  hashConsensusForWithdrawalsOracle: HashConsensusSchema,
+  withdrawalsOracle: WithdrawalsOracleSchema,
   depositSecurityModule: DepositSecurityModuleSchema,
   oracleReportSanityChecker: OracleReportSanityCheckerSchema,
   oracleDaemonConfig: OracleDaemonConfigSchema,
+  activeRebalancingConfigManager: ActiveRebalancingConfigManagerSchema,
   nodeOperatorsRegistry: StakingModuleSchema,
   simpleDvt: StakingModuleSchema,
   withdrawalQueueERC721: WithdrawalQueueERC721Schema,
-  validatorExitDelayVerifier: ValidatorExitDelayVerifierSchema,
   triggerableWithdrawalsGateway: TriggerableWithdrawalsGatewaySchema,
   consolidationGateway: ConsolidationGatewaySchema,
   consolidationBus: ConsolidationBusSchema,
   consolidationMigrator: ConsolidationMigratorSchema,
+  consolidationController: ConsolidationControllerSchema,
   predepositGuarantee: PredepositGuaranteeSchema.omit({ genesisForkVersion: true }),
   operatorGrid: OperatorGridSchema,
-  topUpGateway: TopUpGatewaySchema,
   stakingRouter: StakingRouterSchema,
 });
 
@@ -396,8 +524,11 @@ export const ScratchParametersSchema = z.object({
 export const UpgradeParametersSchema = z.object({
   lido: LidoSchema,
   easyTrack: EasyTrackSchema,
-  depositSecurityModule: DepositSecurityModuleSchema,
+  // The SR phase 2 upgrade deploys a new DSM; only the upgrade sets its top-up depositor
+  depositSecurityModule: DepositSecurityModuleSchema.extend({ topUpDepositor: EthereumAddressSchema }),
   oracleReportSanityChecker: OracleReportSanityCheckerUpgradeScheme,
+  // Optional until the committee address is approved. The deployment step refuses to proceed without it.
+  secondOpinionOracle: SecondOpinionOracleSchema.optional(),
   consolidationGateway: ConsolidationGatewaySchema,
   consolidationBus: ConsolidationBusSchema,
   consolidationMigrator: ConsolidationMigratorSchema,
@@ -405,15 +536,21 @@ export const UpgradeParametersSchema = z.object({
   topUpGateway: TopUpGatewaySchema,
   stakingRouter: StakingRouterSchema,
   withdrawalVault: WithdrawalVaultSchema,
-  triggerableWithdrawalsGateway: TriggerableWithdrawalsGatewaySchema,
+  triggerableWithdrawalsGateway: TriggerableWithdrawalsGatewayUpgradeSchema,
   accountingOracle: OracleSchema,
-  validatorsExitBusOracle: ValidatorsExitBusOracleSchema,
+  withdrawalsOracle: WithdrawalsOracleSchema,
+  validatorExitDelayVerifier: ValidatorExitDelayVerifierSchema,
+  predepositGuarantee: PredepositGuaranteeSchema.extend({
+    genesisForkVersion: HexStringSchema,
+  }),
 
   // csm
   csmUpgrade: CSMUpgradeConfigSchema,
   curatedModule: CuratedModuleConfigSchema,
 
   upgradeVoteScript: UpgradeVoteScriptSchema,
+  srPhase2UpgradeVoteScript: SRPhase2UpgradeVoteScriptSchema,
+  activeRebalancingConfigManager: ActiveRebalancingConfigManagerUpgradeSchema,
 
   // old and optional
   vaultHub: VaultHubSchema.optional(),
@@ -426,520 +563,9 @@ export const UpgradeParametersSchema = z.object({
   aragonAppVersions: AragonAppVersionsSchema.optional(),
 });
 
-const EDFDelegationContractIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "Invalid delegation contract id");
-const Bytes32Schema = z.string().regex(/^0x[a-fA-F0-9]{64}$/, "Invalid bytes32 value");
-
-export const EDFDelegationContractSchema = z
-  .object({
-    id: EDFDelegationContractIdSchema,
-    address: EthereumAddressSchema.optional(),
-    owner: EthereumAddressSchema.optional(),
-    delegate: EthereumAddressSchema.optional(),
-    cooldown: NonNegativeIntSchema.optional(),
-    runtimeCodeHash: Bytes32Schema.optional(),
-    deploymentTx: Bytes32Schema.optional(),
-  })
-  .superRefine((contract, ctx) => {
-    const deploymentConfig = [contract.owner, contract.delegate, contract.cooldown];
-    const provenanceConfig = [contract.runtimeCodeHash, contract.deploymentTx];
-    const deploymentConfigCount = deploymentConfig.filter((value) => value !== undefined).length;
-    const provenanceConfigCount = provenanceConfig.filter((value) => value !== undefined).length;
-
-    if (deploymentConfigCount !== 0 && deploymentConfigCount !== deploymentConfig.length) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "owner, delegate and cooldown must be configured together",
-      });
-    }
-    if (provenanceConfigCount !== 0 && provenanceConfigCount !== provenanceConfig.length) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "runtimeCodeHash and deploymentTx must be configured together",
-      });
-    }
-    if (provenanceConfigCount !== 0 && !contract.address) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "runtimeCodeHash and deploymentTx require a delegation contract address",
-      });
-    }
-    if (contract.owner && contract.delegate && contract.owner.toLowerCase() === contract.delegate.toLowerCase()) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "owner and delegate must differ" });
-    }
-  });
-
-const EDFMemberMappingSchema = z.object({
-  oldMember: EthereumAddressSchema,
-  delegationContractId: EDFDelegationContractIdSchema,
-});
-
-const EDFOracleCommitteeIdSchema = z.enum([
-  "accounting-oracle",
-  "validators-exit-bus-oracle",
-  "csm-fee-oracle",
-  "curated-module-fee-oracle",
-]);
-
-const EDFOracleCommitteeSchema = z.object({
-  id: EDFOracleCommitteeIdSchema,
-  consensusContract: EthereumAddressSchema,
-  quorum: PositiveIntSchema,
-  memberMappings: z.array(EDFMemberMappingSchema).min(1),
-});
-
-const EDFResolvedUpgradeParametersSchema = z
-  .object({
-    chainId: PositiveIntSchema,
-    executionDelegationFramework: z.object({
-      repository: z.string().url(),
-      ref: z.string().min(1),
-      factory: z
-        .object({
-          address: EthereumAddressSchema.optional(),
-          runtimeCodeHash: Bytes32Schema.optional(),
-        })
-        .default({}),
-      delegationContracts: z.array(EDFDelegationContractSchema).min(1),
-    }),
-    depositSecurityModule: z.object({
-      maxOperatorsPerUnvetting: PositiveIntSchema,
-      pauseIntentValidityPeriodBlocks: PositiveIntSchema,
-      quorum: PositiveIntSchema,
-      guardianMappings: z.array(EDFMemberMappingSchema).min(1),
-    }),
-    oracleCommittees: z.array(EDFOracleCommitteeSchema).length(4),
-    topUpGateway: z.object({
-      address: EthereumAddressSchema,
-      delegationContractId: z.string().min(1),
-    }),
-    upgradeVoteScript: z
-      .object({
-        expiryTimestamp: PositiveIntSchema.optional(),
-      })
-      .default({}),
-  })
-  .superRefine((parameters, ctx) => {
-    const delegationContracts = parameters.executionDelegationFramework.delegationContracts;
-    const ids = new Set<string>();
-    const addresses = new Set<string>();
-
-    delegationContracts.forEach((contract, index) => {
-      if (ids.has(contract.id)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["executionDelegationFramework", "delegationContracts", index, "id"],
-          message: `Duplicate delegation contract id ${contract.id}`,
-        });
-      }
-      ids.add(contract.id);
-
-      if (contract.address) {
-        const address = contract.address.toLowerCase();
-        if (addresses.has(address)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["executionDelegationFramework", "delegationContracts", index, "address"],
-            message: `Duplicate delegation contract address ${contract.address}`,
-          });
-        }
-        addresses.add(address);
-      }
-    });
-
-    const validateMappings = (mappings: z.infer<typeof EDFMemberMappingSchema>[], path: (string | number)[]) => {
-      const oldMembers = new Set<string>();
-      const contractIds = new Set<string>();
-      mappings.forEach((mapping, index) => {
-        const oldMember = mapping.oldMember.toLowerCase();
-        if (oldMembers.has(oldMember)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: [...path, index, "oldMember"],
-            message: `Duplicate old member ${mapping.oldMember}`,
-          });
-        }
-        oldMembers.add(oldMember);
-
-        if (contractIds.has(mapping.delegationContractId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: [...path, index, "delegationContractId"],
-            message: `Duplicate delegation contract ${mapping.delegationContractId} in one committee`,
-          });
-        }
-        contractIds.add(mapping.delegationContractId);
-
-        if (!ids.has(mapping.delegationContractId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: [...path, index, "delegationContractId"],
-            message: `Unknown delegation contract id ${mapping.delegationContractId}`,
-          });
-        }
-      });
-    };
-
-    const guardianMappings = parameters.depositSecurityModule.guardianMappings;
-    validateMappings(guardianMappings, ["depositSecurityModule", "guardianMappings"]);
-    if (parameters.depositSecurityModule.quorum > guardianMappings.length) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["depositSecurityModule", "quorum"],
-        message: "DSM quorum exceeds guardian count",
-      });
-    }
-
-    const committeeIds = new Set<string>();
-    parameters.oracleCommittees.forEach((committee, index) => {
-      committeeIds.add(committee.id);
-      validateMappings(committee.memberMappings, ["oracleCommittees", index, "memberMappings"]);
-      if (committee.quorum > committee.memberMappings.length) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["oracleCommittees", index, "quorum"],
-          message: `Committee ${committee.id} quorum exceeds member count`,
-        });
-      }
-    });
-    if (committeeIds.size !== EDFOracleCommitteeIdSchema.options.length) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["oracleCommittees"],
-        message: "Every EDF oracle committee must be configured exactly once",
-      });
-    }
-
-    if (!ids.has(parameters.topUpGateway.delegationContractId)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["topUpGateway", "delegationContractId"],
-        message: `Unknown delegation contract id ${parameters.topUpGateway.delegationContractId}`,
-      });
-    }
-
-    const referencedIds = new Set([
-      ...guardianMappings.map(({ delegationContractId }) => delegationContractId),
-      ...parameters.oracleCommittees.flatMap(({ memberMappings }) =>
-        memberMappings.map(({ delegationContractId }) => delegationContractId),
-      ),
-      parameters.topUpGateway.delegationContractId,
-    ]);
-    delegationContracts.forEach((contract, index) => {
-      if (!referencedIds.has(contract.id)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["executionDelegationFramework", "delegationContracts", index, "id"],
-          message: `Delegation contract ${contract.id} is not used by DSM or an oracle committee`,
-        });
-      }
-    });
-  });
-
-const EDFManifestContractShape = {
-  delegationContract: z.union([z.literal(""), EthereumAddressSchema]).default(""),
-  owner: EthereumAddressSchema.optional(),
-  delegate: EthereumAddressSchema.optional(),
-  cooldown: NonNegativeIntSchema.optional(),
-  runtimeCodeHash: Bytes32Schema.optional(),
-  deploymentTx: Bytes32Schema.optional(),
-};
-
-type EDFManifestContract = {
-  delegationContract: string;
-  owner?: string;
-  delegate?: string;
-  cooldown?: number;
-  runtimeCodeHash?: string;
-  deploymentTx?: string;
-};
-
-function validateEDFManifestContract(contract: EDFManifestContract, ctx: z.RefinementCtx) {
-  const deploymentConfig = [contract.owner, contract.delegate, contract.cooldown];
-  const provenanceConfig = [contract.runtimeCodeHash, contract.deploymentTx];
-  const deploymentConfigCount = deploymentConfig.filter((value) => value !== undefined).length;
-  const provenanceConfigCount = provenanceConfig.filter((value) => value !== undefined).length;
-
-  if (deploymentConfigCount !== 0 && deploymentConfigCount !== deploymentConfig.length) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: "owner, delegate and cooldown must be configured together",
-    });
-  }
-  if (provenanceConfigCount !== 0 && provenanceConfigCount !== provenanceConfig.length) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: "runtimeCodeHash and deploymentTx must be configured together",
-    });
-  }
-  if (provenanceConfigCount !== 0 && !contract.delegationContract) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: "runtimeCodeHash and deploymentTx require delegationContract",
-    });
-  }
-  if (contract.owner && contract.delegate && contract.owner.toLowerCase() === contract.delegate.toLowerCase()) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "owner and delegate must differ" });
-  }
-}
-
-const EDFManifestMemberSchema = z
-  .object({
-    currentAddress: EthereumAddressSchema,
-    ...EDFManifestContractShape,
-  })
-  .superRefine(validateEDFManifestContract);
-
-const EDFManifestDepositorContractSchema = z
-  .object({
-    id: EDFDelegationContractIdSchema,
-    ...EDFManifestContractShape,
-  })
-  .superRefine(validateEDFManifestContract);
-
-const EDFManifestMembersSchema = z
-  .preprocess(
-    (members) =>
-      typeof members === "object" && members !== null ? Object.fromEntries(Object.entries(members)) : members,
-    z.record(EDFDelegationContractIdSchema, EDFManifestMemberSchema),
-  )
-  .refine((members) => Object.keys(members).length > 0, "At least one member is required");
-
-const EDFManifestOracleCommitteeSchema = z.object({
-  consensusContract: EthereumAddressSchema,
-  quorum: PositiveIntSchema,
-  memberIds: z.array(EDFDelegationContractIdSchema).min(1).optional(),
-});
-
-const EDFManifestTopUpGatewaySchema = z
-  .object({
-    address: EthereumAddressSchema,
-    depositorContractId: EDFDelegationContractIdSchema.optional(),
-    depositorContract: EDFManifestDepositorContractSchema.optional(),
-  })
-  .superRefine((topUpGateway, ctx) => {
-    if (
-      Number(topUpGateway.depositorContractId !== undefined) + Number(topUpGateway.depositorContract !== undefined) !==
-      1
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "configure either depositorContractId or depositorContract",
-      });
-    }
-  });
-
-export const EDFUpgradeManifestSchema = z
-  .object({
-    chainId: PositiveIntSchema,
-    executionDelegationFramework: z.object({
-      repository: z.string().url(),
-      ref: z.string().min(1),
-      factory: z
-        .object({
-          address: EthereumAddressSchema.optional(),
-          runtimeCodeHash: Bytes32Schema.optional(),
-        })
-        .default({}),
-    }),
-    guardians: EDFManifestMembersSchema,
-    oracleMembers: EDFManifestMembersSchema,
-    depositSecurityModule: z.object({
-      maxOperatorsPerUnvetting: PositiveIntSchema,
-      pauseIntentValidityPeriodBlocks: PositiveIntSchema,
-      quorum: PositiveIntSchema,
-    }),
-    oracleCommittees: z.preprocess(
-      (committees) =>
-        typeof committees === "object" && committees !== null
-          ? Object.fromEntries(Object.entries(committees))
-          : committees,
-      z.record(EDFOracleCommitteeIdSchema, EDFManifestOracleCommitteeSchema),
-    ),
-    topUpGateway: EDFManifestTopUpGatewaySchema,
-    upgradeVoteScript: z
-      .object({
-        expiryTimestamp: PositiveIntSchema.optional(),
-      })
-      .default({}),
-  })
-  .superRefine((manifest, ctx) => {
-    const guardianIds = Object.keys(manifest.guardians);
-    const oracleMemberIds = Object.keys(manifest.oracleMembers);
-    const depositorContract = manifest.topUpGateway.depositorContract;
-    const allIds = [...guardianIds, ...oracleMemberIds, ...(depositorContract ? [depositorContract.id] : [])];
-    const uniqueIds = new Set<string>();
-
-    for (const id of allIds) {
-      if (uniqueIds.has(id)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Duplicate delegation contract id ${id}` });
-      }
-      uniqueIds.add(id);
-    }
-
-    const validateCurrentAddresses = (members: Record<string, { currentAddress: string }>, path: string) => {
-      const addresses = new Set<string>();
-      for (const [id, member] of Object.entries(members)) {
-        const address = member.currentAddress.toLowerCase();
-        if (addresses.has(address)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: [path, id, "currentAddress"],
-            message: `Duplicate current member ${member.currentAddress}`,
-          });
-        }
-        addresses.add(address);
-      }
-    };
-    validateCurrentAddresses(manifest.guardians, "guardians");
-    validateCurrentAddresses(manifest.oracleMembers, "oracleMembers");
-
-    const delegationContractAddresses = new Set<string>();
-    const configuredContracts = [
-      ...Object.entries(manifest.guardians).map(([id, contract]) => ({ id, contract, path: "guardians" })),
-      ...Object.entries(manifest.oracleMembers).map(([id, contract]) => ({ id, contract, path: "oracleMembers" })),
-      ...(depositorContract
-        ? [{ id: depositorContract.id, contract: depositorContract, path: "topUpGateway.depositorContract" }]
-        : []),
-    ];
-    for (const { id, contract, path } of configuredContracts) {
-      if (!contract.delegationContract) continue;
-      const address = contract.delegationContract.toLowerCase();
-      if (delegationContractAddresses.has(address)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: path.includes(".") ? path.split(".") : [path, id, "delegationContract"],
-          message: `Duplicate delegation contract address ${contract.delegationContract}`,
-        });
-      }
-      delegationContractAddresses.add(address);
-    }
-
-    const referencedIds = new Set(guardianIds);
-    for (const committeeId of EDFOracleCommitteeIdSchema.options) {
-      const committee = manifest.oracleCommittees[committeeId];
-      const memberIds = committee.memberIds ?? oracleMemberIds;
-      const committeeIds = new Set<string>();
-      memberIds.forEach((memberId, index) => {
-        if (committeeIds.has(memberId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["oracleCommittees", committeeId, "memberIds", index],
-            message: `Duplicate oracle member ${memberId}`,
-          });
-        }
-        committeeIds.add(memberId);
-        referencedIds.add(memberId);
-        if (!Object.hasOwn(manifest.oracleMembers, memberId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["oracleCommittees", committeeId, "memberIds", index],
-            message: `Unknown oracle member ${memberId}`,
-          });
-        }
-      });
-      if (committee.quorum > memberIds.length) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["oracleCommittees", committeeId, "quorum"],
-          message: `Committee ${committeeId} quorum exceeds member count`,
-        });
-      }
-    }
-
-    const depositorContractId = manifest.topUpGateway.depositorContractId ?? depositorContract?.id;
-    if (depositorContractId) {
-      referencedIds.add(depositorContractId);
-      if (!uniqueIds.has(depositorContractId)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["topUpGateway", "depositorContractId"],
-          message: `Unknown delegation contract id ${depositorContractId}`,
-        });
-      }
-    }
-
-    for (const id of allIds) {
-      if (!referencedIds.has(id)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Delegation contract ${id} is not used by DSM, an oracle committee or TopUpGateway`,
-        });
-      }
-    }
-
-    if (manifest.depositSecurityModule.quorum > guardianIds.length) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["depositSecurityModule", "quorum"],
-        message: "DSM quorum exceeds guardian count",
-      });
-    }
-  });
-
-function resolveEDFUpgradeManifest(manifest: z.output<typeof EDFUpgradeManifestSchema>) {
-  const guardianEntries = Object.entries(manifest.guardians);
-  const oracleMemberEntries = Object.entries(manifest.oracleMembers);
-  const depositorContract = manifest.topUpGateway.depositorContract;
-  const toDelegationContract = (id: string, contract: EDFManifestContract) => ({
-    id,
-    address: contract.delegationContract || undefined,
-    owner: contract.owner,
-    delegate: contract.delegate,
-    cooldown: contract.cooldown,
-    runtimeCodeHash: contract.runtimeCodeHash,
-    deploymentTx: contract.deploymentTx,
-  });
-
-  return {
-    chainId: manifest.chainId,
-    executionDelegationFramework: {
-      ...manifest.executionDelegationFramework,
-      delegationContracts: [
-        ...guardianEntries.map(([id, contract]) => toDelegationContract(id, contract)),
-        ...oracleMemberEntries.map(([id, contract]) => toDelegationContract(id, contract)),
-        ...(depositorContract ? [toDelegationContract(depositorContract.id, depositorContract)] : []),
-      ],
-    },
-    depositSecurityModule: {
-      ...manifest.depositSecurityModule,
-      guardianMappings: guardianEntries.map(([delegationContractId, { currentAddress }]) => ({
-        oldMember: currentAddress,
-        delegationContractId,
-      })),
-    },
-    oracleCommittees: EDFOracleCommitteeIdSchema.options.map((id) => {
-      const committee = manifest.oracleCommittees[id];
-      const memberIds = committee.memberIds ?? oracleMemberEntries.map(([memberId]) => memberId);
-      return {
-        id,
-        consensusContract: committee.consensusContract,
-        quorum: committee.quorum,
-        memberMappings: memberIds.map((delegationContractId) => ({
-          oldMember: manifest.oracleMembers[delegationContractId].currentAddress,
-          delegationContractId,
-        })),
-      };
-    }),
-    topUpGateway: {
-      address: manifest.topUpGateway.address,
-      delegationContractId: manifest.topUpGateway.depositorContractId ?? depositorContract!.id,
-    },
-    upgradeVoteScript: manifest.upgradeVoteScript,
-  };
-}
-
-// Generated devnet manifests used the old expanded shape. Keep accepting them
-// while all maintained configs use the compact member-based shape above.
-export const EDFUpgradeParametersSchema = z
-  .union([EDFUpgradeManifestSchema.transform(resolveEDFUpgradeManifest), EDFResolvedUpgradeParametersSchema])
-  .transform((parameters) => EDFResolvedUpgradeParametersSchema.parse(parameters));
-
 // Inferred types from zod schemas
 export type UpgradeParameters = z.infer<typeof UpgradeParametersSchema>;
 export type ScratchParameters = z.infer<typeof ScratchParametersSchema>;
-export type EDFUpgradeParameters = z.infer<typeof EDFUpgradeParametersSchema>;
-export type EDFDelegationContract = z.infer<typeof EDFDelegationContractSchema>;
-export type EDFUpgradeManifest = z.output<typeof EDFUpgradeManifestSchema>;
 
 // Configuration validation functions
 export function validateUpgradeParameters(data: unknown): UpgradeParameters {
@@ -950,14 +576,6 @@ export function validateScratchParameters(data: unknown): ScratchParameters {
   return ScratchParametersSchema.parse(data);
 }
 
-export function validateEDFUpgradeParameters(data: unknown): EDFUpgradeParameters {
-  return EDFUpgradeParametersSchema.parse(data);
-}
-
-export function validateEDFUpgradeManifest(data: unknown): EDFUpgradeManifest {
-  return EDFUpgradeManifestSchema.parse(data);
-}
-
 // Safe parsing functions that return either success or error
 export function safeValidateUpgradeParameters(data: unknown) {
   return UpgradeParametersSchema.safeParse(data);
@@ -965,8 +583,4 @@ export function safeValidateUpgradeParameters(data: unknown) {
 
 export function safeValidateScratchParameters(data: unknown) {
   return ScratchParametersSchema.safeParse(data);
-}
-
-export function safeValidateEDFUpgradeParameters(data: unknown) {
-  return EDFUpgradeParametersSchema.safeParse(data);
 }
