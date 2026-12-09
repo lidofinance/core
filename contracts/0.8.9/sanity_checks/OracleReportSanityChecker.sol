@@ -790,18 +790,18 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
 
     function _checkSecondOpinionReportHash() internal {
         // slither-disable-next-line unused-return
-        (bytes32 consensusReportHash, uint256 refSlot,, bool processingStarted) =
+        (bytes32 consensusReportHash, uint256 frameRef,, bool processingStarted) =
             IBaseOracle(LIDO_LOCATOR.accountingOracle()).getConsensusReport();
-        if (!processingStarted) revert ConsensusReportNotProcessing(refSlot);
+        if (!processingStarted) revert ConsensusReportNotProcessing(frameRef);
         if (address(secondOpinionOracle) == address(0)) revert SecondOpinionOracleNotSet();
 
-        (bool exists, bytes32 attestedReportHash) = secondOpinionOracle.getReportHash(refSlot);
-        if (!exists) revert SecondOpinionReportNotReady(refSlot);
+        (bool exists, bytes32 attestedReportHash) = secondOpinionOracle.getReportHash(frameRef);
+        if (!exists) revert SecondOpinionReportNotReady(frameRef);
 
         if (attestedReportHash != consensusReportHash) {
-            revert SecondOpinionReportHashMismatch(refSlot, consensusReportHash, attestedReportHash);
+            revert SecondOpinionReportHashMismatch(frameRef, consensusReportHash, attestedReportHash);
         }
-        emit SecondOpinionReportConfirmed(refSlot, consensusReportHash);
+        emit SecondOpinionReportConfirmed(frameRef, consensusReportHash);
     }
 
     function _checkLastFinalizableId(
@@ -935,7 +935,7 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     event ExitedValidatorEthAmountLimitSet(uint256 exitedValidatorEthAmountLimit);
     event ExternalPendingBalanceCapEthSet(uint256 externalPendingBalanceCapEth);
     event SecondOpinionOracleChanged(ISecondOpinionOracle indexed secondOpinionOracle);
-    event SecondOpinionReportConfirmed(uint256 indexed refSlot, bytes32 reportHash);
+    event SecondOpinionReportConfirmed(uint256 indexed frameRef, bytes32 reportHash);
     event AnnualCLRebaseIncreaseBPLimitsSet(uint256 softLimitBP, uint256 hardLimitBP);
     event SimulatedShareRateDeviationBPLimitSet(uint256 simulatedShareRateDeviationBPLimit);
     event MaxBalanceExitRequestedPerReportInEthSet(uint256 maxBalanceExitRequestedPerReportInEth);
@@ -963,9 +963,9 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
 
     error CLRebaseDecreaseAboveHardLimit(uint256 decrease, uint256 hardLimit);
     error AnnualCLRebaseIncreaseAboveHardLimit(uint256 increase, uint256 hardLimit);
-    error ConsensusReportNotProcessing(uint256 refSlot);
+    error ConsensusReportNotProcessing(uint256 frameRef);
     error SecondOpinionOracleNotSet();
-    error SecondOpinionReportNotReady(uint256 refSlot);
-    error SecondOpinionReportHashMismatch(uint256 refSlot, bytes32 consensusHash, bytes32 attestedHash);
+    error SecondOpinionReportNotReady(uint256 frameRef);
+    error SecondOpinionReportHashMismatch(uint256 frameRef, bytes32 consensusHash, bytes32 attestedHash);
     error CalledNotFromAccounting();
 }
