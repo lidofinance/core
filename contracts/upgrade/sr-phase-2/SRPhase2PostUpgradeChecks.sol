@@ -215,11 +215,27 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertTiebreakerBlocker("tiebreaker-old-gateway", config.DUAL_GOVERNANCE(), oldGateway, false);
         _assertTiebreakerBlocker("tiebreaker-new-gateway", config.DUAL_GOVERNANCE(), newGateway, true);
 
+        _assertConsolidationController(config);
+
         // --- Bus ---
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(bus);
         _assertSingleRoleHolder("bus-publisher", busAcl, ADD_WITHDRAWAL_INTENTS_ROLE, withdrawalsOracle);
         // Only a DAO vote that clears the queue may hold this role, and only within that vote
         _assertUint("bus-clear-members", busAcl.getRoleMemberCount(CLEAR_WITHDRAWAL_INTENTS_ROLE), 0);
+    }
+
+    /// @dev The roles the vote grants: the controller publishes to the bus next to the other publishers,
+    ///      and the CMC is its only operator manager.
+    function _assertConsolidationController(SRPhase2UpgradeConfig config) private view {
+        address controller = config.CONSOLIDATION_CONTROLLER();
+        address committee = config.CURATED_MODULE_COMMITTEE();
+
+        IAccessControlEnumerable controllerAcl = IAccessControlEnumerable(controller);
+        _assertSingleRoleHolder("cons-controller-allow-role", controllerAcl, ALLOW_OPERATOR_ROLE, committee);
+        _assertSingleRoleHolder("cons-controller-disallow-role", controllerAcl, DISALLOW_OPERATOR_ROLE, committee);
+
+        IAccessControlEnumerable busAcl = IAccessControlEnumerable(config.CONSOLIDATION_BUS());
+        if (!busAcl.hasRole(PUBLISH_ROLE, controller)) revert InvalidFlag("cons-bus-controller-publisher", controller);
     }
 
     function _assertDaemonConfigValue(

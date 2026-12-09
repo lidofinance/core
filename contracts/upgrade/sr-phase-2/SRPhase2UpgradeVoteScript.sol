@@ -54,7 +54,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     uint256 public constant DG_ITEMS_COUNT = 4;
     uint256 public constant VOTING_ITEMS_COUNT = 2;
     /// @notice Agent actions of the first Dual Governance call
-    uint256 public constant RAW_ACTIONS_COUNT = 36;
+    uint256 public constant RAW_ACTIONS_COUNT = 39;
 
     bytes32 internal constant PAUSE_ROLE = keccak256("PAUSE_ROLE");
     bytes32 internal constant RESUME_ROLE = keccak256("RESUME_ROLE");
@@ -70,6 +70,9 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     bytes32 internal constant CONFIG_MANAGER_ROLE = keccak256("CONFIG_MANAGER_ROLE");
     bytes32 internal constant ACTIVE_REBALANCING_MANAGER_ROLE = keccak256("ACTIVE_REBALANCING_MANAGER_ROLE");
     bytes32 internal constant STAKING_MODULE_UNVETTING_ROLE = keccak256("STAKING_MODULE_UNVETTING_ROLE");
+    bytes32 internal constant PUBLISH_ROLE = keccak256("PUBLISH_ROLE");
+    bytes32 internal constant ALLOW_OPERATOR_ROLE = keccak256("ALLOW_OPERATOR_ROLE");
+    bytes32 internal constant DISALLOW_OPERATOR_ROLE = keccak256("DISALLOW_OPERATOR_ROLE");
 
     address public immutable TEMPLATE;
     address public immutable CONFIG;
@@ -429,6 +432,25 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             "1.1.36. Grant ACTIVE_REBALANCING_MANAGER_ROLE on the ActiveRebalancingConfigManager to the Curated Module Committee",
             rebalancingManager,
             abi.encodeCall(IAccessControl.grantRole, (ACTIVE_REBALANCING_MANAGER_ROLE, config.CURATED_MODULE_COMMITTEE()))
+        );
+
+        // --- ConsolidationController (LIP-42): intra-module consolidations for CMv2 ---
+        // The CMC already holds REMOVE_ROLE on the bus, so it removes pending batches of the controller there.
+        address consolidationController = config.CONSOLIDATION_CONTROLLER();
+        items[i++] = _item(
+            "1.1.37. Grant PUBLISH_ROLE on the ConsolidationBus to the ConsolidationController",
+            config.CONSOLIDATION_BUS(),
+            abi.encodeCall(IAccessControl.grantRole, (PUBLISH_ROLE, consolidationController))
+        );
+        items[i++] = _item(
+            "1.1.38. Grant ALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
+            consolidationController,
+            abi.encodeCall(IAccessControl.grantRole, (ALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
+        );
+        items[i++] = _item(
+            "1.1.39. Grant DISALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
+            consolidationController,
+            abi.encodeCall(IAccessControl.grantRole, (DISALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
         );
 
         if (i != RAW_ACTIONS_COUNT) revert InvalidItemsCount(i, RAW_ACTIONS_COUNT);

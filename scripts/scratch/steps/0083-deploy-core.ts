@@ -4,6 +4,7 @@ import {
   ActiveRebalancingConfigManager,
   ActiveRebalancingConfigManager__factory,
   ConsolidationBus,
+  ConsolidationController,
   ConsolidationGateway,
   ConsolidationMigrator,
   StakingRouter,
@@ -484,6 +485,45 @@ export async function main() {
   await makeTx(consolidationBus, "grantRole", [await consolidationBus.PUBLISH_ROLE(), consolidationMigrator_.address], {
     from: deployer,
   });
+
+  //
+  // Deploy Consolidation Controller: intra-module consolidations for CMv2 (LIP-42)
+  //
+  const consolidationControllerParams = state[Sk.consolidationController].deployParameters;
+
+  const consolidationController_ = await deployBehindOssifiableProxy(
+    Sk.consolidationController,
+    "ConsolidationController",
+    proxyContractsOwner,
+    deployer,
+    [stakingRouter_.address, consolidationBus_.address, consolidationControllerParams.moduleId],
+  );
+
+  const consolidationController = await loadContract<ConsolidationController>(
+    "ConsolidationController",
+    consolidationController_.address,
+  );
+
+  await makeTx(consolidationController, "initialize", [admin], { from: deployer });
+
+  // Grant the operator roles to deployer for testing: there is no CMC on scratch, so the deployer stands in for it
+  await makeTx(consolidationController, "grantRole", [await consolidationController.ALLOW_OPERATOR_ROLE(), deployer], {
+    from: deployer,
+  });
+  await makeTx(
+    consolidationController,
+    "grantRole",
+    [await consolidationController.DISALLOW_OPERATOR_ROLE(), deployer],
+    { from: deployer },
+  );
+
+  // Register ConsolidationController as publisher on ConsolidationBus
+  await makeTx(
+    consolidationBus,
+    "grantRole",
+    [await consolidationBus.PUBLISH_ROLE(), consolidationController_.address],
+    { from: deployer },
+  );
 
   //
   // Deploy WithdrawalVault

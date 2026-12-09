@@ -87,6 +87,11 @@ contract SRPhase2UpgradeConfig {
     /// @notice The CM Committee multisig (CMC), the only holder of the manager role on it
     address public immutable CURATED_MODULE_COMMITTEE;
 
+    /// @notice The bus the vote adds the ConsolidationController to as a publisher
+    address public immutable CONSOLIDATION_BUS;
+    /// @notice Intra-module consolidations for CMv2 (LIP-42); the vote grants its operator roles to the CMC
+    address public immutable CONSOLIDATION_CONTROLLER;
+
     GatewayConsumerLimits[] internal _gatewayConsumers;
     OracleDaemonConfigValues internal _oracleDaemonConfigValues;
     IActiveRebalancingConfigManager.KeyBounds internal _activeRebalancingBounds;
@@ -157,6 +162,8 @@ contract SRPhase2UpgradeConfig {
             _nonZero(params.activeRebalancingConfigManager, "activeRebalancingConfigManager");
         CURATED_MODULE_COMMITTEE = _nonZero(params.curatedModuleCommittee, "curatedModuleCommittee");
         _activeRebalancingBounds = params.activeRebalancingBounds;
+        CONSOLIDATION_BUS = _nonZero(params.consolidationBus, "consolidationBus");
+        CONSOLIDATION_CONTROLLER = _nonZero(params.consolidationController, "consolidationController");
 
         // A parameters file that repeats an address on both sides would make the vote a no-op
         // and the template's pre/post checks contradictory, so reject it here.

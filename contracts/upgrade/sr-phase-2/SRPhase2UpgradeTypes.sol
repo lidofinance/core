@@ -75,6 +75,10 @@ struct SRPhase2UpgradeParameters {
     address curatedModuleCommittee;
     // bounds the manager must carry, checked before the vote
     IActiveRebalancingConfigManager.KeyBounds activeRebalancingBounds;
+    // intra-module consolidations for CMv2 (LIP-42): the vote makes the controller a publisher on the bus
+    // and grants the CMC its operator roles
+    address consolidationBus;
+    address consolidationController;
 }
 
 /// @notice Encoded values of the new OracleDaemonConfig keys, one field per key.
@@ -275,6 +279,15 @@ interface IActiveRebalancingConfigManager {
 }
 
 /// @dev Factory changes are gated by the Easy Track admin role, which the Aragon Voting holds, not the Agent.
+/// @dev ConsolidationController getters the pre-upgrade checks read.
+interface IConsolidationController {
+    function getStakingRouter() external view returns (address);
+
+    function getConsolidationBus() external view returns (address);
+
+    function moduleId() external view returns (uint256);
+}
+
 interface IEasyTrack {
     function isEVMScriptFactory(address maybeEVMScriptFactory) external view returns (bool);
 
