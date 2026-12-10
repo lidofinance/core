@@ -113,7 +113,6 @@
   "oracleReportSanityChecker": {
     "deployParameters": {
       "exitedEthAmountPerDayLimit": 57600,
-      "appearedEthAmountPerDayLimit": 57600,
       "annualCLRebaseIncreaseSoftBPLimit": 700,
       "simulatedShareRateDeviationBPLimit": 250,
       "maxBalanceExitRequestedPerReportInEth": 19200,

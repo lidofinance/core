@@ -88,8 +88,6 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     bytes32 public constant ALL_LIMITS_MANAGER_ROLE = keccak256("ALL_LIMITS_MANAGER_ROLE");
     bytes32 public constant EXITED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE =
         keccak256("EXITED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE");
-    bytes32 public constant APPEARED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE =
-        keccak256("APPEARED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE");
     bytes32 public constant CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE =
         keccak256("CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE");
     bytes32 public constant EXITED_VALIDATOR_ETH_AMOUNT_LIMIT_MANAGER_ROLE =
@@ -116,9 +114,6 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     uint256 private constant DEFAULT_CL_BALANCE = 1 gwei;
     uint256 private constant SECONDS_PER_DAY = 24 * 60 * 60;
     uint256 private constant ANNUAL_BALANCE_INCREASE_DENOMINATOR = 365 days * MAX_BASIS_POINTS;
-    /// @dev Electra max effective balance of a single validator. The appeared ETH limit is prorated by elapsed time,
-    ///      while CL activations are discrete, so one max validator is allowed as a report-window boundary allowance.
-    uint256 private constant MAX_VALIDATOR_EFFECTIVE_BALANCE = 2_048 ether;
 
     ILidoLocator private immutable LIDO_LOCATOR;
 
@@ -184,17 +179,6 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         LimitsListValidator.checkLimitValue(_exitedEthAmountPerDayLimit, 0, type(uint32).max);
         AccountingCoreLimitsPacked memory limits = _accountingCoreLimits;
         limits.exitedEthAmountPerDayLimit = SafeCast.toUint32(_exitedEthAmountPerDayLimit);
-        _updateAccountingCoreLimits(limits);
-    }
-
-    /// @notice Sets the new value for the appearedEthAmountPerDayLimit
-    /// @param _appearedEthAmountPerDayLimit new appearedEthAmountPerDayLimit value
-    function setAppearedEthAmountPerDayLimit(
-        uint256 _appearedEthAmountPerDayLimit
-    ) public onlyRole(APPEARED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE) {
-        LimitsListValidator.checkLimitValue(_appearedEthAmountPerDayLimit, 0, type(uint32).max);
-        AccountingCoreLimitsPacked memory limits = _accountingCoreLimits;
-        limits.appearedEthAmountPerDayLimit = SafeCast.toUint32(_appearedEthAmountPerDayLimit);
         _updateAccountingCoreLimits(limits);
     }
 
@@ -601,6 +585,9 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         return (_amountPerDay * _effectiveTimeElapsed) / SECONDS_PER_DAY;
     }
 
+    /// @dev The activated balance is the pending balance consumed by the report. It has no limit of its own:
+    ///      deposits to withdrawable validators skip the activation churn, and the funded pending balance
+    ///      already bounds it.
     function _checkCLPendingBalanceAndCalculateMaxPossibleActivatedBalance(
         AccountingCoreLimitsPacked memory _limitsList,
         CLBalanceChangeCheckParams memory _checkParams
@@ -616,23 +603,6 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         uint256 activatedBalance = fundedPendingBalance > _checkParams.postCLPendingBalance
             ? fundedPendingBalance - _checkParams.postCLPendingBalance
             : 0;
-
-        uint256 appearedEthLimitPerPeriod = _calculateAmountForPeriod(
-            uint256(_limitsList.appearedEthAmountPerDayLimit) * 1 ether,
-            result.effectiveTimeElapsed
-        );
-        // When a large validator deposit reaches the CL pending queue, it is not processed in parts.
-        // The churn limit is counted as up to 256 ETH per epoch, so a 2048 ETH deposit has to wait
-        // for about 8 epochs and then moves to the CL validator balance as a whole.
-        //
-        // This check calculates the limit for the report period: 225 * 256 = 57_600 ETH per day.
-        // If the previous report lands after epoch 7, this frame can observe the whole 2048 ETH jump.
-        // That means we expect linear growth over the period, while the observed pending delta can
-        // be bursty. The burst capacity is bounded by the max possible validator size.
-        uint256 activatedBalanceLimit = appearedEthLimitPerPeriod + MAX_VALIDATOR_EFFECTIVE_BALANCE;
-        if (activatedBalance > activatedBalanceLimit) {
-            revert IncorrectTotalActivatedBalance(activatedBalanceLimit, activatedBalance);
-        }
 
         result.maxPossibleActivatedBalance =
             activatedBalance +
@@ -820,18 +790,18 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
 
     function _checkSecondOpinionReportHash() internal {
         // slither-disable-next-line unused-return
-        (bytes32 consensusReportHash, uint256 refSlot,, bool processingStarted) =
+        (bytes32 consensusReportHash, uint256 frameRef,, bool processingStarted) =
             IBaseOracle(LIDO_LOCATOR.accountingOracle()).getConsensusReport();
-        if (!processingStarted) revert ConsensusReportNotProcessing(refSlot);
+        if (!processingStarted) revert ConsensusReportNotProcessing(frameRef);
         if (address(secondOpinionOracle) == address(0)) revert SecondOpinionOracleNotSet();
 
-        (bool exists, bytes32 attestedReportHash) = secondOpinionOracle.getReportHash(refSlot);
-        if (!exists) revert SecondOpinionReportNotReady(refSlot);
+        (bool exists, bytes32 attestedReportHash) = secondOpinionOracle.getReportHash(frameRef);
+        if (!exists) revert SecondOpinionReportNotReady(frameRef);
 
         if (attestedReportHash != consensusReportHash) {
-            revert SecondOpinionReportHashMismatch(refSlot, consensusReportHash, attestedReportHash);
+            revert SecondOpinionReportHashMismatch(frameRef, consensusReportHash, attestedReportHash);
         }
-        emit SecondOpinionReportConfirmed(refSlot, consensusReportHash);
+        emit SecondOpinionReportConfirmed(frameRef, consensusReportHash);
     }
 
     function _checkLastFinalizableId(
@@ -899,9 +869,6 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         if (_oldLimits.exitedEthAmountPerDayLimit != _newLimits.exitedEthAmountPerDayLimit) {
             emit ExitedEthAmountPerDayLimitSet(_newLimits.exitedEthAmountPerDayLimit);
         }
-        if (_oldLimits.appearedEthAmountPerDayLimit != _newLimits.appearedEthAmountPerDayLimit) {
-            emit AppearedEthAmountPerDayLimitSet(_newLimits.appearedEthAmountPerDayLimit);
-        }
         if (_oldLimits.consolidationEthAmountPerDayLimit != _newLimits.consolidationEthAmountPerDayLimit) {
             emit ConsolidationEthAmountPerDayLimitSet(_newLimits.consolidationEthAmountPerDayLimit);
         }
@@ -964,12 +931,11 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     }
 
     event ExitedEthAmountPerDayLimitSet(uint256 exitedEthAmountPerDayLimit);
-    event AppearedEthAmountPerDayLimitSet(uint256 appearedEthAmountPerDayLimit);
     event ConsolidationEthAmountPerDayLimitSet(uint256 consolidationEthAmountPerDayLimit);
     event ExitedValidatorEthAmountLimitSet(uint256 exitedValidatorEthAmountLimit);
     event ExternalPendingBalanceCapEthSet(uint256 externalPendingBalanceCapEth);
     event SecondOpinionOracleChanged(ISecondOpinionOracle indexed secondOpinionOracle);
-    event SecondOpinionReportConfirmed(uint256 indexed refSlot, bytes32 reportHash);
+    event SecondOpinionReportConfirmed(uint256 indexed frameRef, bytes32 reportHash);
     event AnnualCLRebaseIncreaseBPLimitsSet(uint256 softLimitBP, uint256 hardLimitBP);
     event SimulatedShareRateDeviationBPLimitSet(uint256 simulatedShareRateDeviationBPLimit);
     event MaxBalanceExitRequestedPerReportInEthSet(uint256 maxBalanceExitRequestedPerReportInEth);
@@ -986,7 +952,6 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     error InvalidClBalancesData();
     error InconsistentValidatorsBalanceByModule(uint256 expected, uint256 actual);
     error IncorrectTotalPendingBalance(uint256 maxAllowed, uint256 actual);
-    error IncorrectTotalActivatedBalance(uint256 maxAllowed, uint256 actual);
     error IncorrectTotalModuleValidatorsBalanceIncrease(uint256 maxAllowed, uint256 actual);
     error IncorrectSumOfExitBalancePerReport(uint256 maxBalanceSum);
     error IncorrectRequestFinalization(uint256 requestCreationTimestamp);
@@ -998,9 +963,9 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
 
     error CLRebaseDecreaseAboveHardLimit(uint256 decrease, uint256 hardLimit);
     error AnnualCLRebaseIncreaseAboveHardLimit(uint256 increase, uint256 hardLimit);
-    error ConsensusReportNotProcessing(uint256 refSlot);
+    error ConsensusReportNotProcessing(uint256 frameRef);
     error SecondOpinionOracleNotSet();
-    error SecondOpinionReportNotReady(uint256 refSlot);
-    error SecondOpinionReportHashMismatch(uint256 refSlot, bytes32 consensusHash, bytes32 attestedHash);
+    error SecondOpinionReportNotReady(uint256 frameRef);
+    error SecondOpinionReportHashMismatch(uint256 frameRef, bytes32 consensusHash, bytes32 attestedHash);
     error CalledNotFromAccounting();
 }
