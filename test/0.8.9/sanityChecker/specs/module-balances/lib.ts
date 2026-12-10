@@ -50,8 +50,6 @@ export type ModuleBalanceFormula = {
   fundedPendingBalance: bigint;
   pendingBalanceCap: bigint;
   activatedBalance: bigint;
-  appearedBalanceAllowance: bigint;
-  activatedBalanceLimit: bigint;
   annualHardAllowance: bigint;
   consolidationAllowance: bigint;
   grossPositiveModuleDeltas: bigint;
@@ -61,7 +59,6 @@ export type ModuleBalanceFormula = {
 export type ModuleBalanceOutcome =
   | "accepted"
   | "IncorrectTotalPendingBalance"
-  | "IncorrectTotalActivatedBalance"
   | "IncorrectTotalModuleValidatorsBalanceIncrease";
 
 export type ModuleBalanceCase = {
@@ -117,8 +114,6 @@ export const calcModuleBalanceFormula = (
   const pendingBalanceCap = fundedPendingBalance + ether(limits.externalPendingBalanceCapEth.toString());
   const activatedBalance =
     fundedPendingBalance > report.postCLPendingBalance ? fundedPendingBalance - report.postCLPendingBalance : 0n;
-  const appearedBalanceAllowance = (ether(limits.appearedEthAmountPerDayLimit.toString()) * effectiveTimeElapsed) / DAY;
-  const activatedBalanceLimit = appearedBalanceAllowance + MAX_VALIDATOR_EFFECTIVE_BALANCE;
   const annualAllowanceBase = report.preCLValidatorsBalance + activatedBalance;
   const annualHardAllowance =
     ((annualAllowanceBase === 0n ? DEFAULT_CL_BALANCE : annualAllowanceBase) *
@@ -138,8 +133,6 @@ export const calcModuleBalanceFormula = (
     fundedPendingBalance,
     pendingBalanceCap,
     activatedBalance,
-    appearedBalanceAllowance,
-    activatedBalanceLimit,
     annualHardAllowance,
     consolidationAllowance,
     grossPositiveModuleDeltas,

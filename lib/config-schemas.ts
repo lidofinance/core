@@ -421,7 +421,6 @@ export const OracleReportSanityCheckerBaseScheme = z.object({
 
 export const OracleReportSanityCheckerUpgradeScheme = z.object({
   exitedEthAmountPerDayLimit: PositiveIntSchema,
-  appearedEthAmountPerDayLimit: PositiveIntSchema,
   maxEffectiveBalanceWeightWCType01: PositiveIntSchema,
   maxEffectiveBalanceWeightWCType02: PositiveIntSchema,
   maxBalanceExitRequestedPerReportInEth: PositiveIntSchema,

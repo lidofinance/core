@@ -29,7 +29,6 @@ const PRE_LEAN_REBASE_CHECKER_ABI = [
 // to the bus PWR maxLimit, below the value in the upgrade parameters.
 const LIVE_LIMITS = [
   "exitedEthAmountPerDayLimit",
-  "appearedEthAmountPerDayLimit",
   "simulatedShareRateDeviationBPLimit",
   "maxBalanceExitRequestedPerReportInEth",
   "maxEffectiveBalanceWeightWCType01",
@@ -95,10 +94,15 @@ export async function main(): Promise<void> {
   const previousLimits = await previousChecker.getOracleReportLimits();
 
   // Only the LIP-39 rebase limits come from the checked-in upgrade parameters of the network.
-  const limits = OracleReportSanityCheckerSchema.parse({
-    ...parameters.oracleReportSanityChecker,
-    ...Object.fromEntries(LIVE_LIMITS.map((name) => [name, Number(previousLimits[name])])),
-  });
+  // `appearedEthAmountPerDayLimit` is a deprecated field that the new checker requires to be 0,
+  // so its live value is not carried over.
+  const limits = {
+    ...OracleReportSanityCheckerSchema.parse({
+      ...parameters.oracleReportSanityChecker,
+      ...Object.fromEntries(LIVE_LIMITS.map((name) => [name, Number(previousLimits[name])])),
+    }),
+    appearedEthAmountPerDayLimit: 0,
+  };
 
   // The Agent acts as both admin and committee only on the ephemeral test fork.
   const secondOpinionOracle = await deployWithoutProxy(
