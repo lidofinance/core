@@ -4,7 +4,6 @@ export const DAY = 86_400n;
 export const HOUR = 3_600n;
 export const MAX_BASIS_POINTS = 10_000n;
 export const DAYS_PER_YEAR = 365n;
-export const MAX_VALIDATOR_EFFECTIVE_BALANCE = ether("2048");
 
 const ANNUAL_BALANCE_INCREASE_DENOMINATOR = MAX_BASIS_POINTS * DAYS_PER_YEAR * DAY;
 const DEFAULT_CL_BALANCE = 10n ** 9n;
