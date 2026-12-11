@@ -3,8 +3,7 @@ import { ether } from "lib";
 import { DAY, HOUR, MAX_VALIDATOR_EFFECTIVE_BALANCE, ModuleBalanceFixtureSet, moduleReport } from "../lib";
 
 const ZERO_ANNUAL_INCREASE_LIMITS = { annualCLRebaseIncreaseSoftBPLimit: 0n, annualCLRebaseIncreaseHardBPLimit: 0n };
-// The activation churn of 256 ETH per epoch, 57_600 ETH per day. Honest reports can exceed it, because
-// deposits to withdrawable validators are credited without the churn.
+// The activation churn: 256 ETH per epoch, 225 epochs per day.
 const DAILY_ACTIVATION_CHURN = ether("57600");
 
 export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {

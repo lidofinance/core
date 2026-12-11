@@ -85,8 +85,8 @@ describe("Integration: AccountingOracle extra data full items", () => {
     // with not that much TVL
     await setAnnualCLRebaseIncreaseLimits(oracleReportSanityChecker, MAX_BASIS_POINTS);
 
-    // Need this to pass the annual balance / appeared validators per day
-    // increase limit check in sanity checker for scratch deploy with not that much TVL
+    // Need this to pass the annual balance increase limit check in sanity checker for scratch deploy
+    // with not that much TVL
     await advanceChainTime(1n * 24n * 60n * 60n);
 
     const limits = await ctx.contracts.oracleReportSanityChecker.getOracleReportLimits();
