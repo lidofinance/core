@@ -94,15 +94,10 @@ export async function main(): Promise<void> {
   const previousLimits = await previousChecker.getOracleReportLimits();
 
   // Only the LIP-39 rebase limits come from the checked-in upgrade parameters of the network.
-  // `appearedEthAmountPerDayLimit` is a deprecated field that the new checker requires to be 0,
-  // so its live value is not carried over.
-  const limits = {
-    ...OracleReportSanityCheckerSchema.parse({
-      ...parameters.oracleReportSanityChecker,
-      ...Object.fromEntries(LIVE_LIMITS.map((name) => [name, Number(previousLimits[name])])),
-    }),
-    appearedEthAmountPerDayLimit: 0,
-  };
+  const limits = OracleReportSanityCheckerSchema.parse({
+    ...parameters.oracleReportSanityChecker,
+    ...Object.fromEntries(LIVE_LIMITS.map((name) => [name, Number(previousLimits[name])])),
+  });
 
   // The Agent acts as both admin and committee only on the ephemeral test fork.
   const secondOpinionOracle = await deployWithoutProxy(

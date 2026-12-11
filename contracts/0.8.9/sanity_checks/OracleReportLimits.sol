@@ -16,9 +16,6 @@ struct LimitsList {
     ///     per single day.
     /// @dev Must fit into uint32 (<= 4_294_967_295)
     uint256 exitedEthAmountPerDayLimit;
-    /// @notice Deprecated. The checker ignores this field and returns 0 for it.
-    /// @dev Must be 0. Kept so that the other fields keep their positions.
-    uint256 appearedEthAmountPerDayLimit;
     /// @notice The soft annualized limit for a positive CL accounting rebase.
     /// @dev Represented in the Basis Points (100% == 10_000)
     uint256 annualCLRebaseIncreaseSoftBPLimit;
@@ -141,7 +138,6 @@ library LimitsListUnpacker {
         OperationalLimitsPacked memory _operationalLimitsPacked
     ) internal pure returns (LimitsList memory res) {
         res.exitedEthAmountPerDayLimit = _accountingLimits.exitedEthAmountPerDayLimit;
-        res.appearedEthAmountPerDayLimit = 0;
         res.annualCLRebaseIncreaseSoftBPLimit = _accountingLimits.annualCLRebaseIncreaseSoftBPLimit;
         res.simulatedShareRateDeviationBPLimit = _accountingLimits.simulatedShareRateDeviationBPLimit;
         res.maxBalanceExitRequestedPerReportInEth = _operationalLimitsPacked.maxBalanceExitRequestedPerReportInEth;
@@ -171,7 +167,6 @@ library LimitsListValidator {
 
     function validate(LimitsList memory _limitsList) internal pure {
         checkLimitValue(_limitsList.exitedEthAmountPerDayLimit, 0, type(uint32).max);
-        checkLimitValue(_limitsList.appearedEthAmountPerDayLimit, 0, 0);
         checkLimitValue(_limitsList.consolidationEthAmountPerDayLimit, 0, type(uint32).max);
         checkLimitValue(_limitsList.exitedValidatorEthAmountLimit, 1, type(uint16).max);
         checkLimitValue(_limitsList.externalPendingBalanceCapEth, 0, type(uint16).max);

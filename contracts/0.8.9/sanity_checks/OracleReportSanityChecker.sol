@@ -585,9 +585,6 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         return (_amountPerDay * _effectiveTimeElapsed) / SECONDS_PER_DAY;
     }
 
-    /// @dev The activated balance is the pending balance consumed by the report. It has no limit of its own:
-    ///      deposits to withdrawable validators skip the activation churn, and the funded pending balance
-    ///      already bounds it.
     function _checkCLPendingBalanceAndCalculateMaxPossibleActivatedBalance(
         AccountingCoreLimitsPacked memory _limitsList,
         CLBalanceChangeCheckParams memory _checkParams

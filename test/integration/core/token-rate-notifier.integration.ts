@@ -62,8 +62,7 @@ describe("Integration: TokenRateNotifier rebase dispatch", () => {
   // event, whose 7 fields mirror the `ITokenRatePusherWithArgs.pushTokenRate(...)` payload 1:1.
   async function triggerReport() {
     // Small effective CL reward on top of the deposited amount. `reportWithoutClActivation` reports
-    // staged deposits as pending (not activated) balance, so mainnet's large pending queue does not
-    // have to be attributed to module validators balances. The rebase may end up slightly negative
+    // staged deposits as pending (not activated) balance. The rebase may end up slightly negative
     // on a live fork; that's fine — the tests assert exact payload pass-through, not the sign.
     const { reportTx } = await reportWithoutClActivation(ctx, {
       effectiveClDiff: ether("0.01"),

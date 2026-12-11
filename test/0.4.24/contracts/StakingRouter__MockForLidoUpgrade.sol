@@ -40,12 +40,8 @@ contract StakingRouter__MockForLidoUpgrade {
         /// @notice Module's share threshold, upon crossing which, exits of validators from the module will be prioritized, in BP.
         uint16 priorityExitShareThreshold;
         /// @notice The maximum number of validators that can be deposited in a single block.
-        /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-        /// See docs for the `OracleReportSanityChecker.setAppearedValidatorsPerDayLimit` function.
         uint64 maxDepositsPerBlock;
         /// @notice The minimum distance between deposits in blocks.
-        /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-        /// See docs for the `OracleReportSanityChecker.setAppearedValidatorsPerDayLimit` function).
         uint64 minDepositBlockDistance;
     }
 

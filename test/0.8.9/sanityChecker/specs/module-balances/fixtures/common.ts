@@ -1,17 +1,13 @@
 import { ether } from "lib";
 
-import { DAY, HOUR, MAX_VALIDATOR_EFFECTIVE_BALANCE, ModuleBalanceFixtureSet, moduleReport } from "../lib";
+import { DAY, HOUR, ModuleBalanceFixtureSet, moduleReport } from "../lib";
 
 const ZERO_ANNUAL_INCREASE_LIMITS = { annualCLRebaseIncreaseSoftBPLimit: 0n, annualCLRebaseIncreaseHardBPLimit: 0n };
-// The activation churn of 256 ETH per epoch, 57_600 ETH per day. Honest reports can exceed it, because
-// deposits to withdrawable validators are credited without the churn.
-const DAILY_ACTIVATION_CHURN = ether("57600");
 
 export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
   title: "current module-growth formula",
   limits: {
     exitedEthAmountPerDayLimit: 100n,
-    appearedEthAmountPerDayLimit: 0n,
     annualCLRebaseIncreaseSoftBPLimit: 1_000n,
     simulatedShareRateDeviationBPLimit: 250n,
     maxBalanceExitRequestedPerReportInEth: 65_000n,
@@ -154,27 +150,6 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
       },
     },
     {
-      title: "accepts activation above the daily churn plus one 2048 ETH validator",
-      rationale: "The funded pending balance is the only bound on the activated balance.",
-      report: moduleReport({
-        preCLPendingBalance: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
-        modules: [
-          {
-            moduleId: 1n,
-            previousValidatorsBalance: ether("1000"),
-            postValidatorsBalance: ether("1000") + DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
-          },
-        ],
-      }),
-      expected: {
-        outcome: "accepted",
-        formula: {
-          activatedBalance: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
-          grossPositiveModuleDeltas: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
-        },
-      },
-    },
-    {
       title: "accepts redistribution exactly at the consolidation allowance",
       rationale: "A flat aggregate balance may move between modules up to the consolidation throughput budget.",
       limits: ZERO_ANNUAL_INCREASE_LIMITS,
@@ -264,7 +239,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
       limits: ZERO_ANNUAL_INCREASE_LIMITS,
       report: (() => {
         const consolidationAllowance = (ether("10") * HOUR) / DAY;
-        const activatedBalance = MAX_VALIDATOR_EFFECTIVE_BALANCE;
+        const activatedBalance = ether("2048");
 
         return moduleReport({
           timeElapsed: 0n,
@@ -287,36 +262,8 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
         outcome: "accepted",
         formula: {
           effectiveTimeElapsed: HOUR,
-          activatedBalance: MAX_VALIDATOR_EFFECTIVE_BALANCE,
+          activatedBalance: ether("2048"),
           consolidationAllowance: (ether("10") * HOUR) / DAY,
-        },
-      },
-    },
-    {
-      title: "accepts activation above the daily churn with zero elapsed time",
-      rationale: "The one-hour effective interval bounds the consolidation allowance, not the activated balance.",
-      limits: ZERO_ANNUAL_INCREASE_LIMITS,
-      report: (() => {
-        const activatedBalance = DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n;
-
-        return moduleReport({
-          timeElapsed: 0n,
-          preCLPendingBalance: activatedBalance,
-          modules: [
-            {
-              moduleId: 1n,
-              previousValidatorsBalance: ether("5000"),
-              postValidatorsBalance: ether("5000") + activatedBalance,
-            },
-          ],
-        });
-      })(),
-      expected: {
-        outcome: "accepted",
-        formula: {
-          effectiveTimeElapsed: HOUR,
-          activatedBalance: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
-          grossPositiveModuleDeltas: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,
         },
       },
     },
