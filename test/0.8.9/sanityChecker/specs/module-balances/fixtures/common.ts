@@ -11,7 +11,6 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
   title: "current module-growth formula",
   limits: {
     exitedEthAmountPerDayLimit: 100n,
-    appearedEthAmountPerDayLimit: 0n,
     annualCLRebaseIncreaseSoftBPLimit: 1_000n,
     simulatedShareRateDeviationBPLimit: 250n,
     maxBalanceExitRequestedPerReportInEth: 65_000n,

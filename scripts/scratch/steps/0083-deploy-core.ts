@@ -570,7 +570,6 @@ export async function main() {
   // - exitedValidatorEthAmountLimit
   const sanityLimits = {
     exitedEthAmountPerDayLimit: sanityCheckerParams.exitedEthAmountPerDayLimit,
-    appearedEthAmountPerDayLimit: 0n, // deprecated field, must be 0
     annualCLRebaseIncreaseSoftBPLimit: sanityCheckerParams.annualCLRebaseIncreaseSoftBPLimit,
     simulatedShareRateDeviationBPLimit: sanityCheckerParams.simulatedShareRateDeviationBPLimit,
     maxBalanceExitRequestedPerReportInEth: sanityCheckerParams.maxBalanceExitRequestedPerReportInEth,

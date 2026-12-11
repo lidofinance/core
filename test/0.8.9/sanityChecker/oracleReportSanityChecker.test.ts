@@ -13,7 +13,6 @@ const OVER_UINT32 = 1n << 32n;
 
 const limits = {
   exitedEthAmountPerDayLimit: 55n,
-  appearedEthAmountPerDayLimit: 0n,
   annualCLRebaseIncreaseSoftBPLimit: 1_000n,
   simulatedShareRateDeviationBPLimit: 250n,
   maxBalanceExitRequestedPerReportInEth: 65_000n,
@@ -192,31 +191,6 @@ describe("OracleReportSanityChecker", () => {
         .withArgs(OVER_UINT32 - 1n);
 
       expect((await checker.getOracleReportLimits()).exitedEthAmountPerDayLimit).to.equal(OVER_UINT32 - 1n);
-    });
-
-    it("appearedEthAmountPerDayLimit: reads as zero and rejects a non-zero value", async () => {
-      const { admin, locator, manager, checker } = await loadFixture(deployFixture);
-
-      expect((await checker.getOracleReportLimits()).appearedEthAmountPerDayLimit).to.equal(0n);
-
-      await expect(
-        ethers.deployContract("OracleReportSanityChecker", [
-          await locator.getAddress(),
-          admin.address,
-          { ...limits, appearedEthAmountPerDayLimit: 1n },
-          ZeroAddress,
-        ]),
-      )
-        .to.be.revertedWithCustomError(checker, "IncorrectLimitValue")
-        .withArgs(1n, 0n, 0n);
-
-      await checker.connect(admin).grantRole(await checker.ALL_LIMITS_MANAGER_ROLE(), manager.address);
-      await expect(
-        checker.connect(manager).setOracleReportLimits({ ...limits, appearedEthAmountPerDayLimit: 1n }, ZeroAddress),
-      )
-        .to.be.revertedWithCustomError(checker, "IncorrectLimitValue")
-        .withArgs(1n, 0n, 0n);
-      await expect(checker.connect(manager).setOracleReportLimits(limits, ZeroAddress)).not.to.be.reverted;
     });
 
     it("setConsolidationEthAmountPerDayLimit: enforces ACL and uint32 bounds, updates and emits", async () => {
@@ -540,7 +514,6 @@ describe("OracleReportSanityChecker", () => {
       const role = await checker.ALL_LIMITS_MANAGER_ROLE();
       const updatedLimits: Limits = {
         exitedEthAmountPerDayLimit: 56n,
-        appearedEthAmountPerDayLimit: 0n,
         annualCLRebaseIncreaseSoftBPLimit: 500n,
         simulatedShareRateDeviationBPLimit: 251n,
         maxBalanceExitRequestedPerReportInEth: 64_000n,
@@ -606,7 +579,6 @@ describe("OracleReportSanityChecker", () => {
 
       const invalidLimits: Array<[Partial<Limits>, bigint, bigint, bigint]> = [
         [{ exitedEthAmountPerDayLimit: OVER_UINT32 }, OVER_UINT32, 0n, OVER_UINT32 - 1n],
-        [{ appearedEthAmountPerDayLimit: 1n }, 1n, 0n, 0n],
         [{ exitedValidatorEthAmountLimit: 0n }, 0n, 1n, OVER_UINT16 - 1n],
         [{ externalPendingBalanceCapEth: OVER_UINT16 }, OVER_UINT16, 0n, OVER_UINT16 - 1n],
         [
@@ -732,7 +704,6 @@ describe("OracleReportSanityChecker", () => {
       const { checker } = await loadFixture(deployFixture);
       const maxPackedLimits: Limits = {
         exitedEthAmountPerDayLimit: OVER_UINT32 - 1n,
-        appearedEthAmountPerDayLimit: 0n,
         annualCLRebaseIncreaseSoftBPLimit: TOTAL_BASIS_POINTS,
         simulatedShareRateDeviationBPLimit: TOTAL_BASIS_POINTS,
         maxBalanceExitRequestedPerReportInEth: OVER_UINT16 - 1n,

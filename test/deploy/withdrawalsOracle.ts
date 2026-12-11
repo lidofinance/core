@@ -76,7 +76,6 @@ async function deployOracleReportSanityCheckerForWithdrawalsOracle(lidoLocator: 
       admin,
       {
         exitedEthAmountPerDayLimit: 0n,
-        appearedEthAmountPerDayLimit: 0n,
         annualCLRebaseIncreaseSoftBPLimit: 0n,
         simulatedShareRateDeviationBPLimit: 0n,
         maxBalanceExitRequestedPerReportInEth: 65_535n, // Max uint16 (65,535 ETH)

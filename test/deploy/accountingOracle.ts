@@ -145,14 +145,12 @@ export async function initAccountingOracle({
 
 async function deployOracleReportSanityCheckerForAccounting(lidoLocator: string, admin: string) {
   const exitedEthAmountPerDayLimit = 65_535n;
-  const appearedEthAmountPerDayLimit = 0n; // deprecated field, must be 0
   return await ethers.getContractFactory("OracleReportSanityChecker").then((f) =>
     f.deploy(
       lidoLocator,
       admin,
       {
         exitedEthAmountPerDayLimit,
-        appearedEthAmountPerDayLimit,
         annualCLRebaseIncreaseSoftBPLimit: 0n,
         simulatedShareRateDeviationBPLimit: 0n,
         maxBalanceExitRequestedPerReportInEth: 65_535n, // Max uint16 (65,535 ETH)

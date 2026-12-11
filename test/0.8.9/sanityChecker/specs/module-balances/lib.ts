@@ -11,7 +11,6 @@ const DEFAULT_CL_BALANCE = 10n ** 9n;
 
 export type OracleReportLimits = {
   exitedEthAmountPerDayLimit: bigint;
-  appearedEthAmountPerDayLimit: bigint;
   annualCLRebaseIncreaseSoftBPLimit: bigint;
   simulatedShareRateDeviationBPLimit: bigint;
   maxBalanceExitRequestedPerReportInEth: bigint;

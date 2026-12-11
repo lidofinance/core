@@ -13,7 +13,6 @@ export const updateOracleReportLimits = async (
   const role = await sanityChecker.ALL_LIMITS_MANAGER_ROLE();
   const nextLimits = {
     exitedEthAmountPerDayLimit: patch.exitedEthAmountPerDayLimit ?? currentLimits.exitedEthAmountPerDayLimit,
-    appearedEthAmountPerDayLimit: patch.appearedEthAmountPerDayLimit ?? currentLimits.appearedEthAmountPerDayLimit,
     annualCLRebaseIncreaseSoftBPLimit:
       patch.annualCLRebaseIncreaseSoftBPLimit ?? currentLimits.annualCLRebaseIncreaseSoftBPLimit,
     simulatedShareRateDeviationBPLimit:

@@ -17,7 +17,6 @@ const REPORT_HASH = keccak256(toUtf8Bytes("report"));
 
 const limits = {
   exitedEthAmountPerDayLimit: 55n,
-  appearedEthAmountPerDayLimit: 0n,
   annualCLRebaseIncreaseSoftBPLimit: 1_000n,
   simulatedShareRateDeviationBPLimit: 250n,
   maxBalanceExitRequestedPerReportInEth: 65_000n,

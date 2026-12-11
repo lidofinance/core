@@ -13,7 +13,6 @@ const DAYS_PER_YEAR = 365n;
 
 const limits = {
   exitedEthAmountPerDayLimit: 100n,
-  appearedEthAmountPerDayLimit: 0n,
   annualCLRebaseIncreaseSoftBPLimit: 2_000n,
   simulatedShareRateDeviationBPLimit: 250n,
   maxBalanceExitRequestedPerReportInEth: 65_000n,
