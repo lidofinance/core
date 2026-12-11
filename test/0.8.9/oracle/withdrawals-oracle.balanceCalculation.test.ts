@@ -215,7 +215,7 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
 
         await expect(oracle.processWithdrawalRequests(encodeWithdrawalRequests([request])))
           .to.emit(oracle, "WithdrawalRequested")
-          .withArgs(MAX_MODULE_ID, MAX_NODE_OP_ID, pubkey, 0n);
+          .withArgs(MAX_MODULE_ID, MAX_NODE_OP_ID, MAX_KEY_INDEX, pubkey, 0n);
       });
     });
 

@@ -24,6 +24,21 @@ interface IUnifiedStakingModule {
         uint256 startIndex,
         uint256 keysCount
     ) external view returns (bytes memory);
+
+    /// @dev Same signature in all staking modules (NOR, SDVT, CSM, CuratedV2), see `IStakingModule`
+    function getNodeOperatorSummary(uint256 nodeOperatorId)
+        external
+        view
+        returns (
+            uint256 targetLimitMode,
+            uint256 targetValidatorsCount,
+            uint256 stuckValidatorsCount,
+            uint256 refundedValidatorsCount,
+            uint256 stuckPenaltyEndTimestamp,
+            uint256 totalExitedValidators,
+            uint256 totalDepositedValidators,
+            uint256 depositableValidatorsCount
+        );
 }
 
 interface IStakingRouter {
@@ -93,6 +108,12 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     error InvalidRetrievedKeyLength();
 
     /**
+     * @notice Thrown when a record targets a key that was not deposited by its node operator
+     * @param recordIndex Index of the record in the report
+     */
+    error KeyNotDeposited(uint256 recordIndex);
+
+    /**
      * @notice Thrown when a report contains more records than MAX_REQUESTS_PER_REPORT
      * @param requestsCount Number of records in the report
      * @param maxRequestsPerReport Maximum number of records allowed per report
@@ -119,12 +140,14 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      * @notice Emitted for every withdrawal request intent added to the TriggerableWithdrawalsBus queue
      * @param moduleId Staking module ID
      * @param nodeOperatorId Node operator ID
+     * @param keyIndex Index of the node operator's key in the module
      * @param pubkey Validator public key
      * @param amountGwei Withdrawal amount in gwei: `0` is a full withdrawal, `> 0` is a partial one
      */
     event WithdrawalRequested(
         uint256 indexed moduleId,
         uint256 indexed nodeOperatorId,
+        uint256 indexed keyIndex,
         bytes pubkey,
         uint256 amountGwei
     );
@@ -300,7 +323,8 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     /// |  moduleId  |  nodeOpId  |  keyIndex  |  amount (gwei)  |
     ///
     ///  `amount == 0` is a full withdrawal request (FWR), `amount > 0` is a partial
-    /// withdrawal request (PWR). The validator pubkey is read from the staking module by `keyIndex`.
+    /// withdrawal request (PWR). The validator pubkey is read from the staking module by `keyIndex`;
+    /// the key must be deposited: `keyIndex` is below the node operator's `totalDepositedValidators`.
     /// All records are tightly packed into a byte array without any separator or padding.
     /// Records are not sorted: their order is the execution priority and is kept in the
     /// TriggerableWithdrawalsBus queue.
@@ -321,6 +345,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     ///   provided by the hash consensus contract.
     /// - The provided data doesn't meet safety checks.
     /// - The report contains more than MAX_REQUESTS_PER_REPORT records.
+    /// - A record targets a key that is not deposited.
     /// - A partial withdrawal targets a module without `partialWithdrawalsAllowed`.
     /// - A partial withdrawal amount exceeds MAX_PWR_AMOUNT_GWEI.
     /// - The report's total exit balance exceeds the OracleReportSanityChecker limit.
@@ -435,7 +460,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      * @notice Decodes report records into withdrawal request intents and computes the report's
      *         total exit balance for the sanity check
      * @dev Records are processed in the report order, which is the execution priority, so no sorting is checked.
-     *      Emits `WithdrawalRequested` for every record.
+     *      Every record must target a deposited key. Emits `WithdrawalRequested` for every record.
      * @param data Packed report records, see the data format above
      * @return intents Withdrawal request intents to append to the TriggerableWithdrawalsBus queue, in report order
      * @return totalExitBalanceEth Total exit balance in ETH: a PWR is weighed at its amount (rounded up to ETH
@@ -464,7 +489,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
             ModuleCache memory module =
                 _getCachedModule(modules, stakingRouter, moduleId, maxEBWeightType1, maxEBWeightType2);
 
-            bytes memory pubkey = _getKey(module.moduleAddress, nodeOpId, keyIndex);
+            bytes memory pubkey = _getKey(module.moduleAddress, nodeOpId, keyIndex, i);
 
             if (amount > 0) {
                 if (!module.partialWithdrawalsAllowed) revert PartialWithdrawalsNotAllowed(moduleId);
@@ -476,7 +501,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
 
             intents[i] = WithdrawalIntent({amount: uint64(amount), pubkey: pubkey});
 
-            emit WithdrawalRequested(moduleId, nodeOpId, pubkey, amount);
+            emit WithdrawalRequested(moduleId, nodeOpId, keyIndex, pubkey, amount);
         }
 
         // PWR amounts are summed in gwei and converted to ETH once, rounding up
@@ -554,17 +579,27 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     }
 
     /**
-     * @notice Returns the validator pubkey registered in the staking module
+     * @notice Returns the deposited validator pubkey registered in the staking module
+     * @dev `getSigningKeys` also returns keys that were added but never deposited. A deposited key cannot be
+     *      removed or replaced, so only it ties the pubkey to the module and node operator of the record.
      * @param moduleAddress Staking module address
      * @param nodeOpId Node operator ID
      * @param keyIndex Index of the node operator's key in the module
+     * @param recordIndex Index of the record in the report
      * @return pubkey Validator public key (48 bytes)
      */
     function _getKey(
         address moduleAddress,
         uint256 nodeOpId,
-        uint256 keyIndex
+        uint256 keyIndex,
+        uint256 recordIndex
     ) internal view returns (bytes memory pubkey) {
+        (, , , , , , uint256 totalDepositedValidators, ) =
+            IUnifiedStakingModule(moduleAddress).getNodeOperatorSummary(nodeOpId);
+        if (keyIndex >= totalDepositedValidators) {
+            revert KeyNotDeposited(recordIndex);
+        }
+
         pubkey = IUnifiedStakingModule(moduleAddress)
             .getSigningKeys(
                 nodeOpId,

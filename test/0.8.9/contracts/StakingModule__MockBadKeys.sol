@@ -11,6 +11,26 @@ contract StakingModule__MockBadKeys {
         _returned = data;
     }
 
+    /// @dev Every key counts as deposited
+    function getNodeOperatorSummary(
+        uint256 /* nodeOpId */
+    )
+        external
+        pure
+        returns (
+            uint256 targetLimitMode,
+            uint256 targetValidatorsCount,
+            uint256 stuckValidatorsCount,
+            uint256 refundedValidatorsCount,
+            uint256 stuckPenaltyEndTimestamp,
+            uint256 totalExitedValidators,
+            uint256 totalDepositedValidators,
+            uint256 depositableValidatorsCount
+        )
+    {
+        totalDepositedValidators = type(uint256).max;
+    }
+
     function getSigningKeys(
         uint256 /* nodeOpId */,
         uint256 /* startIndex */,
