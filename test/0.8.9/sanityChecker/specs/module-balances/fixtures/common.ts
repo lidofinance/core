@@ -153,7 +153,7 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
       },
     },
     {
-      title: "accepts activation above the daily churn plus one 2048 ETH validator",
+      title: "accepts activation above the daily churn",
       rationale: "The funded pending balance is the only bound on the activated balance.",
       report: moduleReport({
         preCLPendingBalance: DAILY_ACTIVATION_CHURN + MAX_VALIDATOR_EFFECTIVE_BALANCE + 1n,

@@ -13,7 +13,7 @@ fundedPendingBalance = prePendingBalance + deposits;
 pendingBalanceCap = fundedPendingBalance + externalPendingBalanceCap;
 ```
 
-Pending consumed by the report is treated as activated balance. It has no limit of its own: the funded pending balance bounds it.
+Pending consumed by the report is treated as activated balance. The funded pending balance bounds it.
 
 ```ts
 activatedBalance = max(fundedPendingBalance - postPendingBalance, 0n);
