@@ -320,7 +320,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
       .withArgs(moduleGrowthLimit, moduleGrowthLimit + 1n);
   });
 
-  it("prorates the consolidation allowance for sub-day report intervals", async () => {
+  it("uses a one-hour window for the consolidation allowance when elapsed time is zero", async () => {
     const { admin, checker, seedPreviousBalances } = await loadFixture(deployFixture);
     const preModuleBalance = ether("3000");
     const preValidators = 2n * preModuleBalance;

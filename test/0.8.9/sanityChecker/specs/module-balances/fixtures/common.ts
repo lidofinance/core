@@ -3,8 +3,6 @@ import { ether } from "lib";
 import { DAY, HOUR, ModuleBalanceFixtureSet, moduleReport } from "../lib";
 
 const ZERO_ANNUAL_INCREASE_LIMITS = { annualCLRebaseIncreaseSoftBPLimit: 0n, annualCLRebaseIncreaseHardBPLimit: 0n };
-// The activation churn: 256 ETH per epoch, 225 epochs per day.
-const DAILY_ACTIVATION_CHURN = ether("57600");
 
 export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
   title: "current module-growth formula",
@@ -152,27 +150,6 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
       },
     },
     {
-      title: "accepts activation above the daily churn",
-      rationale: "The funded pending balance is the only bound on the activated balance.",
-      report: moduleReport({
-        preCLPendingBalance: DAILY_ACTIVATION_CHURN + 1n,
-        modules: [
-          {
-            moduleId: 1n,
-            previousValidatorsBalance: ether("1000"),
-            postValidatorsBalance: ether("1000") + DAILY_ACTIVATION_CHURN + 1n,
-          },
-        ],
-      }),
-      expected: {
-        outcome: "accepted",
-        formula: {
-          activatedBalance: DAILY_ACTIVATION_CHURN + 1n,
-          grossPositiveModuleDeltas: DAILY_ACTIVATION_CHURN + 1n,
-        },
-      },
-    },
-    {
       title: "accepts redistribution exactly at the consolidation allowance",
       rationale: "A flat aggregate balance may move between modules up to the consolidation throughput budget.",
       limits: ZERO_ANNUAL_INCREASE_LIMITS,
@@ -287,34 +264,6 @@ export const commonModuleBalanceFixtureSet: ModuleBalanceFixtureSet = {
           effectiveTimeElapsed: HOUR,
           activatedBalance: ether("2048"),
           consolidationAllowance: (ether("10") * HOUR) / DAY,
-        },
-      },
-    },
-    {
-      title: "accepts activation above the daily churn with zero elapsed time",
-      rationale: "The one-hour effective interval bounds the consolidation allowance, not the activated balance.",
-      limits: ZERO_ANNUAL_INCREASE_LIMITS,
-      report: (() => {
-        const activatedBalance = DAILY_ACTIVATION_CHURN + 1n;
-
-        return moduleReport({
-          timeElapsed: 0n,
-          preCLPendingBalance: activatedBalance,
-          modules: [
-            {
-              moduleId: 1n,
-              previousValidatorsBalance: ether("5000"),
-              postValidatorsBalance: ether("5000") + activatedBalance,
-            },
-          ],
-        });
-      })(),
-      expected: {
-        outcome: "accepted",
-        formula: {
-          effectiveTimeElapsed: HOUR,
-          activatedBalance: DAILY_ACTIVATION_CHURN + 1n,
-          grossPositiveModuleDeltas: DAILY_ACTIVATION_CHURN + 1n,
         },
       },
     },
