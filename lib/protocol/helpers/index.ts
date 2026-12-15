@@ -57,6 +57,7 @@ export type { ConsolidationPubkeyGroup, ConsolidationTargetWitness, Consolidatio
 export {
   cmv2CreateOperatorWithKeys,
   cmv2EnsureDepositedOperatorKeys,
+  cmv2HasTopUpAllocationPause,
   cmv2NormalizeTopUpAllocationBaseline,
   cmv2RefreshDepositInfo,
   cmv2SuiteEnabled,
@@ -64,6 +65,7 @@ export {
   getCMv2SigningKeys,
 } from "./cmv2";
 export type { CMv2OperatorKeys } from "./cmv2";
+export { csm0x02EnsureDepositedKeys, csm0x02EnsureValidatorsBalance, getCSM0x02Module } from "./csm0x02";
 export { ensurePredepositGuaranteeUnpaused } from "./pdg";
 export {
   buildTopUpData,
