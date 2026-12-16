@@ -182,7 +182,7 @@ describe("WithdrawalsOracle.sol:happyPath", () => {
     for (const { moduleId, nodeOpId, keyIndex, amount } of requests) {
       await expect(tx)
         .to.emit(oracle, "WithdrawalRequested")
-        .withArgs(moduleId, nodeOpId, makeMockPubkey(nodeOpId, keyIndex), amount);
+        .withArgs(moduleId, nodeOpId, keyIndex, makeMockPubkey(nodeOpId, keyIndex), amount);
     }
 
     const intents = await triggerableWithdrawalsBus.getWithdrawalIntents();
