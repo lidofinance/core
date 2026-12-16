@@ -12,11 +12,12 @@ import {
   WithdrawalVault,
 } from "typechain-types";
 
-import { ether, impersonate, log, readWithdrawalRequests } from "lib";
+import { ether, impersonate, readWithdrawalRequests } from "lib";
 import { randomValidatorPubkey } from "lib/pdg";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
   cmv2EnsureDepositedOperatorKeys,
+  cmv2HasDepositedKeysGetter,
   cmv2SuiteEnabled,
   drainWithdrawalRequestsQueue,
   ensureHashConsensusInitialEpoch,
@@ -43,27 +44,6 @@ const KEYS_PER_OPERATOR = 40n;
 
 /** The WithdrawalsOracle version that publishes its reports to the bus (LIP-38) */
 const WITHDRAWALS_ORACLE_BUS_CONTRACT_VERSION = 4n;
-
-/**
- * The WithdrawalsOracle checks a CMv2 key against `getNodeOperatorTotalDepositedKeys`, so a report with
- * CMv2 records reverts on a module without this getter. It is in staking-modules `phase-2` (#940), not yet
- * in the scratch modules (`gloas`) or on the live networks.
- * TODO: remove this check once the scratch deploy and the SR phase-2 vote ship CMv2 with the getter.
- */
-const cmv2HasDepositedKeysGetter = async (ctx: ProtocolContext, suiteName: string): Promise<boolean> => {
-  const cmv2 = new ethers.Contract(
-    ctx.modules.cmv2!.stakingModuleAddress,
-    ["function getNodeOperatorTotalDepositedKeys(uint256) view returns (uint256)"],
-    ethers.provider,
-  );
-  try {
-    await cmv2.getNodeOperatorTotalDepositedKeys(0n);
-    return true;
-  } catch {
-    log.warning(`Skipping ${suiteName}: CMv2 has no getNodeOperatorTotalDepositedKeys`);
-    return false;
-  }
-};
 
 /**
  * Oracle withdrawals flow of LIP-38 on the deployed protocol:
