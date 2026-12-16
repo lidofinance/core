@@ -98,7 +98,8 @@ const CSM_CIRCUIT_BREAKER_PAUSABLES: ExternalArtifactField[] = [
   "VettedGate",
   "IdentifiedDVTClusterGate",
 ];
-// CMv2 curated gates are paused by their own pause manager.
+// CMv2 deploys a CuratedVerifier; its artifact stores it under `Verifier`. Its curated gates are paused by
+// their own pause manager.
 const CMV2_CIRCUIT_BREAKER_PAUSABLES: ExternalArtifactField[] = [
   "CuratedModule",
   "Accounting",

@@ -31,8 +31,8 @@ type ExternalDeployArtifact = Record<string, unknown> & {
 // `XImpl`, plus singletons (`Verifier`, `Ejector`, gates) and lists (`CuratedGates`). We map them into
 // canonical sub-keys that mirror the on-chain upgrade config / TOML params.
 //
-// Every module writes its verifier under `Verifier`, but the contracts differ: CSM and CSM 0x02 deploy
-// Verifier, CMv2 deploys CuratedVerifier.
+// Verifier and CuratedVerifier are different contracts: CSM and CSM 0x02 deploy Verifier, CMv2 deploys
+// CuratedVerifier. All three artifacts store the address under `Verifier`.
 //
 type ContractMap =
   | { kind: "proxied"; proxyKey?: string; implKey?: string }
@@ -361,6 +361,7 @@ export async function deployStakingModules(state: DeploymentState): Promise<void
   );
   const capellaSlot = Number(await validatorExitDelayVerifier.CAPELLA_SLOT());
   const capellaEpoch = Math.floor(capellaSlot / slotsPerEpoch);
+  // bigint: GLOAS_SLOT is 2^64 - 1 while the fork is disabled, Number would lose precision
   const gloasEpoch = (await validatorExitDelayVerifier.GLOAS_SLOT()) / BigInt(slotsPerEpoch);
   const hashConsensus = await loadContract<HashConsensus>(
     "HashConsensus",
