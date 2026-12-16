@@ -40,7 +40,9 @@ contract CuratedModule__MockForConsolidationController {
         return _operators[nodeOperatorId].owner;
     }
 
-    function getNodeOperatorTotalDepositedKeys(uint256 nodeOperatorId) external view returns (uint256) {
+    function getNodeOperatorTotalDepositedKeys(
+        uint256 nodeOperatorId
+    ) external view returns (uint256 totalDepositedKeys) {
         return _operators[nodeOperatorId].totalDepositedKeys;
     }
 

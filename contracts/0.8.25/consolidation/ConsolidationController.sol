@@ -32,7 +32,7 @@ interface IBaseModule {
     ) external view returns (bytes memory);
 
     /// @dev Keys `[0, totalDepositedKeys)` of the node operator are deposited
-    function getNodeOperatorTotalDepositedKeys(uint256 nodeOperatorId) external view returns (uint256);
+    function getNodeOperatorTotalDepositedKeys(uint256 nodeOperatorId) external view returns (uint256 totalDepositedKeys);
 }
 
 /**
