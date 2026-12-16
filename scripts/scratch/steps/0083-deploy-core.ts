@@ -566,12 +566,10 @@ export async function main() {
   const sanityCheckerParams = state["oracleReportSanityChecker"].deployParameters;
   // TODO: set final NEW sanity limits in deploy params before release deployment:
   // - exitedEthAmountPerDayLimit
-  // - appearedEthAmountPerDayLimit
   // - consolidationEthAmountPerDayLimit
   // - exitedValidatorEthAmountLimit
   const sanityLimits = {
     exitedEthAmountPerDayLimit: sanityCheckerParams.exitedEthAmountPerDayLimit,
-    appearedEthAmountPerDayLimit: sanityCheckerParams.appearedEthAmountPerDayLimit,
     annualCLRebaseIncreaseSoftBPLimit: sanityCheckerParams.annualCLRebaseIncreaseSoftBPLimit,
     simulatedShareRateDeviationBPLimit: sanityCheckerParams.simulatedShareRateDeviationBPLimit,
     maxBalanceExitRequestedPerReportInEth: sanityCheckerParams.maxBalanceExitRequestedPerReportInEth,

@@ -21,19 +21,19 @@ contract SecondOpinionOracle is AccessControlEnumerable, ISecondOpinionOracle {
         _grantRole(SUBMIT_REPORT_HASH_ROLE, _committee);
     }
 
-    /// @notice Stores or replaces the committee-confirmed report hash for a reference slot.
+    /// @notice Stores or replaces the committee-confirmed report hash for a report reference.
     /// @dev A zero hash removes the confirmation.
-    function setReportHash(uint256 _refSlot, bytes32 _reportHash) external onlyRole(SUBMIT_REPORT_HASH_ROLE) {
-        _reportHashes[_refSlot] = _reportHash;
-        emit ReportHashSet(_refSlot, _reportHash);
+    function setReportHash(uint256 _frameRef, bytes32 _reportHash) external onlyRole(SUBMIT_REPORT_HASH_ROLE) {
+        _reportHashes[_frameRef] = _reportHash;
+        emit ReportHashSet(_frameRef, _reportHash);
     }
 
-    function getReportHash(uint256 _refSlot) external view override returns (bool exists, bytes32 reportHash) {
-        reportHash = _reportHashes[_refSlot];
+    function getReportHash(uint256 _frameRef) external view override returns (bool exists, bytes32 reportHash) {
+        reportHash = _reportHashes[_frameRef];
         exists = reportHash != bytes32(0);
     }
 
-    event ReportHashSet(uint256 indexed refSlot, bytes32 indexed reportHash);
+    event ReportHashSet(uint256 indexed frameRef, bytes32 indexed reportHash);
 
     error AdminCannotBeZero();
     error CommitteeCannotBeZero();

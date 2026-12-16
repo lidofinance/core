@@ -17,7 +17,6 @@ const REPORT_HASH = keccak256(toUtf8Bytes("report"));
 
 const limits = {
   exitedEthAmountPerDayLimit: 55n,
-  appearedEthAmountPerDayLimit: 100n,
   annualCLRebaseIncreaseSoftBPLimit: 1_000n,
   simulatedShareRateDeviationBPLimit: 250n,
   maxBalanceExitRequestedPerReportInEth: 65_000n,
@@ -499,6 +498,39 @@ describe("OracleReportSanityChecker: CL rebase ranges", () => {
         ONE_DAY,
       ),
     ).not.to.be.reverted;
+  });
+
+  it("bounds the module rewards budget by the hard increase limit without a second opinion", async () => {
+    const fixture = await deployFixture();
+    const preCLBalance = ether("1000");
+    await fixture.stakingRouter.mock__registerStakingModule(1n);
+    await fixture.stakingRouter.reportValidatorBalancesByStakingModule([1n], [preCLBalance / 10n ** 9n]);
+    await fixture.setConsensusReport(REPORT_HASH, false);
+
+    const annualDenominator = MAX_BASIS_POINTS * DAYS_PER_YEAR * ONE_DAY;
+    const softIncrease = (preCLBalance * limits.annualCLRebaseIncreaseSoftBPLimit * ONE_DAY) / annualDenominator;
+    const hardIncrease = (preCLBalance * limits.annualCLRebaseIncreaseHardBPLimit * ONE_DAY) / annualDenominator;
+    expect(hardIncrease).to.be.gt(softIncrease);
+    expect(limits.consolidationEthAmountPerDayLimit).to.equal(0n);
+
+    const checkModules = (postCLValidatorsBalance: bigint) =>
+      fixture.checker.checkModuleAndCLBalancesChangeRates(
+        [1n],
+        [postCLValidatorsBalance],
+        preCLBalance,
+        0n,
+        postCLValidatorsBalance,
+        0n,
+        0n,
+        ONE_DAY,
+      );
+
+    // Between soft and hard, the aggregate check needs the committee. The module budget does not.
+    await expect(checkModules(preCLBalance + softIncrease + 1n)).not.to.be.reverted;
+    await expect(checkModules(preCLBalance + hardIncrease)).not.to.be.reverted;
+    await expect(checkModules(preCLBalance + hardIncrease + 1n))
+      .to.be.revertedWithCustomError(fixture.checker, "IncorrectTotalModuleValidatorsBalanceIncrease")
+      .withArgs(hardIncrease, hardIncrease + 1n);
   });
 
   it("rejects zero admin or committee addresses for the second-opinion oracle", async () => {

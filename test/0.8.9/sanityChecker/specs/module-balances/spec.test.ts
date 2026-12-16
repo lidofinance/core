@@ -122,10 +122,6 @@ describe("OracleReportSanityChecker.sol: module balance formula specs", () => {
             await expect(call())
               .to.be.revertedWithCustomError(checker, "IncorrectTotalPendingBalance")
               .withArgs(formula.pendingBalanceCap, testCase.report.postCLPendingBalance);
-          } else if (testCase.expected.outcome === "IncorrectTotalActivatedBalance") {
-            await expect(call())
-              .to.be.revertedWithCustomError(checker, "IncorrectTotalActivatedBalance")
-              .withArgs(formula.activatedBalanceLimit, formula.activatedBalance);
           } else {
             await expect(call())
               .to.be.revertedWithCustomError(checker, "IncorrectTotalModuleValidatorsBalanceIncrease")

@@ -4,14 +4,12 @@ export const DAY = 86_400n;
 export const HOUR = 3_600n;
 export const MAX_BASIS_POINTS = 10_000n;
 export const DAYS_PER_YEAR = 365n;
-export const MAX_VALIDATOR_EFFECTIVE_BALANCE = ether("2048");
 
 const ANNUAL_BALANCE_INCREASE_DENOMINATOR = MAX_BASIS_POINTS * DAYS_PER_YEAR * DAY;
 const DEFAULT_CL_BALANCE = 10n ** 9n;
 
 export type OracleReportLimits = {
   exitedEthAmountPerDayLimit: bigint;
-  appearedEthAmountPerDayLimit: bigint;
   annualCLRebaseIncreaseSoftBPLimit: bigint;
   simulatedShareRateDeviationBPLimit: bigint;
   maxBalanceExitRequestedPerReportInEth: bigint;
@@ -50,9 +48,7 @@ export type ModuleBalanceFormula = {
   fundedPendingBalance: bigint;
   pendingBalanceCap: bigint;
   activatedBalance: bigint;
-  appearedBalanceAllowance: bigint;
-  activatedBalanceLimit: bigint;
-  annualSoftAllowance: bigint;
+  annualHardAllowance: bigint;
   consolidationAllowance: bigint;
   grossPositiveModuleDeltas: bigint;
   moduleGrowthLimit: bigint;
@@ -61,7 +57,6 @@ export type ModuleBalanceFormula = {
 export type ModuleBalanceOutcome =
   | "accepted"
   | "IncorrectTotalPendingBalance"
-  | "IncorrectTotalActivatedBalance"
   | "IncorrectTotalModuleValidatorsBalanceIncrease";
 
 export type ModuleBalanceCase = {
@@ -117,12 +112,10 @@ export const calcModuleBalanceFormula = (
   const pendingBalanceCap = fundedPendingBalance + ether(limits.externalPendingBalanceCapEth.toString());
   const activatedBalance =
     fundedPendingBalance > report.postCLPendingBalance ? fundedPendingBalance - report.postCLPendingBalance : 0n;
-  const appearedBalanceAllowance = (ether(limits.appearedEthAmountPerDayLimit.toString()) * effectiveTimeElapsed) / DAY;
-  const activatedBalanceLimit = appearedBalanceAllowance + MAX_VALIDATOR_EFFECTIVE_BALANCE;
   const annualAllowanceBase = report.preCLValidatorsBalance + activatedBalance;
-  const annualSoftAllowance =
+  const annualHardAllowance =
     ((annualAllowanceBase === 0n ? DEFAULT_CL_BALANCE : annualAllowanceBase) *
-      limits.annualCLRebaseIncreaseSoftBPLimit *
+      limits.annualCLRebaseIncreaseHardBPLimit *
       effectiveTimeElapsed) /
     ANNUAL_BALANCE_INCREASE_DENOMINATOR;
   const consolidationAllowance =
@@ -138,11 +131,9 @@ export const calcModuleBalanceFormula = (
     fundedPendingBalance,
     pendingBalanceCap,
     activatedBalance,
-    appearedBalanceAllowance,
-    activatedBalanceLimit,
-    annualSoftAllowance,
+    annualHardAllowance,
     consolidationAllowance,
     grossPositiveModuleDeltas,
-    moduleGrowthLimit: activatedBalance + annualSoftAllowance + consolidationAllowance,
+    moduleGrowthLimit: activatedBalance + annualHardAllowance + consolidationAllowance,
   };
 };

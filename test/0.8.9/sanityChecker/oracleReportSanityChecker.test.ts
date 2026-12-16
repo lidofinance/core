@@ -13,7 +13,6 @@ const OVER_UINT32 = 1n << 32n;
 
 const limits = {
   exitedEthAmountPerDayLimit: 55n,
-  appearedEthAmountPerDayLimit: 100n,
   annualCLRebaseIncreaseSoftBPLimit: 1_000n,
   simulatedShareRateDeviationBPLimit: 250n,
   maxBalanceExitRequestedPerReportInEth: 65_000n,
@@ -192,28 +191,6 @@ describe("OracleReportSanityChecker", () => {
         .withArgs(OVER_UINT32 - 1n);
 
       expect((await checker.getOracleReportLimits()).exitedEthAmountPerDayLimit).to.equal(OVER_UINT32 - 1n);
-    });
-
-    it("setAppearedEthAmountPerDayLimit: enforces ACL and uint32 bounds, updates and emits", async () => {
-      const { admin, manager, stranger, checker } = await loadFixture(deployFixture);
-      const role = await checker.APPEARED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE();
-
-      await expect(
-        checker.connect(stranger).setAppearedEthAmountPerDayLimit(120n),
-      ).to.be.revertedWithOZAccessControlError(stranger.address, role);
-
-      await checker.connect(admin).grantRole(role, manager.address);
-      await expect(checker.connect(manager).setAppearedEthAmountPerDayLimit(OVER_UINT32))
-        .to.be.revertedWithCustomError(checker, "IncorrectLimitValue")
-        .withArgs(OVER_UINT32, 0n, OVER_UINT32 - 1n);
-      await expect(checker.connect(manager).setAppearedEthAmountPerDayLimit(0n))
-        .to.emit(checker, "AppearedEthAmountPerDayLimitSet")
-        .withArgs(0n);
-      await expect(checker.connect(manager).setAppearedEthAmountPerDayLimit(OVER_UINT32 - 1n))
-        .to.emit(checker, "AppearedEthAmountPerDayLimitSet")
-        .withArgs(OVER_UINT32 - 1n);
-
-      expect((await checker.getOracleReportLimits()).appearedEthAmountPerDayLimit).to.equal(OVER_UINT32 - 1n);
     });
 
     it("setConsolidationEthAmountPerDayLimit: enforces ACL and uint32 bounds, updates and emits", async () => {
@@ -537,7 +514,6 @@ describe("OracleReportSanityChecker", () => {
       const role = await checker.ALL_LIMITS_MANAGER_ROLE();
       const updatedLimits: Limits = {
         exitedEthAmountPerDayLimit: 56n,
-        appearedEthAmountPerDayLimit: 101n,
         annualCLRebaseIncreaseSoftBPLimit: 500n,
         simulatedShareRateDeviationBPLimit: 251n,
         maxBalanceExitRequestedPerReportInEth: 64_000n,
@@ -626,7 +602,6 @@ describe("OracleReportSanityChecker", () => {
       const { admin, manager, checker } = await loadFixture(deployFixture);
       const roles = [
         await checker.EXITED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE(),
-        await checker.APPEARED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE(),
         await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE(),
         await checker.EXITED_VALIDATOR_ETH_AMOUNT_LIMIT_MANAGER_ROLE(),
         await checker.EXTERNAL_PENDING_BALANCE_CAP_MANAGER_ROLE(),
@@ -647,9 +622,6 @@ describe("OracleReportSanityChecker", () => {
       await expect(
         checker.connect(manager).setExitedEthAmountPerDayLimit(limits.exitedEthAmountPerDayLimit),
       ).to.not.emit(checker, "ExitedEthAmountPerDayLimitSet");
-      await expect(
-        checker.connect(manager).setAppearedEthAmountPerDayLimit(limits.appearedEthAmountPerDayLimit),
-      ).to.not.emit(checker, "AppearedEthAmountPerDayLimitSet");
       await expect(
         checker.connect(manager).setConsolidationEthAmountPerDayLimit(limits.consolidationEthAmountPerDayLimit),
       ).to.not.emit(checker, "ConsolidationEthAmountPerDayLimitSet");
@@ -732,7 +704,6 @@ describe("OracleReportSanityChecker", () => {
       const { checker } = await loadFixture(deployFixture);
       const maxPackedLimits: Limits = {
         exitedEthAmountPerDayLimit: OVER_UINT32 - 1n,
-        appearedEthAmountPerDayLimit: OVER_UINT32 - 1n,
         annualCLRebaseIncreaseSoftBPLimit: TOTAL_BASIS_POINTS,
         simulatedShareRateDeviationBPLimit: TOTAL_BASIS_POINTS,
         maxBalanceExitRequestedPerReportInEth: OVER_UINT16 - 1n,

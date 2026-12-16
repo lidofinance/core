@@ -29,7 +29,6 @@ const PRE_LEAN_REBASE_CHECKER_ABI = [
 // to the bus PWR maxLimit, below the value in the upgrade parameters.
 const LIVE_LIMITS = [
   "exitedEthAmountPerDayLimit",
-  "appearedEthAmountPerDayLimit",
   "simulatedShareRateDeviationBPLimit",
   "maxBalanceExitRequestedPerReportInEth",
   "maxEffectiveBalanceWeightWCType01",

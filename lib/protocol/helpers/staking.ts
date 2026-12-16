@@ -451,6 +451,7 @@ export const depositValidatorsWithoutReport = async (
   } else {
     submitValue -= ether("0.001"); // ensure consume buffer
   }
+  await ensureSubmitFitsStakeLimit(ctx, submitValue);
   const ethHolder = await impersonate(certainAddress("provision:eth:whale"), submitValue + ether("1"));
   await lido.connect(ethHolder).submit(ZeroAddress, { value: submitValue });
 

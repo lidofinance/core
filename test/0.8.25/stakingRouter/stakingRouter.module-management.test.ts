@@ -68,12 +68,10 @@ describe("StakingRouter.sol:module-management", () => {
       /// @dev Together with `stakingModuleFee`, must not exceed TOTAL_BASIS_POINTS.
       treasuryFee: TREASURY_FEE,
       /// @notice The maximum number of validators that can be deposited in a single block.
-      /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-      ///      Value must not exceed type(uint64).max.
+      /// @dev Value must not exceed type(uint64).max.
       maxDepositsPerBlock: MAX_DEPOSITS_PER_BLOCK,
       /// @notice The minimum distance between deposits in blocks.
-      /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-      ///      Value must be > 0 and ≤ type(uint64).max.
+      /// @dev Value must be > 0 and ≤ type(uint64).max.
       minDepositBlockDistance: MIN_DEPOSIT_BLOCK_DISTANCE,
       /// @notice The type of withdrawal credentials for creation of validators.
       /// @dev 1 = 0x01 withdrawals, 2 = 0x02 withdrawals.

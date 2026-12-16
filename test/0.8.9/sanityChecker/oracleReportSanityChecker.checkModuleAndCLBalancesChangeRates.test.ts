@@ -8,13 +8,11 @@ import { ether } from "lib";
 const ONE_DAY = 24n * 60n * 60n;
 const ONE_HOUR = 60n * 60n;
 const ONE_GWEI = 10n ** 9n;
-const MAX_VALIDATOR_EFFECTIVE_BALANCE = ether("2048");
 const TOTAL_BASIS_POINTS = 10_000n;
 const DAYS_PER_YEAR = 365n;
 
 const limits = {
   exitedEthAmountPerDayLimit: 100n,
-  appearedEthAmountPerDayLimit: 100n,
   annualCLRebaseIncreaseSoftBPLimit: 2_000n,
   simulatedShareRateDeviationBPLimit: 250n,
   maxBalanceExitRequestedPerReportInEth: 65_000n,
@@ -122,7 +120,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     const consolidationRole = await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE();
     await checker.connect(admin).grantRole(annualLimitsRole, admin.address);
     await checker.connect(admin).grantRole(consolidationRole, admin.address);
-    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, limits.annualCLRebaseIncreaseHardBPLimit);
+    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, 0n);
     await checker.connect(admin).setConsolidationEthAmountPerDayLimit(0n);
     await seedPreviousBalances([1n], [validatorsBalance]);
 
@@ -142,12 +140,15 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
       .withArgs(0n, moduleGrowth);
   });
 
-  it("allows ordinary gross growth concentrated in one module up to the annual soft allowance", async () => {
+  it("allows gross growth concentrated in one module up to the hard annual allowance", async () => {
     const { admin, checker, seedPreviousBalances } = await loadFixture(deployFixture);
     const preModuleBalance = ether("500");
     const preValidators = ether("1000");
-    const normalRewardsAllowance =
+    const softRewardsAllowance =
       (preValidators * limits.annualCLRebaseIncreaseSoftBPLimit) / (TOTAL_BASIS_POINTS * DAYS_PER_YEAR);
+    const hardRewardsAllowance =
+      (preValidators * limits.annualCLRebaseIncreaseHardBPLimit) / (TOTAL_BASIS_POINTS * DAYS_PER_YEAR);
+    expect(hardRewardsAllowance).to.be.gt(softRewardsAllowance);
     const consolidationRole = await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE();
     await checker.connect(admin).grantRole(consolidationRole, admin.address);
     await checker.connect(admin).setConsolidationEthAmountPerDayLimit(0n);
@@ -156,7 +157,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance - normalRewardsAllowance, preModuleBalance + normalRewardsAllowance],
+        [preModuleBalance - hardRewardsAllowance, preModuleBalance + hardRewardsAllowance],
         preValidators,
         0n,
         preValidators,
@@ -165,6 +166,21 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
         ONE_DAY,
       ),
     ).not.to.be.reverted;
+
+    await expect(
+      checker.checkModuleAndCLBalancesChangeRates(
+        [1n, 2n],
+        [preModuleBalance - hardRewardsAllowance - 1n, preModuleBalance + hardRewardsAllowance + 1n],
+        preValidators,
+        0n,
+        preValidators,
+        0n,
+        0n,
+        ONE_DAY,
+      ),
+    )
+      .to.be.revertedWithCustomError(checker, "IncorrectTotalModuleValidatorsBalanceIncrease")
+      .withArgs(hardRewardsAllowance, hardRewardsAllowance + 1n);
   });
 
   it("enforces module growth on the first check when stored accounting is available", async () => {
@@ -176,7 +192,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     const consolidationRole = await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE();
     await checker.connect(admin).grantRole(annualLimitsRole, admin.address);
     await checker.connect(admin).grantRole(consolidationRole, admin.address);
-    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, limits.annualCLRebaseIncreaseHardBPLimit);
+    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, 0n);
     await checker.connect(admin).setConsolidationEthAmountPerDayLimit(0n);
     await seedPreviousBalances([1n, 2n], [preModuleBalance, preModuleBalance]);
 
@@ -205,7 +221,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     const consolidationRole = await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE();
     await checker.connect(admin).grantRole(annualLimitsRole, admin.address);
     await checker.connect(admin).grantRole(consolidationRole, admin.address);
-    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, limits.annualCLRebaseIncreaseHardBPLimit);
+    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, 0n);
     await checker.connect(admin).setConsolidationEthAmountPerDayLimit(0n);
     await stakingRouter.mock__registerStakingModule(moduleId);
 
@@ -243,7 +259,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     await checker
       .connect(admin)
       .grantRole(await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE(), admin.address);
-    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, limits.annualCLRebaseIncreaseHardBPLimit);
+    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, 0n);
     await checker.connect(admin).setConsolidationEthAmountPerDayLimit(0n);
     await stakingRouter.mock__setStakingModuleExitedValidators(moduleId, 1n);
 
@@ -263,46 +279,55 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
       .withArgs(0n, unexpectedGrowth);
   });
 
-  it("prorates appeared and consolidation allowances for sub-day report intervals", async () => {
+  it("accepts activation of the whole funded pending balance in one report", async () => {
     const { admin, checker, seedPreviousBalances } = await loadFixture(deployFixture);
     const preModuleBalance = ether("3000");
     const preValidators = 2n * preModuleBalance;
     const halfDay = ONE_DAY / 2n;
-    const appearedAllowance = ether(String(limits.appearedEthAmountPerDayLimit)) / 2n;
-    const activationAtLimit = appearedAllowance + MAX_VALIDATOR_EFFECTIVE_BALANCE;
-    const consolidationRole = await checker.CONSOLIDATION_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE();
+    const activatedBalance = ether("100000");
     const annualLimitsRole = await checker.ANNUAL_CL_REBASE_INCREASE_LIMITS_MANAGER_ROLE();
-    await checker.connect(admin).grantRole(consolidationRole, admin.address);
     await checker.connect(admin).grantRole(annualLimitsRole, admin.address);
-    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, limits.annualCLRebaseIncreaseHardBPLimit);
+    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, 0n);
     await seedPreviousBalances([1n, 2n], [preModuleBalance, preModuleBalance]);
 
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance, preModuleBalance + activationAtLimit],
+        [preModuleBalance, preModuleBalance + activatedBalance],
         preValidators,
-        activationAtLimit,
-        preValidators + activationAtLimit,
+        activatedBalance,
+        preValidators + activatedBalance,
         0n,
         0n,
         halfDay,
       ),
     ).not.to.be.reverted;
+    const consolidationAllowance = ether(String(limits.consolidationEthAmountPerDayLimit)) / 2n;
+    const moduleGrowthLimit = activatedBalance + consolidationAllowance;
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance, preModuleBalance + activationAtLimit + 1n],
+        [preModuleBalance, preModuleBalance + moduleGrowthLimit + 1n],
         preValidators,
-        activationAtLimit + 1n,
-        preValidators + activationAtLimit + 1n,
+        activatedBalance,
+        preValidators + moduleGrowthLimit + 1n,
         0n,
         0n,
         halfDay,
       ),
     )
-      .to.be.revertedWithCustomError(checker, "IncorrectTotalActivatedBalance")
-      .withArgs(activationAtLimit, activationAtLimit + 1n);
+      .to.be.revertedWithCustomError(checker, "IncorrectTotalModuleValidatorsBalanceIncrease")
+      .withArgs(moduleGrowthLimit, moduleGrowthLimit + 1n);
+  });
+
+  it("uses a one-hour window for the consolidation allowance when elapsed time is zero", async () => {
+    const { admin, checker, seedPreviousBalances } = await loadFixture(deployFixture);
+    const preModuleBalance = ether("3000");
+    const preValidators = 2n * preModuleBalance;
+    const annualLimitsRole = await checker.ANNUAL_CL_REBASE_INCREASE_LIMITS_MANAGER_ROLE();
+    await checker.connect(admin).grantRole(annualLimitsRole, admin.address);
+    await checker.connect(admin).setAnnualCLRebaseIncreaseBPLimits(0n, 0n);
+    await seedPreviousBalances([1n, 2n], [preModuleBalance, preModuleBalance]);
 
     const oneHourConsolidationAllowance =
       (ether(String(limits.consolidationEthAmountPerDayLimit)) * ONE_HOUR) / ONE_DAY;
@@ -334,13 +359,13 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
       .withArgs(oneHourConsolidationAllowance, oneHourConsolidationAllowance + 1n);
   });
 
-  it("prorates the annual soft allowance independently of the hard limit", async () => {
+  it("prorates the annual hard allowance for the module budget", async () => {
     const { admin, checker, seedPreviousBalances } = await loadFixture(deployFixture);
     const preModuleBalance = ether("1000");
     const preValidators = 2n * preModuleBalance;
     const halfDay = ONE_DAY / 2n;
-    const softAllowance =
-      (preValidators * limits.annualCLRebaseIncreaseSoftBPLimit * halfDay) /
+    const hardAllowance =
+      (preValidators * limits.annualCLRebaseIncreaseHardBPLimit * halfDay) /
       (TOTAL_BASIS_POINTS * DAYS_PER_YEAR * ONE_DAY);
     await checker
       .connect(admin)
@@ -351,7 +376,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance - softAllowance, preModuleBalance + softAllowance],
+        [preModuleBalance - hardAllowance, preModuleBalance + hardAllowance],
         preValidators,
         0n,
         preValidators,
@@ -363,7 +388,7 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
     await expect(
       checker.checkModuleAndCLBalancesChangeRates(
         [1n, 2n],
-        [preModuleBalance - softAllowance - 1n, preModuleBalance + softAllowance + 1n],
+        [preModuleBalance - hardAllowance - 1n, preModuleBalance + hardAllowance + 1n],
         preValidators,
         0n,
         preValidators,
@@ -373,16 +398,16 @@ describe("OracleReportSanityChecker: module and CL balances", () => {
       ),
     )
       .to.be.revertedWithCustomError(checker, "IncorrectTotalModuleValidatorsBalanceIncrease")
-      .withArgs(softAllowance, softAllowance + 1n);
+      .withArgs(hardAllowance, hardAllowance + 1n);
   });
 
-  it("subtracts activation and the annual soft allowance before applying the consolidation budget", async () => {
+  it("subtracts activation and the annual hard allowance before applying the consolidation budget", async () => {
     const { checker, seedPreviousBalances } = await loadFixture(deployFixture);
     const preModuleBalance = ether("500");
     const preValidators = 2n * preModuleBalance;
     const activatedBalance = ether("32");
     const normalRewardsAllowance =
-      ((preValidators + activatedBalance) * limits.annualCLRebaseIncreaseSoftBPLimit) /
+      ((preValidators + activatedBalance) * limits.annualCLRebaseIncreaseHardBPLimit) /
       (TOTAL_BASIS_POINTS * DAYS_PER_YEAR);
     const consolidationAllowance = ether(String(limits.consolidationEthAmountPerDayLimit));
     const allowedGrossPositiveGrowth = activatedBalance + normalRewardsAllowance + consolidationAllowance;

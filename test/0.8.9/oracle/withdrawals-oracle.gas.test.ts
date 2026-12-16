@@ -198,11 +198,23 @@ describe("WithdrawalsOracle.sol:gas", () => {
 
         await expect(tx)
           .to.emit(oracle, "WithdrawalRequested")
-          .withArgs(first.moduleId, first.nodeOpId, makeMockPubkey(first.nodeOpId, first.keyIndex), first.amount);
+          .withArgs(
+            first.moduleId,
+            first.nodeOpId,
+            first.keyIndex,
+            makeMockPubkey(first.nodeOpId, first.keyIndex),
+            first.amount,
+          );
 
         await expect(tx)
           .to.emit(oracle, "WithdrawalRequested")
-          .withArgs(last.moduleId, last.nodeOpId, makeMockPubkey(last.nodeOpId, last.keyIndex), last.amount);
+          .withArgs(
+            last.moduleId,
+            last.nodeOpId,
+            last.keyIndex,
+            makeMockPubkey(last.nodeOpId, last.keyIndex),
+            last.amount,
+          );
 
         const { gasUsed } = receipt;
 

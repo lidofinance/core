@@ -61,12 +61,10 @@ struct StakingModuleConfig {
     /// @dev Together with `stakingModuleFee`, must not exceed TOTAL_BASIS_POINTS.
     uint256 treasuryFee;
     /// @notice The maximum number of validators that can be deposited in a single block.
-    /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-    ///      Value must not exceed type(uint64).max.
+    /// @dev Value must not exceed type(uint64).max.
     uint256 maxDepositsPerBlock;
     /// @notice The minimum distance between deposits in blocks.
-    /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-    ///      Value must be > 0 and ≤ type(uint64).max.
+    /// @dev Value must be > 0 and ≤ type(uint64).max.
     uint256 minDepositBlockDistance;
     /// @notice Withdrawal credentials type (0x01/0x02)
     uint256 withdrawalCredentialsType;
@@ -101,12 +99,8 @@ struct StakingModule {
     /// @notice Module's share threshold, upon crossing which, exits of validators from the module will be prioritized, in BP.
     uint16 priorityExitShareThreshold;
     /// @notice The maximum number of validators that can be deposited in a single block.
-    /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-    /// See docs for the `OracleReportSanityChecker.setAppearedValidatorsPerDayLimit` function.
     uint64 maxDepositsPerBlock;
     /// @notice The minimum distance between deposits in blocks.
-    /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-    /// See docs for the `OracleReportSanityChecker.setAppearedValidatorsPerDayLimit` function).
     uint64 minDepositBlockDistance;
     /// @notice Withdrawal credentials type (0x01/0x02)
     uint8 withdrawalCredentialsType;
@@ -145,12 +139,8 @@ struct ModuleStateDeposits {
     /// @dev NB: lastDepositBlock gets updated even if the deposit value was 0 and no actual deposit happened.
     uint64 lastDepositBlock;
     /// @notice The maximum number of validators that can be deposited in a single block.
-    /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-    /// See docs for the `OracleReportSanityChecker.setAppearedValidatorsPerDayLimit` function.
     uint64 maxDepositsPerBlock;
     /// @notice The minimum distance between deposits in blocks.
-    /// @dev Must be harmonized with `OracleReportSanityChecker.appearedValidatorsPerDayLimit`.
-    /// See docs for the `OracleReportSanityChecker.setAppearedValidatorsPerDayLimit` function).
     uint64 minDepositBlockDistance;
 }
 
