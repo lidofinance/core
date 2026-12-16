@@ -365,20 +365,20 @@
     },
     "implementation": {
       "contract": "contracts/0.8.25/consolidation/ConsolidationBus.sol",
-      "address": "0x95a435Bbae97685d4a9B77d77E23e2a827a717a5",
-      "constructorArgs": ["0x0718B7DE68ee5A82ebb17a86cF99371881154E51"]
+      "address": "0xb88fA57065c6e5896C5D75c90E0E937d7e4B9D44",
+      "constructorArgs": ["0x5e0177993d9C11bA62771711e676289d0E9c9E82"]
     }
   },
   "consolidationGateway": {
     "contract": "contracts/0.8.25/consolidation/ConsolidationGateway.sol",
-    "address": "0x0718B7DE68ee5A82ebb17a86cF99371881154E51",
+    "address": "0x5e0177993d9C11bA62771711e676289d0E9c9E82",
     "constructorArgs": [
       "0x47B420f0924d5c649193916C9f6A55B5279EEA98",
       "0xe2EF9536DAAAEBFf5b1c130957AB3E80056b06D8",
       2900,
       1,
       30,
-      "4235264"
+      "4595712"
     ]
   },
   "consolidationMigrator": {
@@ -771,7 +771,7 @@
     },
     "implementation": {
       "contract": "contracts/0.8.9/LidoLocator.sol",
-      "address": "0x101430e537EFfA1385CC74838EbD43a91D58a722",
+      "address": "0x021C0627951A5274ec1DaC3452021dF7DA6671d8",
       "constructorArgs": [
         {
           "accountingOracle": "0xcb883B1bD0a41512b42D2dB267F2A2cd919FB216",
@@ -787,9 +787,9 @@
           "withdrawalQueue": "0xfe56573178f1bcdf53F01A6E9977670dcBBD9186",
           "withdrawalVault": "0x4473dCDDbf77679A643BdB654dbd86D67F8d32f2",
           "oracleDaemonConfig": "0x2a833402e3F46fFC1ecAb3598c599147a78731a9",
-          "validatorExitDelayVerifier": "0x34eFB78e7e4241269D6fe96042Eaa0c5715C7Ba4",
+          "validatorExitDelayVerifier": "0x9e8F37faDf77191b77EFc3358e694DAF455EBC4C",
           "triggerableWithdrawalsGateway": "0x6679090D92b08a2a686eF8614feECD8cDFE209db",
-          "consolidationGateway": "0x0718B7DE68ee5A82ebb17a86cF99371881154E51",
+          "consolidationGateway": "0x5e0177993d9C11bA62771711e676289d0E9c9E82",
           "accounting": "0x9b5b78D1C9A3238bF24662067e34c57c83E8c354",
           "predepositGuarantee": "0xa5F55f3402beA2B14AE15Dae1b6811457D43581d",
           "wstETH": "0x7E99eE3C66636DE415D2d7C880938F2f40f94De4",
@@ -924,14 +924,14 @@
     },
     "implementation": {
       "contract": "contracts/0.8.25/vaults/predeposit_guarantee/PredepositGuarantee.sol",
-      "address": "0x972A2a03011D629cded15b5b7e70e60b3E17a142",
-      "constructorArgs": ["0x10000910", "4235264"]
+      "address": "0x3b5B1FdD4CC03988A31CCD7c3030D305Bd929466",
+      "constructorArgs": ["0x10000910", "4595712"]
     }
   },
   "resealManager": {
     "address": "0x05172CbCDb7307228F781436b327679e4DAE166B"
   },
-  "scratchDeployGasUsed": "168999246",
+  "scratchDeployGasUsed": "182868820",
   "simpleDvt": {
     "deployParameters": {
       "stakingModuleTypeId": "curated-onchain-v1",
@@ -1030,8 +1030,8 @@
     },
     "implementation": {
       "contract": "contracts/0.8.25/TopUpGateway.sol",
-      "address": "0x18Ed6Ba7EBaecEd415b71dbB3795362070b227C5",
-      "constructorArgs": ["0xe2EF9536DAAAEBFf5b1c130957AB3E80056b06D8", "4235264", 32, 12, 1742213400]
+      "address": "0xABa0cd4f6C83B7EE40D8e4Fd1C078C7292cF42bD",
+      "constructorArgs": ["0xe2EF9536DAAAEBFf5b1c130957AB3E80056b06D8", "4595712", 32, 12, 1742213400]
     }
   },
   "triggerableWithdrawalsGateway": {
@@ -1330,11 +1330,11 @@
   },
   "validatorExitDelayVerifier": {
     "contract": "contracts/0.8.25/ValidatorExitDelayVerifier.sol",
-    "address": "0x34eFB78e7e4241269D6fe96042Eaa0c5715C7Ba4",
+    "address": "0x9e8F37faDf77191b77EFc3358e694DAF455EBC4C",
     "constructorArgs": [
       "0xe2EF9536DAAAEBFf5b1c130957AB3E80056b06D8",
       65536,
-      "4235264",
+      "4595712",
       0,
       8192,
       32,
@@ -1421,12 +1421,12 @@
   "withdrawalVault": {
     "implementation": {
       "contract": "contracts/0.8.9/WithdrawalVault.sol",
-      "address": "0xdfC1E89ceb393C15e2d864F453c7991230367708",
+      "address": "0x21D8A358B400D4b3C92522FE61c576D4905a5146",
       "constructorArgs": [
         "0x3508A952176b3c15387C97BE809eaffB1982176a",
         "0x0534aA41907c9631fae990960bCC72d75fA7cfeD",
         "0x6679090D92b08a2a686eF8614feECD8cDFE209db",
-        "0x0718B7DE68ee5A82ebb17a86cF99371881154E51",
+        "0x5e0177993d9C11bA62771711e676289d0E9c9E82",
         "0x00000961Ef480Eb55e80D19ad83579A64c007002",
         "0x0000BBdDc7CE488642fb579F8B00f3a590007251"
       ]
