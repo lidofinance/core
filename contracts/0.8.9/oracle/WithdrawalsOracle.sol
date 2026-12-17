@@ -101,9 +101,11 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
 
     /**
      * @notice Thrown when a record targets a key that was not deposited by its node operator
-     * @param recordIndex Index of the record in the report
+     * @param moduleAddress Staking module address
+     * @param nodeOpId Node operator ID
+     * @param keyIndex Index of the node operator's key in the module
      */
-    error KeyNotDeposited(uint256 recordIndex);
+    error KeyNotDeposited(address moduleAddress, uint256 nodeOpId, uint256 keyIndex);
 
     /**
      * @notice Thrown when a report contains more records than MAX_REQUESTS_PER_REPORT
@@ -488,7 +490,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
             ModuleCache memory module =
                 _getCachedModule(modules, stakingRouter, moduleId, maxEBWeightType1, maxEBWeightType2);
 
-            bytes memory pubkey = _getKey(module.moduleAddress, nodeOpId, keyIndex, i);
+            bytes memory pubkey = _getKey(module.moduleAddress, nodeOpId, keyIndex);
 
             if (amount > 0) {
                 if (!module.partialWithdrawalsAllowed) revert PartialWithdrawalsNotAllowed(moduleId);
@@ -588,14 +590,12 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      * @param moduleAddress Staking module address
      * @param nodeOpId Node operator ID
      * @param keyIndex Index of the node operator's key in the module
-     * @param recordIndex Index of the record in the report
      * @return pubkey Validator public key (48 bytes)
      */
     function _getKey(
         address moduleAddress,
         uint256 nodeOpId,
-        uint256 keyIndex,
-        uint256 recordIndex
+        uint256 keyIndex
     ) internal view returns (bytes memory pubkey) {
         bytes memory returnData = Address.functionStaticCall(
             moduleAddress,
@@ -615,7 +615,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
             : keyIndex < IUnifiedStakingModule(moduleAddress).getNodeOperatorTotalDepositedKeys(nodeOpId);
 
         if (!deposited) {
-            revert KeyNotDeposited(recordIndex);
+            revert KeyNotDeposited(moduleAddress, nodeOpId, keyIndex);
         }
 
         if (pubkey.length != PUBLIC_KEY_LENGTH) {

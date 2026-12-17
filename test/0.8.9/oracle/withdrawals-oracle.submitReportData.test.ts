@@ -275,7 +275,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(0);
+          .withArgs(module5, 3, 2);
       });
 
       it("reverts if the node operator has no deposited keys", async () => {
@@ -286,7 +286,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(0);
+          .withArgs(module5, 3, 0);
       });
 
       it("checks the deposited keys of the record's node operator", async () => {
@@ -299,7 +299,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(1);
+          .withArgs(module5, 3, 5);
       });
 
       it("checks the deposited keys of the record's module", async () => {
@@ -312,10 +312,10 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(1);
+          .withArgs(module5, 3, 5);
       });
 
-      it("reverts with the index of the first undeposited record", async () => {
+      it("reverts on the first undeposited record", async () => {
         await module5.setTotalDepositedValidators(3, 2);
 
         const { reportData } = await prepareReportAndSubmitHash([
@@ -327,7 +327,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(2);
+          .withArgs(module5, 3, 2);
       });
 
       it("reverts a partial withdrawal of an undeposited key", async () => {
@@ -339,7 +339,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(0);
+          .withArgs(module5, 3, 1);
       });
 
       it("legacy module: pass if the used flag marks the key as deposited", async () => {
@@ -362,7 +362,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(1);
+          .withArgs(module1, 3, 2);
       });
     });
 

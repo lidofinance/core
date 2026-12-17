@@ -149,7 +149,7 @@ describe("WithdrawalsOracle.sol:edge coverage", () => {
 
         await expect(oracle.processWithdrawalRequests(fwr(BAD_MODULE_ID)))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(0);
+          .withArgs(badModule, 1, 1);
       });
 
       it("rejects a used flag other than 1", async () => {
@@ -158,7 +158,7 @@ describe("WithdrawalsOracle.sol:edge coverage", () => {
 
         await expect(oracle.processWithdrawalRequests(fwr(BAD_MODULE_ID)))
           .to.be.revertedWithCustomError(oracle, "KeyNotDeposited")
-          .withArgs(0);
+          .withArgs(badModule, 1, 1);
       });
     });
   });
