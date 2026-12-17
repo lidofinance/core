@@ -56,6 +56,7 @@ export type { ConsolidationPubkeyGroup, ConsolidationTargetWitness, Consolidatio
 export {
   cmv2CreateOperatorWithKeys,
   cmv2EnsureDepositedOperatorKeys,
+  cmv2HasDepositedKeysGetter,
   cmv2HasTopUpAllocationPause,
   cmv2NormalizeTopUpAllocationBaseline,
   cmv2RefreshDepositInfo,

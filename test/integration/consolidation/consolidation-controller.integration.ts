@@ -10,6 +10,7 @@ import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
   calcConsolidationBatchHash,
   cmv2EnsureDepositedOperatorKeys,
+  cmv2HasDepositedKeysGetter,
   CMv2OperatorKeys,
   cmv2SuiteEnabled,
   ConsolidationTargetWitness,
@@ -43,6 +44,8 @@ describe("Integration: ConsolidationController (Real CMv2 -> Real CMv2)", () => 
   let source: CMv2OperatorKeys;
   let target: CMv2OperatorKeys;
   let targetWitness: ConsolidationTargetWitness;
+  // The controller checks deposited keys through this CMv2 getter, so a batch reverts without it
+  let hasDepositedKeysGetter: boolean;
 
   let globalSnapshot: string;
   let testSnapshot: string;
@@ -54,6 +57,7 @@ describe("Integration: ConsolidationController (Real CMv2 -> Real CMv2)", () => 
     if (!cmv2SuiteEnabled(ctx, "the ConsolidationController suite")) {
       return this.skip();
     }
+    hasDepositedKeysGetter = await cmv2HasDepositedKeysGetter(ctx, "the ConsolidationController batch tests");
 
     [submitter, executor] = await ethers.getSigners();
     consolidationBus = ctx.contracts.consolidationBus;
@@ -133,7 +137,9 @@ describe("Integration: ConsolidationController (Real CMv2 -> Real CMv2)", () => 
       .true;
   });
 
-  it("moves a validator of one operator into a validator of another operator", async () => {
+  it("moves a validator of one operator into a validator of another operator", async function () {
+    if (!hasDepositedKeysGetter) this.skip();
+
     await expect(submit(owner))
       .to.emit(controller, "ConsolidationSubmitted")
       .and.to.emit(consolidationBus, "RequestsAdded");
@@ -150,13 +156,17 @@ describe("Integration: ConsolidationController (Real CMv2 -> Real CMv2)", () => 
     ]);
   });
 
-  it("accepts a batch from the submitter set by the operator owner", async () => {
+  it("accepts a batch from the submitter set by the operator owner", async function () {
+    if (!hasDepositedKeysGetter) this.skip();
+
     await controller.connect(owner).setSubmitter(source.operatorId, submitter.address);
 
     await expect(submit(submitter)).to.emit(consolidationBus, "RequestsAdded");
   });
 
-  it("lets the committee block the operator and remove its pending batch from the bus", async () => {
+  it("lets the committee block the operator and remove its pending batch from the bus", async function () {
+    if (!hasDepositedKeysGetter) this.skip();
+
     await submit(owner);
 
     await controller.connect(committee).disallowOperator(source.operatorId);
