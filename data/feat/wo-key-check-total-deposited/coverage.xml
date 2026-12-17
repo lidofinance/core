@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage lines-valid="5596"  lines-covered="5392"  line-rate="0.9634999999999999"  branches-valid="2620"  branches-covered="2426"  branch-rate="0.9259999999999999"  timestamp="1797439938389" complexity="0" version="0.1">
+<coverage lines-valid="5596"  lines-covered="5392"  line-rate="0.9634999999999999"  branches-valid="2620"  branches-covered="2426"  branch-rate="0.9259999999999999"  timestamp="1797526101054" complexity="0" version="0.1">
 <sources>
 	<source>/home/runner/work/core/core</source>
 </sources>
@@ -9092,61 +9092,61 @@
 		<class name="WithdrawalsOracle.sol"  filename="contracts/0.8.9/oracle/WithdrawalsOracle.sol"  line-rate="1"  branch-rate="0.9259000000000001" >
 		<methods>
 			<method name="constructor"  hits="29"  signature="()V" >
-				<lines><line number="222"  hits="29" /></lines>
+				<lines><line number="224"  hits="29" /></lines>
 			</method>
 			<method name="initialize"  hits="27"  signature="()V" >
-				<lines><line number="228"  hits="27" /></lines>
+				<lines><line number="230"  hits="27" /></lines>
 			</method>
 			<method name="finalizeUpgrade_v4"  hits="8"  signature="()V" >
-				<lines><line number="251"  hits="8" /></lines>
+				<lines><line number="253"  hits="8" /></lines>
 			</method>
 			<method name="resume"  hits="27"  signature="()V" >
-				<lines><line number="263"  hits="27" /></lines>
+				<lines><line number="265"  hits="27" /></lines>
 			</method>
 			<method name="pauseFor"  hits="9"  signature="()V" >
-				<lines><line number="274"  hits="9" /></lines>
+				<lines><line number="276"  hits="9" /></lines>
 			</method>
 			<method name="pauseUntil"  hits="1"  signature="()V" >
-				<lines><line number="283"  hits="1" /></lines>
+				<lines><line number="285"  hits="1" /></lines>
 			</method>
 			<method name="submitReportData"  hits="68"  signature="()V" >
-				<lines><line number="352"  hits="68" /></lines>
+				<lines><line number="354"  hits="68" /></lines>
 			</method>
 			<method name="getProcessingState"  hits="36"  signature="()V" >
-				<lines><line number="378"  hits="36" /></lines>
+				<lines><line number="380"  hits="36" /></lines>
 			</method>
 			<method name="getTotalRequestsProcessed"  hits="13"  signature="()V" >
-				<lines><line number="395"  hits="13" /></lines>
+				<lines><line number="397"  hits="13" /></lines>
 			</method>
 			<method name="MAX_EFFECTIVE_BALANCE_WEIGHT_WC_TYPE_01"  hits="1"  signature="()V" >
-				<lines><line number="399"  hits="1" /></lines>
+				<lines><line number="401"  hits="1" /></lines>
 			</method>
 			<method name="MAX_EFFECTIVE_BALANCE_WEIGHT_WC_TYPE_02"  hits="1"  signature="()V" >
-				<lines><line number="404"  hits="1" /></lines>
+				<lines><line number="406"  hits="1" /></lines>
 			</method>
 			<method name="_handleConsensusReport"  hits="62"  signature="()V" >
-				<lines><line number="413"  hits="62" /></lines>
+				<lines><line number="415"  hits="62" /></lines>
 			</method>
 			<method name="_checkMsgSenderIsAllowedToSubmitData"  hits="68"  signature="()V" >
-				<lines><line number="421"  hits="68" /></lines>
+				<lines><line number="423"  hits="68" /></lines>
 			</method>
 			<method name="_handleConsensusReportData"  hits="57"  signature="()V" >
-				<lines><line number="428"  hits="57" /></lines>
+				<lines><line number="430"  hits="57" /></lines>
 			</method>
 			<method name="_processWithdrawalRequests"  hits="88"  signature="()V" >
-				<lines><line number="468"  hits="88" /></lines>
+				<lines><line number="470"  hits="88" /></lines>
 			</method>
 			<method name="_decodeRequest"  hits="1751"  signature="()V" >
-				<lines><line number="515"  hits="1751" /></lines>
+				<lines><line number="517"  hits="1751" /></lines>
 			</method>
 			<method name="_getModuleCache"  hits="139"  signature="()V" >
-				<lines><line number="542"  hits="139" /></lines>
+				<lines><line number="544"  hits="139" /></lines>
 			</method>
 			<method name="_getCachedModule"  hits="1749"  signature="()V" >
-				<lines><line number="565"  hits="1749" /></lines>
+				<lines><line number="567"  hits="1749" /></lines>
 			</method>
 			<method name="_getKey"  hits="1747"  signature="()V" >
-				<lines><line number="594"  hits="1747" /></lines>
+				<lines><line number="595"  hits="1747" /></lines>
 			</method>
 			<method name="_isLegacySigningKeysData"  hits="1747"  signature="()V" >
 				<lines><line number="626"  hits="1747" /></lines>
@@ -9171,92 +9171,92 @@
 			</method>
 		</methods>
 		<lines>
-			<line number="223"  hits="29"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="224"  hits="28"  branch="false" />
-			<line number="225"  hits="28"  branch="false" />
-			<line number="234"  hits="27"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="235"  hits="25"  branch="false" />
+			<line number="225"  hits="29"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="226"  hits="28"  branch="false" />
+			<line number="227"  hits="28"  branch="false" />
+			<line number="236"  hits="27"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="237"  hits="25"  branch="false" />
-			<line number="238"  hits="25"  branch="false" />
 			<line number="239"  hits="25"  branch="false" />
 			<line number="240"  hits="25"  branch="false" />
 			<line number="241"  hits="25"  branch="false" />
-			<line number="252"  hits="8"  branch="false" />
-			<line number="253"  hits="6"  branch="false" />
-			<line number="254"  hits="5"  branch="false" />
-			<line number="255"  hits="5"  branch="false" />
-			<line number="264"  hits="27"  branch="false" />
-			<line number="275"  hits="9"  branch="false" />
-			<line number="284"  hits="1"  branch="false" />
-			<line number="353"  hits="68"  branch="false" />
-			<line number="354"  hits="65"  branch="false" />
-			<line number="355"  hits="63"  branch="false" />
-			<line number="356"  hits="63"  branch="false" />
-			<line number="357"  hits="59"  branch="false" />
-			<line number="358"  hits="57"  branch="false" />
-			<line number="379"  hits="36"  branch="false" />
-			<line number="380"  hits="36"  branch="false" />
-			<line number="382"  hits="36"  branch="true"  condition-coverage="100% (4/4)" />
-			<line number="383"  hits="12"  branch="false" />
-			<line number="386"  hits="24"  branch="false" />
-			<line number="387"  hits="24"  branch="false" />
+			<line number="242"  hits="25"  branch="false" />
+			<line number="243"  hits="25"  branch="false" />
+			<line number="254"  hits="8"  branch="false" />
+			<line number="255"  hits="6"  branch="false" />
+			<line number="256"  hits="5"  branch="false" />
+			<line number="257"  hits="5"  branch="false" />
+			<line number="266"  hits="27"  branch="false" />
+			<line number="277"  hits="9"  branch="false" />
+			<line number="286"  hits="1"  branch="false" />
+			<line number="355"  hits="68"  branch="false" />
+			<line number="356"  hits="65"  branch="false" />
+			<line number="357"  hits="63"  branch="false" />
+			<line number="358"  hits="63"  branch="false" />
+			<line number="359"  hits="59"  branch="false" />
+			<line number="360"  hits="57"  branch="false" />
+			<line number="381"  hits="36"  branch="false" />
+			<line number="382"  hits="36"  branch="false" />
+			<line number="384"  hits="36"  branch="true"  condition-coverage="100% (4/4)" />
+			<line number="385"  hits="12"  branch="false" />
 			<line number="388"  hits="24"  branch="false" />
-			<line number="396"  hits="13"  branch="false" />
-			<line number="400"  hits="1"  branch="false" />
-			<line number="401"  hits="1"  branch="false" />
-			<line number="405"  hits="1"  branch="false" />
-			<line number="406"  hits="1"  branch="false" />
-			<line number="422"  hits="68"  branch="false" />
-			<line number="423"  hits="68"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="424"  hits="3"  branch="false" />
-			<line number="429"  hits="57"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="430"  hits="2"  branch="false" />
-			<line number="433"  hits="55"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="434"  hits="1"  branch="false" />
-			<line number="437"  hits="54"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="438"  hits="1"  branch="false" />
-			<line number="441"  hits="53"  branch="false" />
-			<line number="443"  hits="43"  branch="false" />
-			<line number="447"  hits="39"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="448"  hits="3"  branch="false" />
-			<line number="451"  hits="36"  branch="false" />
-			<line number="453"  hits="35"  branch="false" />
-			<line number="472"  hits="88"  branch="false" />
-			<line number="473"  hits="88"  branch="false" />
+			<line number="389"  hits="24"  branch="false" />
+			<line number="390"  hits="24"  branch="false" />
+			<line number="398"  hits="13"  branch="false" />
+			<line number="402"  hits="1"  branch="false" />
+			<line number="403"  hits="1"  branch="false" />
+			<line number="407"  hits="1"  branch="false" />
+			<line number="408"  hits="1"  branch="false" />
+			<line number="424"  hits="68"  branch="false" />
+			<line number="425"  hits="68"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="426"  hits="3"  branch="false" />
+			<line number="431"  hits="57"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="432"  hits="2"  branch="false" />
+			<line number="435"  hits="55"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="436"  hits="1"  branch="false" />
+			<line number="439"  hits="54"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="440"  hits="1"  branch="false" />
+			<line number="443"  hits="53"  branch="false" />
+			<line number="445"  hits="43"  branch="false" />
+			<line number="449"  hits="39"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="450"  hits="3"  branch="false" />
+			<line number="453"  hits="36"  branch="false" />
+			<line number="455"  hits="35"  branch="false" />
+			<line number="474"  hits="88"  branch="false" />
 			<line number="475"  hits="88"  branch="false" />
-			<line number="476"  hits="86"  branch="false" />
+			<line number="477"  hits="88"  branch="false" />
 			<line number="478"  hits="86"  branch="false" />
-			<line number="479"  hits="86"  branch="false" />
+			<line number="480"  hits="86"  branch="false" />
 			<line number="481"  hits="86"  branch="false" />
-			<line number="482"  hits="1751"  branch="false" />
-			<line number="484"  hits="1751"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="485"  hits="2"  branch="false" />
-			<line number="488"  hits="1749"  branch="false" />
-			<line number="491"  hits="1747"  branch="false" />
-			<line number="493"  hits="1735"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="494"  hits="23"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="495"  hits="21"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="496"  hits="20"  branch="false" />
-			<line number="498"  hits="1712"  branch="false" />
-			<line number="501"  hits="1732"  branch="false" />
+			<line number="483"  hits="86"  branch="false" />
+			<line number="484"  hits="1751"  branch="false" />
+			<line number="486"  hits="1751"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="487"  hits="2"  branch="false" />
+			<line number="490"  hits="1749"  branch="false" />
+			<line number="493"  hits="1747"  branch="false" />
+			<line number="495"  hits="1735"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="496"  hits="23"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="497"  hits="21"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="498"  hits="20"  branch="false" />
+			<line number="500"  hits="1712"  branch="false" />
 			<line number="503"  hits="1732"  branch="false" />
-			<line number="507"  hits="67"  branch="false" />
-			<line number="520"  hits="1751"  branch="false" />
-			<line number="521"  hits="1751"  branch="false" />
-			<line number="529"  hits="1751"  branch="false" />
-			<line number="530"  hits="1751"  branch="false" />
+			<line number="505"  hits="1732"  branch="false" />
+			<line number="509"  hits="67"  branch="false" />
+			<line number="522"  hits="1751"  branch="false" />
+			<line number="523"  hits="1751"  branch="false" />
 			<line number="531"  hits="1751"  branch="false" />
 			<line number="532"  hits="1751"  branch="false" />
-			<line number="548"  hits="139"  branch="false" />
-			<line number="550"  hits="138"  branch="false" />
-			<line number="551"  hits="138"  branch="false" />
+			<line number="533"  hits="1751"  branch="false" />
+			<line number="534"  hits="1751"  branch="false" />
+			<line number="550"  hits="139"  branch="false" />
 			<line number="552"  hits="138"  branch="false" />
 			<line number="553"  hits="138"  branch="false" />
-			<line number="572"  hits="1749"  branch="false" />
-			<line number="573"  hits="1749"  branch="false" />
-			<line number="574"  hits="3884"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="576"  hits="139"  branch="false" />
-			<line number="577"  hits="137"  branch="false" />
+			<line number="554"  hits="138"  branch="false" />
+			<line number="555"  hits="138"  branch="false" />
+			<line number="574"  hits="1749"  branch="false" />
+			<line number="575"  hits="1749"  branch="false" />
+			<line number="576"  hits="3884"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="578"  hits="139"  branch="false" />
+			<line number="579"  hits="137"  branch="false" />
 			<line number="600"  hits="1747"  branch="false" />
 			<line number="611"  hits="1747"  branch="false" />
 			<line number="613"  hits="1747"  branch="false" />
