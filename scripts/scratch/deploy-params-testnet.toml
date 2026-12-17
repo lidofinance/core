@@ -222,8 +222,7 @@ reservationFeeBP = 0                # Reservation fee in basis points (1%)
 
 # StakingRouter configuration
 [stakingRouter]
-maxEBType1 = "32000000000000000000"   # Max EB value for WC type 1
-maxEBType2 = "2048000000000000000000" # Max EB value for WC type 2
+maxEBType1 = "32000000000000000000" # Max EB value for WC type 1
 
 [lido]
 depositsReserveTarget = "1500000000000000000000" # 1500 ETH

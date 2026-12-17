@@ -53,10 +53,9 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
     ILido public immutable LIDO;
     ILidoLocator public immutable LIDO_LOCATOR;
 
-    /// @notice Max Effective Balance for Withdrawal Credentials types
-    /// @dev for Ethereum chain: 32 ether and 2048 ether
+    /// @notice Max Effective Balance for Withdrawal Credentials type 0x01, the size of a seed deposit
+    /// @dev for Ethereum chain: 32 ether
     uint256 public immutable MAX_EFFECTIVE_BALANCE_WC_TYPE_01;
-    uint256 public immutable MAX_EFFECTIVE_BALANCE_WC_TYPE_02;
 
     /// @dev backward-compatible getter for a constant moved to a shared library
     function INITIAL_DEPOSIT_SIZE() external view returns (uint256) {
@@ -82,8 +81,7 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         address _depositContract,
         address _lido,
         address _lidoLocator,
-        uint256 _maxEBType1,
-        uint256 _maxEBType2
+        uint256 _maxEBType1
     ) {
         SRUtils._requireNotZero(_depositContract);
         SRUtils._requireNotZero(_lido);
@@ -94,9 +92,7 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         LIDO_LOCATOR = ILidoLocator(_lidoLocator);
 
         SRUtils._requireNotZero(_maxEBType1);
-        SRUtils._requireNotZero(_maxEBType2);
         MAX_EFFECTIVE_BALANCE_WC_TYPE_01 = _maxEBType1;
-        MAX_EFFECTIVE_BALANCE_WC_TYPE_02 = _maxEBType2;
 
         _disableInitializers();
     }
@@ -867,7 +863,7 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         returns (uint256 totalAllocated, uint256[] memory allocated, uint256[] memory newAllocations)
     {
         (totalAllocated, allocated, newAllocations) =
-            SRLib._getDepositAllocations(_getConfig(), _depositAmount, _isTopUp);
+            SRLib._getDepositAllocations(MAX_EFFECTIVE_BALANCE_WC_TYPE_01, _depositAmount, _isTopUp);
     }
 
     /// @notice Invokes a deposit call to the official Deposit contract.
@@ -981,7 +977,7 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         view
         returns (uint256 allocation)
     {
-        return SRLib._getModuleDepositAllocation(_getConfig(), moduleId, amountToAllocate, isTopUp);
+        return SRLib._getModuleDepositAllocation(MAX_EFFECTIVE_BALANCE_WC_TYPE_01, moduleId, amountToAllocate, isTopUp);
     }
 
     /// module wrapper
@@ -1087,13 +1083,6 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
 
     function _checkAppAuth(address app) internal view {
         if (_msgSender() != app) revert NotAuthorized();
-    }
-
-    /// @notice memory config cache
-    /// @dev Build once per tx, reuse across all lib calls
-    function _getConfig() private view returns (SRLib.Config memory) {
-        return
-            SRLib.Config({maxEBType1: MAX_EFFECTIVE_BALANCE_WC_TYPE_01, maxEBType2: MAX_EFFECTIVE_BALANCE_WC_TYPE_02});
     }
 
     function _toE4Precision(uint256 _value, uint256 _precision) internal pure returns (uint16) {

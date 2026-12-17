@@ -17,9 +17,8 @@ contract StakingRouter__Harness is StakingRouter {
         address _depositContract,
         address _lido,
         address _lidoLocator,
-        uint256 _maxEBType1,
-        uint256 _maxEBType2
-    ) StakingRouter(_depositContract, _lido, _lidoLocator, _maxEBType1, _maxEBType2) {}
+        uint256 _maxEBType1
+    ) StakingRouter(_depositContract, _lido, _lidoLocator, _maxEBType1) {}
 
     function testing_getLastModuleId() public view returns (uint256) {
         return SRStorage.getRouterState().lastModuleId;

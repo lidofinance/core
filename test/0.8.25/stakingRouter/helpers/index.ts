@@ -51,6 +51,7 @@ export async function setupModule(
     withdrawalCredentialsType = WithdrawalCredentialsType.WC0x01,
     validatorsBalanceGwei = 0n,
     totalModuleStake = 0n,
+    topUpCapacity,
   }: ModuleConfig,
 ): Promise<[StakingModule__MockForStakingRouter | StakingModuleV2__MockForStakingRouter, bigint]> {
   const modulesCount = await stakingRouter.getStakingModulesCount();
@@ -95,6 +96,13 @@ export async function setupModule(
     }
     await module.mock__getTotalModuleStake(totalModuleStake);
 
+    if (topUpCapacity === undefined) {
+      // As the module counts it: room up to 2048 ETH for each deposited key without a recorded exit
+      const maxStake = (deposited - exited) * wcTypeMaxEB(WithdrawalCredentialsType.WC0x02);
+      topUpCapacity = maxStake > totalModuleStake ? maxStake - totalModuleStake : 0n;
+    }
+    await module.mock__getTopUpCapacity(topUpCapacity);
+
     return [module, moduleId];
   }
 
@@ -124,4 +132,6 @@ export interface ModuleConfig {
   status?: StakingModuleStatus;
   validatorsBalanceGwei?: bigint;
   totalModuleStake?: bigint;
+  /** `getTopUpCapacity` of a 0x02 module in wei; by default the room up to 2048 ETH per active key */
+  topUpCapacity?: bigint;
 }

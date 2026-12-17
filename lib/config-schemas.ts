@@ -160,7 +160,6 @@ const TopUpGatewaySchema = z.object({
 
 const StakingRouterSchema = z.object({
   maxEBType1: BigIntStringSchema,
-  maxEBType2: BigIntStringSchema,
 });
 
 // Easy track schema
