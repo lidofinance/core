@@ -1,4 +1,4 @@
-import { ZeroAddress } from "ethers";
+import { Interface, ZeroAddress } from "ethers";
 import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
@@ -17,6 +17,33 @@ import { ensureSubmitFitsStakeLimit, getStakingModuleManagerSigner, setModuleSta
  */
 
 const TOTAL_BASIS_POINTS = 100_00n;
+
+/** The LIP-44 `allocateDeposits` that the new StakingRouter.topUp calls: key indices only, no public keys */
+const ALLOCATE_DEPOSITS_INTERFACE = new Interface([
+  "function allocateDeposits(uint256 maxDepositAmount, uint256[] keyIndices, uint256[] operatorIds, uint256[] topUpLimits) returns (bytes[] pubkeys, uint256[] allocations)",
+]);
+
+/**
+ * Whether the module has the LIP-44 `allocateDeposits`. The live CMv2 and CSM 0x02 keep the old one,
+ * which takes public keys, so the new StakingRouter.topUp fails with them.
+ * Returns false (caller should this.skip()) for a module with the old function.
+ * TODO: remove this check once the SR phase-2 vote upgrades CMv2 and CSM 0x02.
+ */
+export const topUpModuleSupported = async (ctx: ProtocolContext, moduleId: bigint, suiteName: string) => {
+  const { stakingRouter } = ctx.contracts;
+  const { stakingModuleAddress } = await stakingRouter.getStakingModule(moduleId);
+  const data = ALLOCATE_DEPOSITS_INTERFACE.encodeFunctionData("allocateDeposits", [0n, [], [], []]);
+  try {
+    await ethers.provider.call({ to: stakingModuleAddress, from: await stakingRouter.getAddress(), data });
+    return true;
+  } catch (error) {
+    // A module without the function reverts with no data; the LIP-44 one may revert with an error of its own
+    const revertData = (error as { data?: string }).data;
+    if (revertData && revertData !== "0x") return true;
+    log.warning(`Skipping ${suiteName}: module ${moduleId} has no LIP-44 allocateDeposits`);
+    return false;
+  }
+};
 
 /**
  * Return a signer for the DSM top-up depositor.

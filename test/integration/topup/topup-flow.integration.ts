@@ -11,7 +11,6 @@ import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
   cmv2CreateOperatorWithKeys,
   cmv2EnsureDepositedOperatorKeys,
-  cmv2HasTopUpAllocationPause,
   CMv2OperatorKeys,
   cmv2SuiteEnabled,
   depositEventAmountWei,
@@ -21,6 +20,7 @@ import {
   topUpEnsureDepositableEther,
   topUpEnsureDistancePassed,
   topUpEnsureModuleAllocation,
+  topUpModuleSupported,
 } from "lib/protocol/helpers";
 import { setSingleGuardian } from "lib/protocol/helpers/dsm";
 import { deployDelegationContract } from "lib/protocol/helpers/edf";
@@ -48,8 +48,7 @@ const MAX_EXTRA_BALANCE = ether("2016");
  * suite fails loudly; skipping is allowed only via the explicit
  * INTEGRATION_WITH_CMv2=off opt-out.
  */
-// TODO: unskip when CMv2 and CSM 0x02 ship allocateDeposits without public keys (LIP-44)
-describe.skip("Integration: TopUp Flow (DSM -> StakingRouter -> Real CMv2)", () => {
+describe("Integration: TopUp Flow (DSM -> StakingRouter -> Real CMv2)", () => {
   let ctx: ProtocolContext;
 
   let topUpDepositor: HardhatEthersSigner;
@@ -74,6 +73,10 @@ describe.skip("Integration: TopUp Flow (DSM -> StakingRouter -> Real CMv2)", () 
     const { stakingRouter } = ctx.contracts;
 
     moduleId = getCMv2ModuleId(ctx);
+    if (!(await topUpModuleSupported(ctx, moduleId, "the top-up flow suite"))) {
+      return this.skip();
+    }
+
     const moduleWC = await stakingRouter.getStakingModuleWithdrawalCredentials(moduleId);
     expect(moduleWC.slice(0, 4)).to.equal("0x02", "CMv2 withdrawal credentials must be of type 0x02");
 
@@ -156,9 +159,8 @@ describe.skip("Integration: TopUp Flow (DSM -> StakingRouter -> Real CMv2)", () 
       // All pulled ether is deposited: buffer decreases by exactly the total
       expect(bufferedBefore - (await lido.getBufferedEther())).to.equal(expectedTotal);
 
-      // Module nonce: CMv2 bumped it on a top-up allocation until staking-modules#910 removed the bump
-      const expectedNonce = (await cmv2HasTopUpAllocationPause(ctx)) ? nonceBefore : nonceBefore + 1n;
-      expect(await stakingRouter.getStakingModuleNonce(moduleId)).to.equal(expectedNonce);
+      // CMv2 bumps the module nonce on a non-zero top-up allocation
+      expect(await stakingRouter.getStakingModuleNonce(moduleId)).to.equal(nonceBefore + 1n);
 
       // Both last deposit blocks move to the top-up block
       expect(await dsm.getLastDepositBlock()).to.equal(receipt!.blockNumber);

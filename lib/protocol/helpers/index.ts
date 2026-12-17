@@ -74,6 +74,7 @@ export {
   topUpEnsureDepositableEther,
   topUpEnsureDistancePassed,
   topUpEnsureModuleAllocation,
+  topUpModuleSupported,
 } from "./topup";
 export { calcNodeOperatorRewards } from "./staking-module";
 export {
