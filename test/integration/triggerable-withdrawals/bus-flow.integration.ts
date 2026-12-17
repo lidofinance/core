@@ -12,11 +12,11 @@ import {
   WithdrawalVault,
 } from "typechain-types";
 
-import { ether, impersonate, readWithdrawalRequests } from "lib";
+import { ether, impersonate, log, readWithdrawalRequests } from "lib";
 import { randomValidatorPubkey } from "lib/pdg";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
-  cmv2CreateOperatorWithKeys,
+  cmv2EnsureDepositedOperatorKeys,
   cmv2SuiteEnabled,
   drainWithdrawalRequestsQueue,
   ensureHashConsensusInitialEpoch,
@@ -24,10 +24,9 @@ import {
   ensureRoleFromAgent,
   fixedTriggerableWithdrawalsLimit,
   getCMv2ModuleId,
-  norSdvtAddOperatorKeys,
+  norEnsureDepositedOperatorKeys,
   reachConsensus,
   setTriggerableWithdrawalsConsumerLimits,
-  updateOracleReportLimits,
   waitNextAvailableReportTime,
 } from "lib/protocol/helpers";
 import { NOR_MODULE_ID, SDVT_MODULE_ID } from "lib/protocol/helpers/staking-module";
@@ -39,9 +38,32 @@ import { Snapshot } from "test/suite";
 
 const GWEI_PER_ETH = 10n ** 9n;
 const MAX_PWR_AMOUNT_GWEI = 2016n * GWEI_PER_ETH;
+/** Deposited keys per operator in the MAX_REQUESTS_PER_REPORT report */
+const KEYS_PER_OPERATOR = 40n;
 
 /** The WithdrawalsOracle version that publishes its reports to the bus (LIP-38) */
 const WITHDRAWALS_ORACLE_BUS_CONTRACT_VERSION = 4n;
+
+/**
+ * The WithdrawalsOracle checks a CMv2 key against `getNodeOperatorTotalDepositedKeys`, so a report with
+ * CMv2 records reverts on a module without this getter. It is in staking-modules `phase-2` (#940), not yet
+ * in the scratch modules (`gloas`) or on the live networks.
+ * TODO: remove this check once the scratch deploy and the SR phase-2 vote ship CMv2 with the getter.
+ */
+const cmv2HasDepositedKeysGetter = async (ctx: ProtocolContext, suiteName: string): Promise<boolean> => {
+  const cmv2 = new ethers.Contract(
+    ctx.modules.cmv2!.stakingModuleAddress,
+    ["function getNodeOperatorTotalDepositedKeys(uint256) view returns (uint256)"],
+    ethers.provider,
+  );
+  try {
+    await cmv2.getNodeOperatorTotalDepositedKeys(0n);
+    return true;
+  } catch {
+    log.warning(`Skipping ${suiteName}: CMv2 has no getNodeOperatorTotalDepositedKeys`);
+    return false;
+  }
+};
 
 /**
  * Oracle withdrawals flow of LIP-38 on the deployed protocol:
@@ -285,16 +307,30 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
     it("queues a consensus report in its order, and the bus executes it as EIP-7002 requests", async () => {
       await processQueued();
 
+      // The WithdrawalsOracle accepts only deposited keys
+      const norKeys = await norEnsureDepositedOperatorKeys(ctx, ctx.contracts.nor, NOR_MODULE_ID, 2n);
+      const sdvtKeys = await norEnsureDepositedOperatorKeys(ctx, ctx.contracts.sdvt, SDVT_MODULE_ID, 1n, {
+        name: "bus-flow-sdvt",
+      });
+
+      // NOR, SDVT, NOR: the report order is kept across modules
       const requests: WithdrawalRequest[] = [
-        { moduleId: Number(NOR_MODULE_ID), nodeOpId: 0, keyIndex: 0, amount: 0n },
-        { moduleId: Number(SDVT_MODULE_ID), nodeOpId: 1, keyIndex: 2, amount: 0n },
-        { moduleId: Number(NOR_MODULE_ID), nodeOpId: 3, keyIndex: 5, amount: 0n },
+        { moduleId: Number(NOR_MODULE_ID), nodeOpId: norKeys.operatorId, keyIndex: norKeys.keyIndices[0], amount: 0n },
+        {
+          moduleId: Number(SDVT_MODULE_ID),
+          nodeOpId: sdvtKeys.operatorId,
+          keyIndex: sdvtKeys.keyIndices[0],
+          amount: 0n,
+        },
+        { moduleId: Number(NOR_MODULE_ID), nodeOpId: norKeys.operatorId, keyIndex: norKeys.keyIndices[1], amount: 0n },
       ];
       const pubkeys = await Promise.all(requests.map(pubkeyOf));
 
       const tx = submitReport(requests);
-      for (const [i, { moduleId, nodeOpId }] of requests.entries()) {
-        await expect(tx).to.emit(withdrawalsOracle, "WithdrawalRequested").withArgs(moduleId, nodeOpId, pubkeys[i], 0);
+      for (const [i, { moduleId, nodeOpId, keyIndex }] of requests.entries()) {
+        await expect(tx)
+          .to.emit(withdrawalsOracle, "WithdrawalRequested")
+          .withArgs(moduleId, nodeOpId, keyIndex, pubkeys[i], 0);
       }
       await expect(tx).to.emit(bus, "WithdrawalIntentsAdded").withArgs(anyValue, requests.length);
 
@@ -317,7 +353,18 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
     });
 
     it("rejects a partial withdrawal for a module without partial withdrawals", async () => {
-      const request = { moduleId: Number(NOR_MODULE_ID), nodeOpId: 0, keyIndex: 0, amount: GWEI_PER_ETH };
+      const { operatorId, keyIndices } = await norEnsureDepositedOperatorKeys(
+        ctx,
+        ctx.contracts.nor,
+        NOR_MODULE_ID,
+        1n,
+      );
+      const request = {
+        moduleId: Number(NOR_MODULE_ID),
+        nodeOpId: operatorId,
+        keyIndex: keyIndices[0],
+        amount: GWEI_PER_ETH,
+      };
 
       await expect(submitReport([request]))
         .to.be.revertedWithCustomError(withdrawalsOracle, "PartialWithdrawalsNotAllowed")
@@ -326,12 +373,12 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
 
     it("carries a partial withdrawal of a CMv2 validator to EIP-7002", async function () {
       if (!cmv2SuiteEnabled(ctx, "the CMv2 partial withdrawal report")) this.skip();
+      if (!(await cmv2HasDepositedKeysGetter(ctx, "the CMv2 partial withdrawal report"))) this.skip();
       await processQueued();
 
       const moduleId = getCMv2ModuleId(ctx);
-      const { operatorId, keyIndices, pubkeys } = await cmv2CreateOperatorWithKeys(ctx, {
+      const { operatorId, keyIndices, pubkeys } = await cmv2EnsureDepositedOperatorKeys(ctx, 1n, {
         name: "bus-flow-pwr",
-        keysCount: 1n,
       });
       const amount = GWEI_PER_ETH;
 
@@ -339,7 +386,7 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
         submitReport([{ moduleId: Number(moduleId), nodeOpId: operatorId, keyIndex: keyIndices[0], amount }]),
       )
         .to.emit(withdrawalsOracle, "WithdrawalRequested")
-        .withArgs(moduleId, operatorId, pubkeys[0], amount);
+        .withArgs(moduleId, operatorId, keyIndices[0], pubkeys[0], amount);
 
       const fee = await withdrawalVault.getWithdrawalRequestFee();
       await expect(bus.connect(executor).processWithdrawalIntents(1, executor.address, { value: fee }))
@@ -347,48 +394,42 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
         .withArgs(encodeEIP7002Payload(pubkeys[0], amount));
     });
 
-    it("takes a report of MAX_REQUESTS_PER_REPORT full withdrawals of distinct keys", async () => {
+    it("takes a report of MAX_REQUESTS_PER_REPORT partial withdrawals of distinct CMv2 keys", async function () {
+      if (!cmv2SuiteEnabled(ctx, "the MAX_REQUESTS_PER_REPORT report")) this.skip();
+      if (!(await cmv2HasDepositedKeysGetter(ctx, "the MAX_REQUESTS_PER_REPORT report"))) this.skip();
       await processQueued();
-      const { nor, oracleReportSanityChecker } = ctx.contracts;
       const maxRequests = await withdrawalsOracle.MAX_REQUESTS_PER_REPORT();
+      const moduleId = Number(getCMv2ModuleId(ctx));
 
-      // With the LIP-38 sanity limit a report of WC 0x01 full withdrawals holds fewer records than the cap,
-      // which only PWRs reach. Raise the limit to load the cap with NOR keys: NOR returns the signature
-      // together with the key, so these are the costliest records.
-      const limits = await oracleReportSanityChecker.getOracleReportLimits();
-      const exitBalanceEth = maxRequests * limits.maxEffectiveBalanceWeightWCType01;
-      if (limits.maxBalanceExitRequestedPerReportInEth < exitBalanceEth) {
-        await updateOracleReportLimits(ctx, { maxBalanceExitRequestedPerReportInEth: exitBalanceEth });
-      }
-
-      // Distinct keys, so the WithdrawalsOracle reads every key cold, as in a real report
-      const operatorIds: bigint[] = [];
-      for (let operatorId = 0n; operatorId < (await nor.getNodeOperatorsCount()); ++operatorId) {
-        if (await nor.getNodeOperatorIsActive(operatorId)) operatorIds.push(operatorId);
-      }
-      const keysPerOperator = (maxRequests + BigInt(operatorIds.length) - 1n) / BigInt(operatorIds.length);
-
+      // PWRs of the only module with partial withdrawals: a full report fits the sanity limit as is.
+      // Deposited keys spread over several fresh operators, as in a real report
       const requests: WithdrawalRequest[] = [];
-      for (const operatorId of operatorIds) {
-        const keysCount = await nor.getTotalSigningKeyCount(operatorId);
-        if (keysCount < keysPerOperator) {
-          await norSdvtAddOperatorKeys(ctx, nor, { operatorId, keysToAdd: keysPerOperator - keysCount });
-        }
-        for (let keyIndex = 0n; keyIndex < keysPerOperator && requests.length < maxRequests; ++keyIndex) {
-          requests.push({ moduleId: Number(NOR_MODULE_ID), nodeOpId: operatorId, keyIndex, amount: 0n });
+      const pubkeys: string[] = [];
+      for (let i = 0; BigInt(requests.length) < maxRequests; ++i) {
+        const remaining = maxRequests - BigInt(requests.length);
+        const keysCount = remaining < KEYS_PER_OPERATOR ? remaining : KEYS_PER_OPERATOR;
+        const operator = await cmv2EnsureDepositedOperatorKeys(ctx, keysCount, {
+          name: `bus-flow-max-report-${i}`,
+          forceCreate: true,
+        });
+        for (const [k, keyIndex] of operator.keyIndices.entries()) {
+          requests.push({ moduleId, nodeOpId: operator.operatorId, keyIndex, amount: GWEI_PER_ETH });
+          pubkeys.push(operator.pubkeys[k]);
         }
       }
-      expect(BigInt(requests.length)).to.equal(maxRequests);
 
       const tx = await submitReport(requests);
       const receipt = await tx.wait();
 
       await expect(tx).to.emit(bus, "WithdrawalIntentsAdded").withArgs(anyValue, maxRequests);
-      expect(await bus.unprocessedIntentsCount()).to.equal(maxRequests);
+      const queued = await bus.getWithdrawalIntents(0, maxRequests);
+      expect(queued.map(({ amount, pubkey }) => ({ amount, pubkey }))).to.deep.equal(
+        pubkeys.map((pubkey) => ({ amount: GWEI_PER_ETH, pubkey })),
+      );
 
       // The node runs Prague gas rules: every intent writes new bus slots at 22,100 gas each, and the
       // EIP-7825 cap of 16,777,216 does not apply. The numbers are for comparison with other gas rules.
-      console.log(`\n  WithdrawalsOracle submitReportData with ${maxRequests} NOR full withdrawals:`);
+      console.log(`\n  WithdrawalsOracle submitReportData with ${maxRequests} CMv2 partial withdrawals:`);
       console.log(`    Total gas:  ${Number(receipt!.gasUsed).toLocaleString()}`);
       console.log(`    Per record: ${Number(receipt!.gasUsed / maxRequests).toLocaleString()}`);
     });

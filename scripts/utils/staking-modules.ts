@@ -18,8 +18,8 @@ import { DeploymentState, Sk, updateObjectInState } from "lib/state-file";
 import { prepareExternalProject, RPC_GAS_ARGS } from "./external-project";
 
 const STAKING_MODULES_REPO = "https://github.com/lidofinance/community-staking-module.git";
-// CSM `gloas` branch (PR 880): the Verifier proves against both the pre-Gloas and the Gloas state layouts.
-const STAKING_MODULES_REPO_BRANCH = "gloas";
+// CSM `phase-2` branch: it has `getNodeOperatorTotalDepositedKeys` (PR 940) for the WithdrawalsOracle key check.
+const STAKING_MODULES_REPO_BRANCH = "phase-2";
 
 type ExternalDeployArtifact = Record<string, unknown> & {
   CSModule?: string;
@@ -399,6 +399,12 @@ export async function deployStakingModules(state: DeploymentState): Promise<void
     CSM_CIRCUIT_BREAKER_ADDRESS: state[Sk.circuitBreaker]?.address,
     CSM_RESEAL_MANAGER_ADDRESS: state[Sk.resealManager]?.address || state[Sk.appAgent].proxy.address,
     EVM_SCRIPT_EXECUTOR_ADDRESS: state[Sk.appVoting].proxy.address,
+    // The CMv2 LDO lock boost provider of `phase-2`: the vault locks LDO and delegates its Aragon votes.
+    // A scratch chain has no Snapshot DelegateRegistry; the vault only requires a non-zero address, so a
+    // placeholder is used, as the module repository's Hoodi deploy script does.
+    CSM_LDO_TOKEN_ADDRESS: state[Sk.ldo].address,
+    CSM_LDO_VOTING_ADDRESS: state[Sk.appVoting].proxy.address,
+    CSM_SNAPSHOT_DELEGATION_ADDRESS: "0x0000000000000000000000000000000000000001",
   } as unknown as NodeJS.ProcessEnv;
 
   if (!csmDeployed) {

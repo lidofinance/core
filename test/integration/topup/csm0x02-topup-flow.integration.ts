@@ -16,12 +16,12 @@ import {
   topUpEnsureDepositableEther,
   topUpEnsureDistancePassed,
   topUpEnsureModuleAllocation,
+  topUpModuleSupported,
 } from "lib/protocol";
 
 import { Snapshot } from "test/suite";
 
-// TODO: unskip when CMv2 and CSM 0x02 ship allocateDeposits without public keys (LIP-44)
-describe.skip("Integration: TopUp Flow (DSM -> StakingRouter -> Real CSM 0x02)", () => {
+describe("Integration: TopUp Flow (DSM -> StakingRouter -> Real CSM 0x02)", () => {
   let ctx: ProtocolContext;
   let target: Awaited<ReturnType<typeof csm0x02EnsureDepositedKeys>>;
   let topUpDepositor: HardhatEthersSigner;
@@ -30,9 +30,13 @@ describe.skip("Integration: TopUp Flow (DSM -> StakingRouter -> Real CSM 0x02)",
 
   const TOP_UP_PER_KEY = ether("50");
 
-  before(async () => {
+  before(async function () {
     ctx = await getProtocolContext();
     globalSnapshot = await Snapshot.take();
+    if (!(await topUpModuleSupported(ctx, getCSM0x02Module(ctx).moduleId, "the CSM 0x02 top-up flow suite"))) {
+      return this.skip();
+    }
+
     target = await csm0x02EnsureDepositedKeys(ctx, 2n, TOP_UP_PER_KEY);
     topUpDepositor = await getTopUpDepositorSigner(ctx);
 

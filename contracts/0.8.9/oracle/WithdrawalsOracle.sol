@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0
 pragma solidity 0.8.9;
 
+import {Address} from "@openzeppelin/contracts-v4.4/utils/Address.sol";
 import {SafeCast} from "@openzeppelin/contracts-v4.4/utils/math/SafeCast.sol";
 
 import {UnstructuredStorage} from "../lib/UnstructuredStorage.sol";
@@ -15,15 +16,21 @@ import {BaseOracle} from "./BaseOracle.sol";
 /// @notice New interface for staking modules (CSM, CuratedV2)
 /// @dev Returns only pubkeys
 interface IUnifiedStakingModule {
-    /// @dev It also works for legacy staking modules (NOR, SDVT) where `getSigningKeys` returns different
-    ///      tuple `(bytes memory pubkeys, bytes memory signatures, bool[] memory used)`.
-    ///      The trick: `abi.decode(returndata, (bytes))` will decode only the first tuple element.
-    ///      This is safe as long as the first returned value really is `bytes pubkeys` in that position.
+    /// @dev Legacy staking modules (NOR, SDVT) answer the same call with a different tuple:
+    ///      `(bytes memory pubkeys, bytes memory signatures, bool[] memory used)`, where `used` marks
+    ///      the deposited keys.
     function getSigningKeys(
         uint256 nodeOperatorId,
         uint256 startIndex,
         uint256 keysCount
     ) external view returns (bytes memory);
+
+    /// @dev Number of the node operator's deposited keys: keys `[0, totalDepositedKeys)` are deposited.
+    ///      Legacy staking modules do not have it: they report a deposited key through its `used` flag.
+    function getNodeOperatorTotalDepositedKeys(uint256 nodeOperatorId)
+        external
+        view
+        returns (uint256 totalDepositedKeys);
 }
 
 interface IStakingRouter {
@@ -93,6 +100,14 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     error InvalidRetrievedKeyLength();
 
     /**
+     * @notice Thrown when a record targets a key that was not deposited by its node operator
+     * @param moduleAddress Staking module address
+     * @param nodeOpId Node operator ID
+     * @param keyIndex Index of the node operator's key in the module
+     */
+    error KeyNotDeposited(address moduleAddress, uint256 nodeOpId, uint256 keyIndex);
+
+    /**
      * @notice Thrown when a report contains more records than MAX_REQUESTS_PER_REPORT
      * @param requestsCount Number of records in the report
      * @param maxRequestsPerReport Maximum number of records allowed per report
@@ -119,12 +134,14 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      * @notice Emitted for every withdrawal request intent added to the TriggerableWithdrawalsBus queue
      * @param moduleId Staking module ID
      * @param nodeOperatorId Node operator ID
+     * @param keyIndex Index of the node operator's key in the module
      * @param pubkey Validator public key
      * @param amountGwei Withdrawal amount in gwei: `0` is a full withdrawal, `> 0` is a partial one
      */
     event WithdrawalRequested(
         uint256 indexed moduleId,
         uint256 indexed nodeOperatorId,
+        uint256 indexed keyIndex,
         bytes pubkey,
         uint256 amountGwei
     );
@@ -183,6 +200,12 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     uint256 internal constant PACKED_REQUEST_LENGTH = 24;
 
     uint256 internal constant PUBLIC_KEY_LENGTH = 48;
+
+    /// @dev Length of the `getSigningKeys` return data of a legacy staking module for one key: the three-word head,
+    ///      `pubkeys` (length and 48 bytes, 3 words), `signatures` (length and 96 bytes, 4 words) and `used`
+    ///      (length and one element, 2 words). The layout is fixed, and `used[0]` is the last word.
+    ///      A new module returns one 48-byte `bytes` in 128 bytes, so the length tells the two shapes apart.
+    uint256 internal constant LEGACY_SINGLE_KEY_DATA_LENGTH = 384;
 
     ILidoLocator public immutable LOCATOR;
 
@@ -300,7 +323,9 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     /// |  moduleId  |  nodeOpId  |  keyIndex  |  amount (gwei)  |
     ///
     ///  `amount == 0` is a full withdrawal request (FWR), `amount > 0` is a partial
-    /// withdrawal request (PWR). The validator pubkey is read from the staking module by `keyIndex`.
+    /// withdrawal request (PWR). The validator pubkey is read from the staking module by `keyIndex`;
+    /// the key must be deposited: its `used` flag is set in a legacy module (NOR, SDVT), and `keyIndex`
+    /// is below `getNodeOperatorTotalDepositedKeys` in a new module (CSM, CuratedV2).
     /// All records are tightly packed into a byte array without any separator or padding.
     /// Records are not sorted: their order is the execution priority and is kept in the
     /// TriggerableWithdrawalsBus queue.
@@ -321,6 +346,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     ///   provided by the hash consensus contract.
     /// - The provided data doesn't meet safety checks.
     /// - The report contains more than MAX_REQUESTS_PER_REPORT records.
+    /// - A record targets a key that is not deposited.
     /// - A partial withdrawal targets a module without `partialWithdrawalsAllowed`.
     /// - A partial withdrawal amount exceeds MAX_PWR_AMOUNT_GWEI.
     /// - The report's total exit balance exceeds the OracleReportSanityChecker limit.
@@ -435,7 +461,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      * @notice Decodes report records into withdrawal request intents and computes the report's
      *         total exit balance for the sanity check
      * @dev Records are processed in the report order, which is the execution priority, so no sorting is checked.
-     *      Emits `WithdrawalRequested` for every record.
+     *      Every record must target a deposited key. Emits `WithdrawalRequested` for every record.
      * @param data Packed report records, see the data format above
      * @return intents Withdrawal request intents to append to the TriggerableWithdrawalsBus queue, in report order
      * @return totalExitBalanceEth Total exit balance in ETH: a PWR is weighed at its amount (rounded up to ETH
@@ -476,7 +502,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
 
             intents[i] = WithdrawalIntent({amount: uint64(amount), pubkey: pubkey});
 
-            emit WithdrawalRequested(moduleId, nodeOpId, pubkey, amount);
+            emit WithdrawalRequested(moduleId, nodeOpId, keyIndex, pubkey, amount);
         }
 
         // PWR amounts are summed in gwei and converted to ETH once, rounding up
@@ -554,7 +580,13 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     }
 
     /**
-     * @notice Returns the validator pubkey registered in the staking module
+     * @notice Returns the deposited validator pubkey registered in the staking module
+     * @dev `getSigningKeys` also returns keys that were added but never deposited. A deposited key cannot be
+     *      removed or replaced, so only it ties the pubkey to the module and node operator of the record.
+     *      A legacy module (NOR, SDVT) returns `(pubkeys, signatures, used)`, and the `used` flag of the key
+     *      says whether it is deposited, so the check needs no other call. A new module (CSM, CuratedV2)
+     *      returns only `pubkeys`, and the key is checked against `getNodeOperatorTotalDepositedKeys`, which
+     *      reads the same node operator slot as `getSigningKeys`.
      * @param moduleAddress Staking module address
      * @param nodeOpId Node operator ID
      * @param keyIndex Index of the node operator's key in the module
@@ -565,16 +597,43 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
         uint256 nodeOpId,
         uint256 keyIndex
     ) internal view returns (bytes memory pubkey) {
-        pubkey = IUnifiedStakingModule(moduleAddress)
-            .getSigningKeys(
+        bytes memory returnData = Address.functionStaticCall(
+            moduleAddress,
+            abi.encodeWithSelector(
+                IUnifiedStakingModule.getSigningKeys.selector,
                 nodeOpId,
                 keyIndex, // startIndex
                 1 // keysCount: get only 1 key
-            );
+            )
+        );
+
+        // `bytes pubkeys` is the first returned value in both shapes
+        pubkey = abi.decode(returnData, (bytes));
+
+        bool deposited = _isLegacySigningKeysData(returnData)
+            ? _isLegacyKeyUsed(returnData)
+            : keyIndex < IUnifiedStakingModule(moduleAddress).getNodeOperatorTotalDepositedKeys(nodeOpId);
+
+        if (!deposited) {
+            revert KeyNotDeposited(moduleAddress, nodeOpId, keyIndex);
+        }
 
         if (pubkey.length != PUBLIC_KEY_LENGTH) {
             revert InvalidRetrievedKeyLength();
         }
+    }
+
+    function _isLegacySigningKeysData(bytes memory returnData) internal pure returns (bool) {
+        return returnData.length == LEGACY_SINGLE_KEY_DATA_LENGTH;
+    }
+
+    function _isLegacyKeyUsed(bytes memory returnData) internal pure returns (bool) {
+        uint256 usedFlag;
+        assembly {
+            // the last data word - used flag
+            usedFlag := mload(add(returnData, LEGACY_SINGLE_KEY_DATA_LENGTH))
+        }
+        return usedFlag == 1;
     }
 
     function _getMaxEffectiveBalanceWeights() internal view returns (uint16 maxEBWeightType1, uint16 maxEBWeightType2) {
