@@ -47,6 +47,12 @@ contract SRPhase2UpgradeConfig {
     uint256 public immutable WITHDRAWALS_ORACLE_CONSENSUS_VERSION;
     /// @notice The record cap the new implementation must carry in its immutable
     uint256 public immutable WITHDRAWALS_ORACLE_MAX_REQUESTS_PER_REPORT;
+    /// @notice The HashConsensus of the WithdrawalsOracle; the vote sets its frame
+    address public immutable WITHDRAWALS_ORACLE_HASH_CONSENSUS;
+    /// @notice The WithdrawalsOracle frame after the vote: 25 epochs give 9 reports a day instead of 5 (LIP-38)
+    uint256 public immutable WITHDRAWALS_ORACLE_EPOCHS_PER_FRAME;
+    /// @notice The fast lane length the vote passes with the new frame
+    uint256 public immutable WITHDRAWALS_ORACLE_FAST_LANE_LENGTH_SLOTS;
     address public immutable ORACLE_DAEMON_CONFIG;
     address public immutable ORACLE_REPORT_SANITY_CHECKER;
     address public immutable CIRCUIT_BREAKER;
@@ -118,6 +124,12 @@ contract SRPhase2UpgradeConfig {
             params.withdrawalsOracleMaxRequestsPerReport,
             "withdrawalsOracleMaxRequestsPerReport"
         );
+        WITHDRAWALS_ORACLE_HASH_CONSENSUS =
+            _nonZero(params.withdrawalsOracleHashConsensus, "withdrawalsOracleHashConsensus");
+        WITHDRAWALS_ORACLE_EPOCHS_PER_FRAME =
+            _nonZeroUint(params.withdrawalsOracleEpochsPerFrame, "withdrawalsOracleEpochsPerFrame");
+        // The HashConsensus accepts a zero fast lane and reverts `setFrameConfig` on one longer than the frame
+        WITHDRAWALS_ORACLE_FAST_LANE_LENGTH_SLOTS = params.withdrawalsOracleFastLaneLengthSlots;
         ORACLE_DAEMON_CONFIG = _nonZero(params.oracleDaemonConfig, "oracleDaemonConfig");
         ORACLE_REPORT_SANITY_CHECKER = _nonZero(params.oracleReportSanityChecker, "oracleReportSanityChecker");
         CIRCUIT_BREAKER = _nonZero(params.circuitBreaker, "circuitBreaker");

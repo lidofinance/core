@@ -538,6 +538,8 @@ export const UpgradeParametersSchema = z.object({
   triggerableWithdrawalsGateway: TriggerableWithdrawalsGatewayUpgradeSchema,
   accountingOracle: OracleSchema,
   withdrawalsOracle: WithdrawalsOracleSchema,
+  // The frame the SR phase 2 vote sets on the live WithdrawalsOracle HashConsensus (LIP-38: 9 reports a day)
+  hashConsensusForWithdrawalsOracle: HashConsensusSchema,
   validatorExitDelayVerifier: ValidatorExitDelayVerifierSchema,
   predepositGuarantee: PredepositGuaranteeSchema.extend({
     genesisForkVersion: HexStringSchema,

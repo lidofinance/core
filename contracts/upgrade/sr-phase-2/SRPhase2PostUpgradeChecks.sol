@@ -20,6 +20,7 @@ import {
     EXIT_ITERATION_CHUNK,
     GatewayConsumerLimits,
     IDepositSecurityModule,
+    IHashConsensus,
     IOracleDaemonConfig,
     IOracleReportSanityChecker,
     IStakingRouter,
@@ -150,6 +151,23 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
             IAccessControlEnumerable(sanityChecker).getRoleMemberCount(MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE),
             0
         );
+
+        // --- WithdrawalsOracle HashConsensus: the frame of 9 reports a day ---
+        // No pre-check of the role: the setter role keeps any other live holder; only the Agent loses it.
+        {
+            IHashConsensus withdrawalsOracleConsensus = IHashConsensus(config.WITHDRAWALS_ORACLE_HASH_CONSENSUS());
+            _assertAddress(
+                "wo-hash-consensus",
+                IWithdrawalsOracle(withdrawalsOracle).getConsensusContract(),
+                address(withdrawalsOracleConsensus)
+            );
+            (, uint256 epochsPerFrame, uint256 fastLaneLengthSlots) = withdrawalsOracleConsensus.getFrameConfig();
+            _assertUint("wo-epochs-per-frame", epochsPerFrame, config.WITHDRAWALS_ORACLE_EPOCHS_PER_FRAME());
+            _assertUint("wo-fast-lane-slots", fastLaneLengthSlots, config.WITHDRAWALS_ORACLE_FAST_LANE_LENGTH_SLOTS());
+            if (IAccessControlEnumerable(address(withdrawalsOracleConsensus)).hasRole(MANAGE_FRAME_CONFIG_ROLE, agent)) {
+                revert InvalidFlag("wo-frame-config-agent", agent);
+            }
+        }
 
         // --- OracleDaemonConfig: the new keys hold the configured values ---
         // No pre-check of the keys: setting a present key reverts. The role keeps any other live holder.

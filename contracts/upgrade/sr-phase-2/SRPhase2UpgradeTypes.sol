@@ -34,6 +34,10 @@ struct SRPhase2UpgradeParameters {
     address newWithdrawalsOracleImpl;
     uint256 withdrawalsOracleConsensusVersion;
     uint256 withdrawalsOracleMaxRequestsPerReport;
+    // the oracle reports 9 times a day: the vote sets the frame of its HashConsensus
+    address withdrawalsOracleHashConsensus;
+    uint256 withdrawalsOracleEpochsPerFrame;
+    uint256 withdrawalsOracleFastLaneLengthSlots;
     // untouched contracts the vote reads or grants roles on
     address oracleDaemonConfig;
     address oracleReportSanityChecker;
@@ -224,7 +228,18 @@ interface IWithdrawalsOracle {
 
     function getConsensusVersion() external view returns (uint256);
 
+    function getConsensusContract() external view returns (address);
+
     function finalizeUpgrade_v4(uint256 consensusVersion) external;
+}
+
+interface IHashConsensus {
+    function getFrameConfig()
+        external
+        view
+        returns (uint256 initialEpoch, uint256 epochsPerFrame, uint256 fastLaneLengthSlots);
+
+    function setFrameConfig(uint256 epochsPerFrame, uint256 fastLaneLengthSlots) external;
 }
 
 /// @dev `LimitsList` mirrors the deployed 0.8.9 checker field by field; the vote sets only one of them.

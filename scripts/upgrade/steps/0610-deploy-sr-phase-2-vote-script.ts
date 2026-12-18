@@ -107,6 +107,14 @@ export async function main() {
 
   const daemonConfigValues = parameters.srPhase2UpgradeVoteScript.oracleDaemonConfig;
 
+  // The vote sets the frame of the HashConsensus the live oracle reports through
+  const withdrawalsOracleHashConsensus = await new ethers.Contract(
+    withdrawalsOracle,
+    ["function getConsensusContract() view returns (address)"],
+    ethers.provider,
+  ).getConsensusContract();
+  const withdrawalsOracleFrame = parameters.hashConsensusForWithdrawalsOracle;
+
   const upgradeParams: SRPhase2UpgradeParametersStruct = {
     chainId,
 
@@ -123,6 +131,9 @@ export async function main() {
     newWithdrawalsOracleImpl: state[Sk.withdrawalsOracle].implementation.address,
     withdrawalsOracleConsensusVersion: parameters.withdrawalsOracle.consensusVersion,
     withdrawalsOracleMaxRequestsPerReport: parameters.withdrawalsOracle.maxRequestsPerReport,
+    withdrawalsOracleHashConsensus,
+    withdrawalsOracleEpochsPerFrame: withdrawalsOracleFrame.epochsPerFrame,
+    withdrawalsOracleFastLaneLengthSlots: withdrawalsOracleFrame.fastLaneLengthSlots,
     oracleDaemonConfig: await locator.oracleDaemonConfig(),
     oracleReportSanityChecker: await locator.oracleReportSanityChecker(),
     circuitBreaker: nonZeroAddress(getAddress(Sk.circuitBreaker, state), "circuitBreaker"),

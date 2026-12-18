@@ -92,7 +92,7 @@ epochsPerFrame = 4                    # Epochs per consensus frame
 
 # Withdrawals oracle configuration
 [withdrawalsOracle]
-maxRequestsPerReport = 400            # Maximum records per report (LIP-38)
+maxRequestsPerReport = 200            # Maximum records per report (LIP-38)
 consensusVersion = 6                  # Consensus version
 
 # Deposit security module configuration
@@ -106,7 +106,7 @@ pauseIntentValidityPeriodBlocks = 6646  # Pause intent validity period in blocks
 exitedEthAmountPerDayLimit = 57600                     # Exited ETH amount per day limit
 annualCLRebaseIncreaseSoftBPLimit = 700                # Soft annual CL rebase increase limit (BP)
 simulatedShareRateDeviationBPLimit = 250               # Simulated share rate deviation limit (BP)
-maxBalanceExitRequestedPerReportInEth = 19200          # Maximum exit ETH per report (600*32)
+maxBalanceExitRequestedPerReportInEth = 6400           # Maximum exit ETH per report: equals the bus PWR maxLimit (LIP-38)
 maxEffectiveBalanceWeightWCType01 = 32                 # maxEB equivalent weight for WC type 1
 maxEffectiveBalanceWeightWCType02 = 2048               # maxEB equivalent weight for WC type 2
 maxItemsPerExtraDataTransaction = 8                    # Maximum items per extra data transaction
@@ -146,7 +146,7 @@ ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = 0            # New operator grace perio
 
 # Inclusive bounds, fixed at deployment. Test values, not the release ones: LIP-38 has "TBD" for every bound.
 [activeRebalancingConfigManager.bounds]
-rateLimit = { min = 32, max = 11520 }                 # ETH per report: one iterator chunk .. the bus PWR quota
+rateLimit = { min = 32, max = 6400 }                  # ETH per report: one iterator chunk .. the bus PWR quota
 operatorExcessBP = { min = 100, max = 5000 }          # BP
 moduleExcessBP = { min = 100, max = 5000 }            # BP
 gracePeriodEpochs = { min = 225, max = 6750 }         # epochs: 1 day .. 30 days
@@ -172,9 +172,9 @@ symbol = "unstETH"                    # NFT collection symbol
 # Triggerable withdrawals gateway limits per consumer (LIP-38 "Initial limits"):
 # `pwr` limits partial withdrawals in gwei, `fwr` limits full withdrawals in validators.
 # All zero disables a limit; an enabled PWR limit holds at least 2016 ETH.
-[triggerableWithdrawalsGateway.busLimits]   # TriggerableWithdrawalsBus: a full WithdrawalsOracle report of either kind restores within 8 hours
-pwr = { maxLimit = 11_520_000_000_000, limitPerFrame = 32_000_000_000, frameDurationInSec = 48 }  # 11,520 ETH, 32 ETH per 48 s
-fwr = { maxLimit = 400, limitPerFrame = 5, frameDurationInSec = 288 }                             # 400 validators, 5 per 288 s
+[triggerableWithdrawalsGateway.busLimits]   # TriggerableWithdrawalsBus: a full WithdrawalsOracle report of either kind restores within 2h40m
+pwr = { maxLimit = 6_400_000_000_000, limitPerFrame = 32_000_000_000, frameDurationInSec = 48 }   # 6,400 ETH, 32 ETH per 48 s
+fwr = { maxLimit = 200, limitPerFrame = 1, frameDurationInSec = 48 }                              # 200 validators, 1 per 48 s
 
 [triggerableWithdrawalsGateway.ejectorLimitsWC0x01]   # Ejector of a 0x01 staking module: full withdrawals only
 pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }

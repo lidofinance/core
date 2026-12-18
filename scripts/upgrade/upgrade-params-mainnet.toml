@@ -43,9 +43,9 @@ consolidationRequestContract = "0x0000BBdDc7CE488642fb579F8B00f3a590007251"
 
 # Limits the SR phase 2 vote sets on the new triggerable withdrawals gateway (LIP-38 "Initial limits"):
 # `pwr` limits partial withdrawals in gwei, `fwr` limits full withdrawals in validators; all zero disables a limit.
-[triggerableWithdrawalsGateway.busLimits]   # TriggerableWithdrawalsBus: a full WithdrawalsOracle report of either kind restores within 8 hours
-pwr = { maxLimit = 11_520_000_000_000, limitPerFrame = 32_000_000_000, frameDurationInSec = 48 }  # 11,520 ETH, 32 ETH per 48 s
-fwr = { maxLimit = 400, limitPerFrame = 5, frameDurationInSec = 288 }                             # 400 validators, 5 per 288 s
+[triggerableWithdrawalsGateway.busLimits]   # TriggerableWithdrawalsBus: a full WithdrawalsOracle report of either kind restores within one report frame (25 epochs, 2h40m)
+pwr = { maxLimit = 6_400_000_000_000, limitPerFrame = 32_000_000_000, frameDurationInSec = 48 }   # 6,400 ETH, 32 ETH per 48 s
+fwr = { maxLimit = 200, limitPerFrame = 1, frameDurationInSec = 48 }                              # 200 validators, 1 per 48 s
 
 # Staking module ejectors: the live ejectors from the Lido KB access-control registry (block 26126589, 2026-10-05),
 # not yet read on-chain. Replace them if the CSM release deploys new ejectors that call `triggerWithdrawals`.
@@ -73,8 +73,13 @@ consensusVersion = 7
 
 # Withdrawals oracle configuration
 [withdrawalsOracle]
-maxRequestsPerReport = 400   # Maximum records per report (LIP-38)
+maxRequestsPerReport = 200   # Maximum records per report (LIP-38)
 consensusVersion = 6         # LIP-38 report format, set by finalizeUpgrade_v4 (live: 5)
+
+# The vote sets the frame of the live WithdrawalsOracle HashConsensus: 9 reports a day instead of 5 (LIP-38)
+[hashConsensusForWithdrawalsOracle]
+epochsPerFrame = 25          # 225 epochs a day / 9 reports (live: 45)
+fastLaneLengthSlots = 100    # Unchanged (live: 100)
 
 [validatorExitDelayVerifier]
 firstSupportedSlot = 11_649_024
@@ -183,7 +188,7 @@ expiryTimestamp = 1830297599 # December 31, 2027 at 23:59:59 UTC
 curatedSubmitExitRequestHashesFactory = "0x4F716AD3Cc7A3A5cdA2359e5B2c84335c171dCde"
 sdvtSubmitExitRequestHashesFactory = "0x58A59dDC6Aea9b1D5743D024E15DfA4badB56E37"
 # Sanity limit the vote sets on the OracleReportSanityChecker (live: 19,200); equals the bus PWR maxLimit (LIP-38)
-maxBalanceExitRequestedPerReportInEth = 11520   # ETH
+maxBalanceExitRequestedPerReportInEth = 6400    # ETH, 256 ETH per epoch x 225 epochs a day / 9 reports
 # The only staking module with partial withdrawals allowed after the vote (LIP-38); checked against the CMv2 ejector
 cmv2StakingModuleId = 4
 
