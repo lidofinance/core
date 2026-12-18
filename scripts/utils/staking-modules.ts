@@ -30,11 +30,11 @@ type ExternalDeployArtifact = Record<string, unknown> & {
 // ---- Artifact -> canonical substate mapping ----
 //
 // The external deploy artifacts are flat maps of PascalCase keys: a proxy `X` and its implementation
-// `XImpl`, plus singletons (`Verifier`, `CuratedVerifier`, `Ejector`, gates) and lists (`CuratedGates`). We
-// map them into canonical sub-keys that mirror the on-chain upgrade config / TOML params.
+// `XImpl`, plus singletons (`Verifier`, `Ejector`, gates) and lists (`CuratedGates`). We map them into
+// canonical sub-keys that mirror the on-chain upgrade config / TOML params.
 //
 // Verifier and CuratedVerifier are different contracts: CSM and CSM 0x02 deploy Verifier, CMv2 deploys
-// CuratedVerifier.
+// CuratedVerifier. All three artifacts store the address under `Verifier`.
 //
 type ContractMap =
   | { kind: "proxied"; proxyKey?: string; implKey?: string }
@@ -73,7 +73,7 @@ const CM_CONTRACTS: Record<string, ContractMap> = {
   metaRegistry: { kind: "proxied", proxyKey: "MetaRegistry", implKey: "MetaRegistryImpl" },
   gateFactory: { kind: "single", addressKey: "CuratedGateFactory" },
   depositAllocator: { kind: "single", addressKey: "CuratedDepositAllocator" },
-  curatedVerifier: { kind: "single", addressKey: "CuratedVerifier" },
+  curatedVerifier: { kind: "single", addressKey: "Verifier" },
   curatedGates: { kind: "list", listKey: "CuratedGates" },
 };
 
