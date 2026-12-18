@@ -37,8 +37,10 @@ export const topUpModuleSupported = async (ctx: ProtocolContext, moduleId: bigin
     await ethers.provider.call({ to: stakingModuleAddress, from: await stakingRouter.getAddress(), data });
     return true;
   } catch (error) {
-    // A module without the function reverts with no data; the LIP-44 one may revert with an error of its own
-    const revertData = (error as { data?: string }).data;
+    // A module without the function reverts with no data; the LIP-44 one may revert with an error of its own.
+    // In-process Hardhat puts the revert data into `error.data`; a Hardhat node over HTTP wraps it as `{ message, data }`
+    const errorData = (error as { data?: string | { data?: string } }).data;
+    const revertData = typeof errorData === "string" ? errorData : errorData?.data;
     if (revertData && revertData !== "0x") return true;
     log.warning(`Skipping ${suiteName}: module ${moduleId} has no LIP-44 allocateDeposits`);
     return false;
