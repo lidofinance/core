@@ -387,7 +387,7 @@ describe("StakingRouter.sol:topUp", () => {
         withdrawalCredentialsType: WithdrawalCredentialsType.WC0x02,
       });
 
-      // smDepositableEthAmountRounded ends up at 0:
+      // smDepositableEthAmount ends up at 0:
       await lidoMock.setDepositableEther(0n);
       // and Lido is paused
       await lidoMock.setCanDeposit(false);
@@ -518,7 +518,7 @@ describe("StakingRouter.sol:topUp", () => {
 
         const topUpLimits = [10n * 10n ** 18n]; // per-key limit: 10 ETH
         // Module returns 11 ETH for the key, above its 10 ETH limit but well below
-        // smDepositableEthAmountRounded, so AllocationExceedsLimit fires first.
+        // smDepositableEthAmount, so AllocationExceedsLimit fires first.
         const allocations = [11n * 10n ** 18n];
         await stakingModule.mock__allocateDeposits(allocations);
 
