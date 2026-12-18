@@ -7,22 +7,17 @@ import {
   depositValidatorsWithoutReport,
   getNextReportContext,
   getProtocolContext,
-  norSdvtEnsureOperators,
   ProtocolContext,
   report,
   reportWithoutClActivation,
-  seedProtocolPendingBaseline,
   submitReportDataWithConsensus,
   submitReportDataWithConsensusAndEmptyExtraData,
   updateOracleReportLimits,
 } from "lib/protocol";
-import { adjustReportModuleBalances } from "lib/protocol/helpers/accounting";
-import { NOR_MODULE_ID } from "lib/protocol/helpers/staking-module";
 
 import { Snapshot } from "test/suite";
 
 const ONE_DAY = 24n * 60n * 60n;
-const ONE_VALIDATOR_BALANCE_ETH = 32n;
 const ONE_VALIDATOR_BALANCE = ether("32");
 const ONE_ETH = ether("1");
 const MAX_BASIS_POINTS = 10_000n;
@@ -192,53 +187,6 @@ describe("Integration: AccountingOracle module balances sanity", () => {
     );
   });
 
-  it("should reject a report that consumes more pending across modules than the global appeared limit allows", async () => {
-    const { oracleReportSanityChecker } = ctx.contracts;
-
-    // The checker allows one Electra max-effective validator above the prorated appeared limit.
-    const validatorsToExceedActivationBoundary = 2_048n / ONE_VALIDATOR_BALANCE_ETH + 2n;
-    const pendingBaselineValidators = validatorsToExceedActivationBoundary / 2n;
-    const currentReportValidators = validatorsToExceedActivationBoundary - pendingBaselineValidators;
-
-    await norSdvtEnsureOperators(ctx, ctx.contracts.nor, 10n, validatorsToExceedActivationBoundary);
-    await norSdvtEnsureOperators(ctx, ctx.contracts.sdvt, 2n, validatorsToExceedActivationBoundary);
-
-    // Seed part of the activation as pending in the previous report so the final deposit batch stays small.
-    await seedProtocolPendingBaseline(ctx, NOR_MODULE_ID, pendingBaselineValidators);
-
-    const { reportTimeElapsed } = await getNextReportContext(ctx);
-    const perModuleAppearedLimitEthPerDay =
-      (ONE_VALIDATOR_BALANCE_ETH * ONE_DAY + reportTimeElapsed - 1n) / reportTimeElapsed;
-
-    await updateOracleReportLimits(ctx, {
-      appearedEthAmountPerDayLimit: perModuleAppearedLimitEthPerDay,
-      consolidationEthAmountPerDayLimit: 0n,
-    });
-
-    const validatorsDeltaGweiByModule = await depositValidatorsWithoutReport(ctx, currentReportValidators);
-    const balanceStatsBeforeReport = await ctx.contracts.lido.getBalanceStats();
-    const postCLValidatorsBalanceGwei =
-      (balanceStatsBeforeReport.clValidatorsBalanceAtLastReport +
-        balanceStatsBeforeReport.clPendingBalanceAtLastReport +
-        balanceStatsBeforeReport.depositedSinceLastReport) /
-        ONE_GWEI -
-      carriedPendingBalanceGwei;
-
-    const data = await buildReportData({
-      clDiff: balanceStatsBeforeReport.depositedSinceLastReport,
-      ...adjustReportModuleBalances(
-        await buildModuleAccountingReportParams(ctx, { validatorsDeltaGweiByModule }),
-        postCLValidatorsBalanceGwei,
-      ),
-      clPendingBalanceGwei: 0n,
-    });
-
-    await expect(submitReportDataWithConsensus(ctx, data)).to.be.revertedWithCustomError(
-      oracleReportSanityChecker,
-      "IncorrectTotalActivatedBalance",
-    );
-  });
-
   it("should reject a report when positive module validators growth exceeds the module increase limit", async () => {
     const { lido, oracleReportSanityChecker } = ctx.contracts;
     const moduleGrowthExcessGwei = ONE_ETH / ONE_GWEI;
@@ -246,15 +194,12 @@ describe("Integration: AccountingOracle module balances sanity", () => {
     const validatorsDeltaGweiByModule = await depositValidatorsWithoutReport(ctx, 2n);
 
     const balanceStatsBeforeReport = await lido.getBalanceStats();
-    const { reportTimeElapsed } = await getNextReportContext(ctx);
     const totalPendingBalanceBeforeWei = balanceStatsBeforeReport.depositedSinceLastReport;
     const totalPendingBalanceBeforeGwei = totalPendingBalanceBeforeWei / ONE_GWEI;
-    const appearedLimitEthPerDay =
-      ((totalPendingBalanceBeforeWei / ONE_ETH) * ONE_DAY + reportTimeElapsed - 1n) / reportTimeElapsed;
 
     await updateOracleReportLimits(ctx, {
-      annualBalanceIncreaseBPLimit: 0n,
-      appearedEthAmountPerDayLimit: appearedLimitEthPerDay,
+      annualCLRebaseIncreaseSoftBPLimit: 0n,
+      annualCLRebaseIncreaseHardBPLimit: 0n,
       consolidationEthAmountPerDayLimit: 0n,
     });
 
@@ -311,10 +256,13 @@ describe("Integration: AccountingOracle module balances sanity", () => {
       .withArgs(totalPendingBalanceBeforeWei, totalPendingBalanceBeforeWei + ONE_ETH);
   });
 
-  it("should reject a report that grows module validators without consuming matching pending balance", async () => {
+  it("should accept residual module growth within the consolidation allowance", async () => {
     const { lido, oracleReportSanityChecker } = ctx.contracts;
 
-    await updateOracleReportLimits(ctx, { annualBalanceIncreaseBPLimit: 1n });
+    await updateOracleReportLimits(ctx, {
+      annualCLRebaseIncreaseSoftBPLimit: 1n,
+      annualCLRebaseIncreaseHardBPLimit: 1n,
+    });
 
     const validatorsDeltaGweiByModule = await depositValidatorsWithoutReport(ctx, 1n);
 
@@ -331,12 +279,23 @@ describe("Integration: AccountingOracle module balances sanity", () => {
     expect(totalPendingBalanceBeforeGwei).to.be.gt(0n);
 
     const { reportTimeElapsed } = await getNextReportContext(ctx);
-    const { annualBalanceIncreaseBPLimit } = await oracleReportSanityChecker.getOracleReportLimits();
+    const { annualCLRebaseIncreaseSoftBPLimit, annualCLRebaseIncreaseHardBPLimit, consolidationEthAmountPerDayLimit } =
+      await oracleReportSanityChecker.getOracleReportLimits();
     const allowedValidatorsGrowthGwei =
-      (totalValidatorsBalanceBeforeGwei * annualBalanceIncreaseBPLimit * reportTimeElapsed) /
+      (totalValidatorsBalanceBeforeGwei * annualCLRebaseIncreaseSoftBPLimit * reportTimeElapsed) /
       (SECONDS_PER_YEAR * MAX_BASIS_POINTS);
     const excessiveValidatorsGrowthGwei = allowedValidatorsGrowthGwei + 1n;
     const excessiveValidatorsGrowthWei = excessiveValidatorsGrowthGwei * ONE_GWEI;
+    const moduleRewardsAllowanceWei =
+      (balanceStatsBeforeReport.clValidatorsBalanceAtLastReport *
+        annualCLRebaseIncreaseHardBPLimit *
+        reportTimeElapsed) /
+      (SECONDS_PER_YEAR * MAX_BASIS_POINTS);
+    const residualModuleGrowthWei = excessiveValidatorsGrowthWei - moduleRewardsAllowanceWei;
+    const consolidationAllowanceWei = (ether(String(consolidationEthAmountPerDayLimit)) * reportTimeElapsed) / ONE_DAY;
+
+    expect(residualModuleGrowthWei).to.be.gt(0n);
+    expect(residualModuleGrowthWei).to.be.lte(consolidationAllowanceWei);
 
     const reportedValidatorsBalancesGwei = withUpdatedModuleBalances(
       moduleReportState.validatorBalancesGweiByStakingModule,
@@ -364,7 +323,7 @@ describe("Integration: AccountingOracle module balances sanity", () => {
       balanceStatsBeforeReport.clPendingBalanceAtLastReport +
       balanceStatsBeforeReport.depositedSinceLastReport;
     const totalCLGrowthCapWei =
-      (totalCLBalanceBeforeWei * annualBalanceIncreaseBPLimit * reportTimeElapsed) /
+      (totalCLBalanceBeforeWei * annualCLRebaseIncreaseSoftBPLimit * reportTimeElapsed) /
       (SECONDS_PER_YEAR * MAX_BASIS_POINTS);
 
     expect(totalCLGrowthCapWei).to.be.gte(
@@ -372,9 +331,6 @@ describe("Integration: AccountingOracle module balances sanity", () => {
       "test precondition failed: total CL annual cap must stay above the crafted validator-only growth",
     );
 
-    await expect(submitReportDataWithConsensus(ctx, data)).to.be.revertedWithCustomError(
-      oracleReportSanityChecker,
-      "IncorrectTotalCLBalanceIncrease",
-    );
+    await expect(submitReportDataWithConsensus(ctx, data)).not.to.be.reverted;
   });
 });

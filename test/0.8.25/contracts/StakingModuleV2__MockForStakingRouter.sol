@@ -6,25 +6,15 @@ pragma solidity 0.8.25;
 import {IStakingModule} from "contracts/common/interfaces/IStakingModule.sol";
 import {IStakingModuleV2} from "contracts/common/interfaces/IStakingModuleV2.sol";
 
+interface IStakingRouter__LastDepositBlock {
+    function getStakingModuleLastDepositBlock(uint256 _stakingModuleId) external view returns (uint256);
+}
+
 contract StakingModuleV2__MockForStakingRouter is IStakingModule, IStakingModuleV2 {
     event Mock__TargetValidatorsLimitsUpdated(uint256 _nodeOperatorId, uint256 _targetLimitMode, uint256 _targetLimit);
     event Mock__RefundedValidatorsCountUpdated(uint256 _nodeOperatorId, uint256 _refundedValidatorsCount);
     event Mock__OnRewardsMinted(uint256 _totalShares);
     event Mock__ExitedValidatorsCountUpdated(bytes _nodeOperatorIds, bytes _stuckValidatorsCounts);
-
-    event Mock__reportValidatorExitDelay(
-        uint256 nodeOperatorId,
-        uint256 proofSlotTimestamp,
-        bytes publicKeys,
-        uint256 eligibleToExitInSec
-    );
-
-    event Mock__onValidatorExitTriggered(
-        uint256 _nodeOperatorId,
-        bytes publicKeys,
-        uint256 withdrawalRequestPaidFee,
-        uint256 exitType
-    );
 
     function getType() external view returns (bytes32) {
         return keccak256(abi.encodePacked("staking.module"));
@@ -217,14 +207,13 @@ contract StakingModuleV2__MockForStakingRouter is IStakingModule, IStakingModule
     // --- Top-up mock data ---
 
     uint256[] private allocations__mocked;
+    bytes[] private pubkeys__mocked;
+    bool private pubkeysMocked;
+    uint256 private lastDepositBlockProbeModuleId;
 
-    event TopUpData(
-        uint256 _amount,
-        bytes[] _pubkeys,
-        uint256[] _keyIndices,
-        uint256[] _operatorIds,
-        uint256[] _topUpLimits
-    );
+    event Mock__LastDepositBlockSeen(uint256 lastDepositBlock);
+
+    event TopUpData(uint256 _amount, uint256[] _keyIndices, uint256[] _operatorIds, uint256[] _topUpLimits);
 
     /**
      *
@@ -234,22 +223,52 @@ contract StakingModuleV2__MockForStakingRouter is IStakingModule, IStakingModule
         allocations__mocked = amounts;
     }
 
+    /// @dev Makes `allocateDeposits` return these public keys instead of the default ones
+    function mock__setPubkeys(bytes[] calldata pubkeys) external {
+        pubkeys__mocked = pubkeys;
+        pubkeysMocked = true;
+    }
+
+    /// @dev The default public key that `allocateDeposits` returns for the allocation at `index`
+    function mock__defaultPubkey(uint256 index) public pure returns (bytes memory) {
+        return abi.encodePacked(keccak256(abi.encode(index)), bytes16(0));
+    }
+
+    /// @dev Makes `allocateDeposits` emit the last deposit block that the router stores for the module
+    function mock__probeLastDepositBlock(uint256 moduleId) external {
+        lastDepositBlockProbeModuleId = moduleId;
+    }
+
     /**
      * @dev mock method that used for SR.topUp method
-     * returns how much to topUp to each key
-     * By default mock returns the same data it gets
+     * returns the mocked allocations and one public key per allocation
      *
      */
     function allocateDeposits(
         uint256 _amount,
-        bytes[] calldata _pubkeys,
         uint256[] calldata _keyIndices,
         uint256[] calldata _operatorIds,
         uint256[] calldata _topUpLimits
-    ) external returns (uint256[] memory topUpAmounts) {
-        emit TopUpData(_amount, _pubkeys, _keyIndices, _operatorIds, _topUpLimits);
+    ) external returns (bytes[] memory pubkeys, uint256[] memory topUpAmounts) {
+        emit TopUpData(_amount, _keyIndices, _operatorIds, _topUpLimits);
 
-        return allocations__mocked;
+        if (lastDepositBlockProbeModuleId != 0) {
+            emit Mock__LastDepositBlockSeen(
+                IStakingRouter__LastDepositBlock(msg.sender).getStakingModuleLastDepositBlock(
+                    lastDepositBlockProbeModuleId
+                )
+            );
+        }
+
+        topUpAmounts = allocations__mocked;
+        if (pubkeysMocked) {
+            pubkeys = pubkeys__mocked;
+        } else {
+            pubkeys = new bytes[](topUpAmounts.length);
+            for (uint256 i; i < topUpAmounts.length; ++i) {
+                pubkeys[i] = mock__defaultPubkey(i);
+            }
+        }
     }
 
     event Mock__onExitedAndStuckValidatorsCountsUpdated();
@@ -290,49 +309,6 @@ contract StakingModuleV2__MockForStakingRouter is IStakingModule, IStakingModule
     function mock__onWithdrawalCredentialsChanged(bool shouldRevert, bool shouldRunOutGas) external {
         onWithdrawalCredentialsChangedShouldRevert = shouldRevert;
         onWithdrawalCredentialsChangedShouldRunOutGas = shouldRunOutGas;
-    }
-
-    bool private shouldBePenalized__mocked;
-
-    function reportValidatorExitDelay(
-        uint256 _nodeOperatorId,
-        uint256 _proofSlotTimestamp,
-        bytes calldata _publicKeys,
-        uint256 _eligibleToExitInSec
-    ) external {
-        emit Mock__reportValidatorExitDelay(_nodeOperatorId, _proofSlotTimestamp, _publicKeys, _eligibleToExitInSec);
-    }
-
-    function onValidatorExitTriggered(
-        uint256 _nodeOperatorId,
-        bytes calldata _publicKeys,
-        uint256 _withdrawalRequestPaidFee,
-        uint256 _exitType
-    ) external {
-        emit Mock__onValidatorExitTriggered(_nodeOperatorId, _publicKeys, _withdrawalRequestPaidFee, _exitType);
-    }
-
-    function isValidatorExitDelayPenaltyApplicable(
-        uint256 _nodeOperatorId,
-        uint256 _proofSlotTimestamp,
-        bytes calldata _publicKey,
-        uint256 _eligibleToExitInSec
-    ) external view returns (bool) {
-        return shouldBePenalized__mocked;
-    }
-
-    function mock__isValidatorExitDelayPenaltyApplicable(bool _shouldBePenalized) external {
-        shouldBePenalized__mocked = _shouldBePenalized;
-    }
-
-    uint256 private exitDeadlineThreshold__mocked;
-
-    function exitDeadlineThreshold(uint256 _nodeOperatorId) external view returns (uint256) {
-        return exitDeadlineThreshold__mocked;
-    }
-
-    function mock__exitDeadlineThreshold(uint256 _threshold) external {
-        exitDeadlineThreshold__mocked = _threshold;
     }
 
     uint256 private totalModuleStake_mocked;
