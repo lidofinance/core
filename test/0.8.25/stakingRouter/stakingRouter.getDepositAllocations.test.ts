@@ -280,8 +280,8 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
     });
 
     it("Returns all allocations to a single module if there is only one", async () => {
-      // For top-up 0x02 modules, capacity = activeValidators * maxEBType2 / maxEBType1
-      // We need deposited validators with initial balance (32 ETH each) to create top-up room
+      // For top-up 0x02 modules, capacity = current allocation + getTopUpCapacity / maxEBType1
+      // The mock reports room up to 2048 ETH per deposited validator, here 10 * (2048 - 32) ETH
       const deposited = 10n;
       const config = {
         ...DEFAULT_CONFIG,
@@ -526,6 +526,71 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
       const result = await stakingRouter.getDepositAllocations(0n, true);
       expect(result.totalAllocated).to.equal(0n);
       expect(result.allocated).to.deep.equal([0n]);
+    });
+  });
+
+  context("top-up capacity from getTopUpCapacity of the module", () => {
+    const deposited = 10n;
+    const config = {
+      ...DEFAULT_CONFIG,
+      deposited,
+      withdrawalCredentialsType: WithdrawalCredentialsType.WC0x02 as const,
+      validatorsBalanceGwei: deposited * 32n * ONE_GWEI,
+    };
+
+    it("Takes the room from getTopUpCapacity, not from the active validators", async () => {
+      // 10 active validators have room for 630 validators equivalent, the module reports 5
+      await setupModule(ctx, { ...config, topUpCapacity: 5n * DEFAULT_MEB });
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true);
+      expect(result.totalAllocated).to.equal(5n * DEFAULT_MEB);
+      expect(result.allocated).to.deep.equal([5n * DEFAULT_MEB]);
+      expect(result.newAllocations).to.deep.equal([(deposited + 5n) * DEFAULT_MEB]);
+    });
+
+    it("Rounds the room down to whole validators equivalent", async () => {
+      await setupModule(ctx, { ...config, topUpCapacity: 2n * DEFAULT_MEB - 1n });
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true);
+      expect(result.allocated).to.deep.equal([DEFAULT_MEB]);
+    });
+
+    it("Gives nothing to a module without room and the rest to the other module", async () => {
+      await setupModule(ctx, { ...config, topUpCapacity: 0n });
+      await setupModule(ctx, config);
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true);
+      expect(result.allocated).to.deep.equal([0n, 100n * DEFAULT_MEB]);
+      expect(result.newAllocations).to.deep.equal([deposited * DEFAULT_MEB, (deposited + 100n) * DEFAULT_MEB]);
+    });
+
+    it("Keeps the stake share limit over the reported room", async () => {
+      // total = 10 + 10 + 20 = 40, the target of each module is 20
+      await setupModule(ctx, { ...config, stakeShareLimit: 50_00n, priorityExitShareThreshold: 50_00n });
+      await setupModule(ctx, { ...config, stakeShareLimit: 50_00n, priorityExitShareThreshold: 50_00n });
+
+      const result = await stakingRouter.getDepositAllocations(20n * DEFAULT_MEB, true);
+      expect(result.allocated).to.deep.equal([10n * DEFAULT_MEB, 10n * DEFAULT_MEB]);
+    });
+
+    it("Does not read getTopUpCapacity for seed deposits", async () => {
+      const [module] = await setupModule(ctx, { ...config, depositable: 5n });
+      await module.mock__revertOnGetTopUpCapacity(true);
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, false);
+      expect(result.allocated).to.deep.equal([5n * DEFAULT_MEB]);
+      await expect(stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true)).to.be.revertedWith(
+        "getTopUpCapacity called",
+      );
+    });
+
+    it("Does not read getTopUpCapacity for a module that is not Active", async () => {
+      const [module] = await setupModule(ctx, { ...config, status: StakingModuleStatus.DepositsPaused });
+      await module.mock__revertOnGetTopUpCapacity(true);
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true);
+      expect(result.allocated).to.deep.equal([0n]);
+      expect(result.newAllocations).to.deep.equal([deposited * DEFAULT_MEB]);
     });
   });
 

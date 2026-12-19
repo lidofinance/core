@@ -219,7 +219,6 @@ export async function main() {
     lidoAddress,
     locatorAddress,
     parameters.stakingRouter.maxEBType1,
-    parameters.stakingRouter.maxEBType2,
   ];
   const minFirstAllocationStrategyAddress = getAddress(Sk.minFirstAllocationStrategy, state);
   const beaconChainDepositorAddress = getAddress(Sk.beaconChainDepositor, state);

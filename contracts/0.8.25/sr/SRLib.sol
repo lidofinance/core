@@ -5,6 +5,7 @@ import {Math, SafeCast} from "@openzeppelin/contracts-v5.2/utils/math/Math.sol";
 import {MinFirstAllocationStrategy} from "contracts/common/lib/MinFirstAllocationStrategy.sol";
 import {WithdrawalCredentials} from "contracts/common/lib/WithdrawalCredentials.sol";
 import {IStakingModule} from "contracts/common/interfaces/IStakingModule.sol";
+import {IStakingModuleV2} from "contracts/common/interfaces/IStakingModuleV2.sol";
 import {SRStorage} from "./SRStorage.sol";
 import {SRUtils} from "./SRUtils.sol";
 import {
@@ -29,19 +30,10 @@ library SRLib {
     using SRStorage for ModuleState;
     using SRStorage for uint256; // for module IDs
 
-    /// @dev Protocol-level constants, built once per tx from immutables
-    /// @dev Due to SRLib is external library, we can't access immutable variables here, so we pass them as parameters
-    struct Config {
-        uint256 maxEBType1;
-        uint256 maxEBType2;
-    }
-
     struct ModuleParamsCache {
-        uint256 depositableCount;
-        uint256 activeCount;
+        uint256 availableCount;
         uint16 shareLimit;
         StakingModuleStatus status;
-        uint8 wcType;
     }
 
     /// @notice Registers a new staking module.
@@ -258,13 +250,13 @@ library SRLib {
     /// @dev Allocates deposits to staking modules based on their stake share limits and available capacity.
     ///      The allocation algorithm prioritizes modules with lower validator (WC 0x01 equivalent) counts (MinFirst strategy).
     /// @dev Method uses conversion from/to Ether amounts due to MinFirstAllocationStrategy working with unit values.
-    /// @param _cfg - protocol-level constants
+    /// @param _maxEBType1 - max effective balance of WC type 0x01, the unit of the allocation
     /// @param _allocateAmount - Eth amount that should be allocated into modules
     /// @param _isTopUp - flag indicating whether the allocation is for top-up deposits
     /// @return totalAllocated - amount actually allocated
     /// @return allocated - Array of newly allocated amounts for each module
     /// @return newAllocations - Array of new allocation amounts for each module
-    function _getDepositAllocations(Config calldata _cfg, uint256 _allocateAmount, bool _isTopUp)
+    function _getDepositAllocations(uint256 _maxEBType1, uint256 _allocateAmount, bool _isTopUp)
         public
         view
         returns (uint256 totalAllocated, uint256[] memory allocated, uint256[] memory newAllocations)
@@ -274,14 +266,13 @@ library SRLib {
             return (0, new uint256[](0), new uint256[](0));
         }
 
-        // put calldata var to stack
-        uint256 initialDeposit = _cfg.maxEBType1;
+        uint256 initialDeposit = _maxEBType1;
         // convert to validators equivalent
         uint256 depositsToAllocate = _allocateAmount / initialDeposit;
         // get current allocations and capacities in validators equivalent
         uint256[] memory capacities;
         // @dev using output parameter as temporary storage for current allocations
-        (allocated, capacities) = _getModulesAllocationAndCapacity(_cfg, depositsToAllocate, _isTopUp);
+        (allocated, capacities) = _getModulesAllocationAndCapacity(_maxEBType1, depositsToAllocate, _isTopUp);
 
         // If no deposits to allocate, return current state
         if (depositsToAllocate > 0) {
@@ -308,12 +299,12 @@ library SRLib {
 
     /// @notice calculate allocation amount for single module
     function _getModuleDepositAllocation(
-        Config calldata _cfg,
+        uint256 _maxEBType1,
         uint256 _moduleId,
         uint256 _allocateAmount,
         bool _isTopUp
     ) public view returns (uint256 allocation) {
-        (, uint256[] memory allocated,) = _getDepositAllocations(_cfg, _allocateAmount, _isTopUp);
+        (, uint256[] memory allocated,) = _getDepositAllocations(_maxEBType1, _allocateAmount, _isTopUp);
         uint256 moduleIdx = SRUtils._getModuleIndexById(_moduleId);
         allocation = allocated[moduleIdx];
     }
@@ -321,8 +312,8 @@ library SRLib {
     /**
      * @notice calculate allocation amounts for all modules
      * @dev If `_isTopUp` is `true`, allocation is performed for top-up deposits targeting
-     *      WC type `0x02` validators. In this case, `_cfg.maxEBType2` used
-     *      to correctly calculate the module's capacity.
+     *      WC type `0x02` validators. In this case, the module's capacity comes from
+     *      its `getTopUpCapacity`.
      *
      * @dev The Allocation logic must preserve the same priority between modules
      *      regardless of the allocation type or amount (initial seed deposits or top-ups).
@@ -355,8 +346,8 @@ library SRLib {
      *        Formally, these modules cannot receive top-ups, but they must remain
      *        visible to the allocation strategy to preserve priority ordering.
      *
-     *      - For modules 0x02 the capacity is set only to the remaining unused capacity
-     *        of already active keys.
+     *      - For modules 0x02 the capacity is set only to the room for top-ups that
+     *        the module reports with `getTopUpCapacity`, rounded down to whole validators.
      *
      *      At first glance this may appear to prioritize deposits into modules 0x01.
      *      However, taking fact #3 into account, the returned allocations for modules
@@ -366,7 +357,7 @@ library SRLib {
      *      still allowing the system to fully utilize the available top-up capacity
      *      of modules with keys type 0x02.
      */
-    function _getModulesAllocationAndCapacity(Config calldata _cfg, uint256 depositsToAllocate, bool _isTopUp)
+    function _getModulesAllocationAndCapacity(uint256 maxEBType1, uint256 depositsToAllocate, bool _isTopUp)
         internal
         view
         returns (uint256[] memory _allocations, uint256[] memory _capacities)
@@ -380,7 +371,6 @@ library SRLib {
 
         // new total validators count after allocation
         uint256 totalValidators = depositsToAllocate;
-        uint256 maxEBType1 = _cfg.maxEBType1;
         for (uint256 i = 0; i < modulesCount; ++i) {
             uint256 moduleId = SRStorage.getModuleIdAt(i);
             moduleState = moduleId.getModuleState();
@@ -388,41 +378,33 @@ library SRLib {
             // caching config
             cache[i].shareLimit = stateConfig.stakeShareLimit;
             cache[i].status = stateConfig.status;
-            cache[i].wcType = stateConfig.withdrawalCredentialsType;
             (uint256 exitedValidatorsCount, uint256 depositedValidatorsCount, uint256 depositableValidatorsCount) =
                 _getStakingModuleSummary(moduleId.getIStakingModule());
-            cache[i].depositableCount = depositableValidatorsCount;
+            cache[i].availableCount = depositableValidatorsCount;
 
             // get active validators count
             uint256 validatorsCount = depositedValidatorsCount
                 - Math.max(exitedValidatorsCount, moduleState.accounting.exitedValidatorsCount);
 
-            // save to cache
-            cache[i].activeCount = validatorsCount;
-
             if (WithdrawalCredentials.isType2(stateConfig.withdrawalCredentialsType)) {
+                IStakingModuleV2 moduleV2 = moduleId.getIStakingModuleV2();
                 // Calculate equivalent of WC01 validators count rounded up: ceil(balance / maxEBType1)
-                validatorsCount = Math.ceilDiv(moduleId.getIStakingModuleV2().getTotalModuleStake(), maxEBType1);
+                validatorsCount = Math.ceilDiv(moduleV2.getTotalModuleStake(), maxEBType1);
+                if (_isTopUp && stateConfig.status == StakingModuleStatus.Active) {
+                    // Room for top-ups in validators equivalent, rounded down
+                    cache[i].availableCount = moduleV2.getTopUpCapacity() / maxEBType1;
+                }
             }
             _allocations[i] = validatorsCount;
             totalValidators += validatorsCount;
         }
         _capacities = new uint256[](modulesCount);
 
-        // put calldata msxEBType2 to stack
-        uint256 maxEBType2 = _cfg.maxEBType2;
-
         for (uint256 i = 0; i < modulesCount; ++i) {
             // module initial capacity = current allocation
             uint256 validatorsCapacity = _allocations[i];
             if (cache[i].status == StakingModuleStatus.Active) {
-                if (_isTopUp && WithdrawalCredentials.isType2(cache[i].wcType)) {
-                    // max eth capacity of active validators = n * maxEB,
-                    // so capacity in validators equivalent = n * maxEBType2 / maxEBType1
-                    validatorsCapacity = cache[i].activeCount * maxEBType2 / maxEBType1;
-                } else {
-                    validatorsCapacity = _allocations[i] + cache[i].depositableCount;
-                }
+                validatorsCapacity += cache[i].availableCount;
                 // Calculate target validators for each module based on stake share limits
                 // Target validators = (stakeShareLimit * totalValidators) / TOTAL_BASIS_POINTS
                 uint256 targetValidators = (cache[i].shareLimit * totalValidators) / SRUtils.TOTAL_BASIS_POINTS;
