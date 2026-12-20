@@ -19,7 +19,9 @@ import { prepareExternalProject, RPC_GAS_ARGS } from "./external-project";
 
 const STAKING_MODULES_REPO = "https://github.com/lidofinance/community-staking-module.git";
 // CSM `phase-2` branch: it has `getNodeOperatorTotalDepositedKeys` (PR 940) for the WithdrawalsOracle key check.
-const STAKING_MODULES_REPO_BRANCH = "phase-2";
+// TODO: back to the `phase-2` branch once this stand deploys its `amsterdam` build. Its tip compiles for the
+// `amsterdam` EVM since PR 950, which forge v1.7.1 rejects; this is the last `phase-2` commit on `osaka` (PR 951).
+const STAKING_MODULES_REPO_BRANCH = "4ed45957aa08242050d1897d5bd39611e9c41ad5";
 
 type ExternalDeployArtifact = Record<string, unknown> & {
   CSModule?: string;
