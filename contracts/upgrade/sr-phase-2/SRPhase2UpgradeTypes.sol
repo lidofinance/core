@@ -306,6 +306,8 @@ interface IOracleReportSanityChecker {
 }
 
 interface IAccountingOracle {
+    function getConsensusContract() external view returns (address);
+
     function getConsensusVersion() external view returns (uint256);
 
     function setConsensusVersion(uint256 version) external;
@@ -344,6 +346,11 @@ interface IConsolidationController {
     function getConsolidationBus() external view returns (address);
 
     function moduleId() external view returns (uint256);
+}
+
+/// @dev Dual Governance TimeConstraints; `Duration` is a uint32 of seconds since 00:00 UTC
+interface ITimeConstraints {
+    function checkTimeWithinDayTimeAndEmit(uint32 startDayTime, uint32 endDayTime) external;
 }
 
 interface IEasyTrack {

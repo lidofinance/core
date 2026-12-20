@@ -127,6 +127,67 @@ export async function main() {
     if (BigInt(target) <= live) throw new Error(`${name} consensus version ${target} is not above the live ${live}`);
   }
 
+  // The post-upgrade checks require every AO reference slot to be a WO one. `setFrameConfig` starts the new WO grid
+  // at the start of the current WO frame, so the vote passes them only in a live WO frame that starts on the AO grid
+  // modulo the new frame. The TimeConstraints item allows a daily UTC window, so that window must lie inside one such
+  // WO frame on every day. Otherwise the vote would revert at any time.
+  const hashConsensusAbi = [
+    "function getFrameConfig() view returns (uint256 initialEpoch, uint256 epochsPerFrame, uint256 fastLaneLengthSlots)",
+    "function getChainConfig() view returns (uint256 slotsPerEpoch, uint256 secondsPerSlot, uint256 genesisTime)",
+  ];
+  const accountingOracleHashConsensus = await new ethers.Contract(
+    accountingOracle,
+    ["function getConsensusContract() view returns (address)"],
+    ethers.provider,
+  ).getConsensusContract();
+  const [woFrame, aoFrame] = await Promise.all(
+    [withdrawalsOracleHashConsensus, accountingOracleHashConsensus].map(async (hashConsensus) => {
+      const frame = await new ethers.Contract(hashConsensus, hashConsensusAbi, ethers.provider).getFrameConfig();
+      return { initialEpoch: BigInt(frame.initialEpoch), epochsPerFrame: BigInt(frame.epochsPerFrame) };
+    }),
+  );
+  const chainConfig = await new ethers.Contract(
+    accountingOracleHashConsensus,
+    hashConsensusAbi,
+    ethers.provider,
+  ).getChainConfig();
+  const secondsPerEpoch = BigInt(chainConfig.slotsPerEpoch) * BigInt(chainConfig.secondsPerSlot);
+  const day = 24n * 3600n;
+  const newEpochsPerFrame = BigInt(withdrawalsOracleFrame.epochsPerFrame);
+  if (aoFrame.epochsPerFrame % newEpochsPerFrame !== 0n) {
+    throw new Error(`WO frame ${newEpochsPerFrame} does not divide the AO frame ${aoFrame.epochsPerFrame}`);
+  }
+  if (aoFrame.epochsPerFrame * secondsPerEpoch !== day || aoFrame.epochsPerFrame % woFrame.epochsPerFrame !== 0n) {
+    throw new Error("A daily window needs a one-day AO frame that the live WO frame divides");
+  }
+  const { timeConstraintsContract, enabledDaySpanStart, enabledDaySpanEnd } = parameters.srPhase2UpgradeVoteScript;
+  const windowStart = BigInt(enabledDaySpanStart);
+  const windowEnd = BigInt(enabledDaySpanEnd);
+  const mod = (a: bigint, m: bigint): bigint => ((a % m) + m) % m;
+  const aoFrameStartDayTime = mod(BigInt(chainConfig.genesisTime) + aoFrame.initialEpoch * secondsPerEpoch, day);
+  const firstWoFrameOffset = mod(woFrame.initialEpoch - aoFrame.initialEpoch, woFrame.epochsPerFrame);
+  let windowFits = false;
+  for (let offset = firstWoFrameOffset; offset < aoFrame.epochsPerFrame; offset += woFrame.epochsPerFrame) {
+    if (offset % newEpochsPerFrame !== 0n) continue;
+    // The window end is inclusive, so it must come before the start of the next WO frame
+    const fromFrameStart = mod(windowStart - (aoFrameStartDayTime + offset * secondsPerEpoch), day);
+    if (fromFrameStart + (windowEnd - windowStart) < woFrame.epochsPerFrame * secondsPerEpoch) windowFits = true;
+  }
+  if (!windowFits) {
+    throw new Error(
+      `The daily window ${windowStart}..${windowEnd} s is not inside a WO frame that starts on the AO grid modulo ` +
+        `${newEpochsPerFrame}: the vote could never execute`,
+    );
+  }
+  const timeConstraints = new ethers.Contract(
+    timeConstraintsContract,
+    ["function DAY_DURATION() view returns (uint32)"],
+    ethers.provider,
+  );
+  if ((await timeConstraints.DAY_DURATION()) !== day) {
+    throw new Error(`${timeConstraintsContract} is not the Dual Governance TimeConstraints`);
+  }
+
   // The new Accounting implementation calls the replacement checker: it must be the one 0600 deployed for this
   // locator, not the live one, which the post-upgrade checks alone would not tell apart
   const accounting = await locator.accounting();
@@ -261,7 +322,12 @@ export async function main() {
     constructorArgs: [upgradeParams],
   });
 
-  const scriptParams: SRPhase2UpgradeVoteScript.ScriptParamsStruct = { upgradeTemplate: template.address };
+  const scriptParams: SRPhase2UpgradeVoteScript.ScriptParamsStruct = {
+    upgradeTemplate: template.address,
+    timeConstraints: timeConstraintsContract,
+    enabledDaySpanStart,
+    enabledDaySpanEnd,
+  };
   const voteScriptConstructorArgs: ConstructorArgs<SRPhase2UpgradeVoteScript__factory> = [scriptParams];
 
   logStartReview();

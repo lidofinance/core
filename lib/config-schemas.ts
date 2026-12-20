@@ -295,6 +295,10 @@ const ActiveRebalancingConfigManagerUpgradeSchema = ActiveRebalancingConfigManag
 
 // SR phase 2 (LIP-38) vote script params: also removes the Easy Track factories of the exit request hash delivery
 const SRPhase2UpgradeVoteScriptSchema = UpgradeVoteScriptSchema.extend({
+  // The daily UTC window of the Dual Governance proposal execution, checked by the TimeConstraints contract
+  timeConstraintsContract: NonZeroEthereumAddressSchema,
+  enabledDaySpanStart: NonNegativeIntSchema,
+  enabledDaySpanEnd: NonNegativeIntSchema,
   curatedSubmitExitRequestHashesFactory: EthereumAddressSchema,
   sdvtSubmitExitRequestHashesFactory: EthereumAddressSchema,
   cmv2StakingModuleId: PositiveIntSchema,

@@ -28,6 +28,7 @@ import {
     IHashConsensus,
     IOracleDaemonConfig,
     IStakingRouter,
+    ITimeConstraints,
     ITriggerableWithdrawalsGateway,
     IWithdrawalsOracle,
     IWithdrawalsManagerProxy,
@@ -39,20 +40,26 @@ import {
 ///         plugs in the TriggerableWithdrawalsBus, moves the WithdrawalsOracle onto it and removes
 ///         the exit delay penalties. It also switches to the DepositSecurityModule with optimistic top-ups,
 ///         retires the TopUpGateway, and switches to the replacement OracleReportSanityChecker of LIP-39.
-/// @dev The Dual Governance proposal has four calls. The first runs the upgrade through the Agent, starting
+/// @dev The Dual Governance proposal has five calls. The first runs the upgrade through the Agent, starting
 ///      with `startUpgrade`. The next two replace the gateway among the tiebreaker sealable withdrawal blockers:
 ///      only the Dual Governance admin executor may change them, so they cannot go through the Agent.
-///      The last one calls `finishUpgrade` through the Agent, so the template checks the blockers too.
+///      The fourth calls `finishUpgrade` through the Agent, so the template checks the blockers too.
+///      The last one limits the execution to a daily UTC window through the Dual Governance TimeConstraints,
+///      as earlier votes did: the vote moves the oracle consensus versions, so it must run after the
+///      AccountingOracle report of the day, and the post-upgrade checks accept the new WithdrawalsOracle frame
+///      only in the WithdrawalsOracle frame that starts with the AccountingOracle frame.
 ///      Two Aragon Voting items remove the Easy Track factories of the exit request hash delivery: only the
 ///      Voting may change Easy Track factories. They run when the vote is enacted, before the proposal.
-///      Numbering follows the Aragon vote: item `1` submits the proposal, `1.1` to `1.4` are its calls,
+///      Numbering follows the Aragon vote: item `1` submits the proposal, `1.1` to `1.5` are its calls,
 ///      `1.1.N` are the Agent actions of the first call, and `2` and `3` are the Voting items.
 contract SRPhase2UpgradeVoteScript is OmnibusBase {
     using CallsScriptBuilder for CallsScriptBuilder.Context;
 
     error InvalidItemsCount(uint256 actual, uint256 expected);
+    error ZeroTimeConstraints();
+    error InvalidDayTimeWindow(uint256 startDayTime, uint256 endDayTime);
 
-    uint256 public constant DG_ITEMS_COUNT = 4;
+    uint256 public constant DG_ITEMS_COUNT = 5;
     uint256 public constant VOTING_ITEMS_COUNT = 2;
     /// @notice Agent actions of the first Dual Governance call
     uint256 public constant RAW_ACTIONS_COUNT = 43;
@@ -78,9 +85,17 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     address public immutable TEMPLATE;
     address public immutable CONFIG;
     address internal immutable AGENT;
+    /// @notice Dual Governance TimeConstraints that checks the daily execution window
+    address public immutable TIME_CONSTRAINTS;
+    /// @notice Inclusive daily execution window, seconds since 00:00 UTC
+    uint32 public immutable ENABLED_DAY_SPAN_START;
+    uint32 public immutable ENABLED_DAY_SPAN_END;
 
     struct ScriptParams {
         address upgradeTemplate;
+        address timeConstraints;
+        uint32 enabledDaySpanStart;
+        uint32 enabledDaySpanEnd;
     }
 
     constructor(ScriptParams memory params)
@@ -94,6 +109,15 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
         TEMPLATE = address(template);
         CONFIG = address(config);
         AGENT = config.AGENT();
+
+        if (params.timeConstraints == address(0)) revert ZeroTimeConstraints();
+        // A same-day window; the TimeConstraints contract also accepts an overnight one, this vote does not need it
+        if (params.enabledDaySpanStart >= params.enabledDaySpanEnd || params.enabledDaySpanEnd >= 1 days) {
+            revert InvalidDayTimeWindow(params.enabledDaySpanStart, params.enabledDaySpanEnd);
+        }
+        TIME_CONSTRAINTS = params.timeConstraints;
+        ENABLED_DAY_SPAN_START = params.enabledDaySpanStart;
+        ENABLED_DAY_SPAN_END = params.enabledDaySpanEnd;
     }
 
     /// @notice Aragon Voting items; numbering starts from `2` as `1` is the Dual Governance proposal submission.
@@ -156,6 +180,15 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
         items[3] = VoteItem({
             description: "1.4. Call SRPhase2UpgradeTemplate.finishUpgrade",
             call: _forwardCall(AGENT, TEMPLATE, abi.encodeCall(SRPhase2UpgradeTemplate.finishUpgrade, ()))
+        });
+        items[4] = VoteItem({
+            description: "1.5. Check that the Dual Governance proposal executes within the daily time window on the Dual Governance TimeConstraints",
+            call: _votingCall(
+                TIME_CONSTRAINTS,
+                abi.encodeCall(
+                    ITimeConstraints.checkTimeWithinDayTimeAndEmit, (ENABLED_DAY_SPAN_START, ENABLED_DAY_SPAN_END)
+                )
+            )
         });
     }
 
@@ -448,8 +481,8 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             daemonConfig,
             abi.encodeCall(IAccessControl.revokeRole, (CONFIG_MANAGER_ROLE, AGENT))
         );
-        // The CMC updates the ACTIVE_REBALANCING_* keys through the manager, which checks the key list and the bounds.
-        // It replaces the Easy Track factory of LIP-38, so the Easy Track EVMScriptExecutor gets no role here.
+        // The CMC updates the ACTIVE_REBALANCING_* keys only through the manager, which checks the key list and the
+        // bounds (LIP-38). The Easy Track EVMScriptExecutor gets no role here.
         address rebalancingManager = config.ACTIVE_REBALANCING_CONFIG_MANAGER();
         items[i++] = _item(
             "1.1.39. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the ActiveRebalancingConfigManager",

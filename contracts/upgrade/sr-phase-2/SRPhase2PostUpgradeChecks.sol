@@ -146,9 +146,22 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
                 IWithdrawalsOracle(withdrawalsOracle).getConsensusContract(),
                 address(withdrawalsOracleConsensus)
             );
-            (, uint256 epochsPerFrame, uint256 fastLaneLengthSlots) = withdrawalsOracleConsensus.getFrameConfig();
+            (uint256 initialEpoch, uint256 epochsPerFrame, uint256 fastLaneLengthSlots) =
+                withdrawalsOracleConsensus.getFrameConfig();
             _assertUint("wo-epochs-per-frame", epochsPerFrame, config.WITHDRAWALS_ORACLE_EPOCHS_PER_FRAME());
             _assertUint("wo-fast-lane-slots", fastLaneLengthSlots, config.WITHDRAWALS_ORACLE_FAST_LANE_LENGTH_SLOTS());
+            // LIP-38: every AccountingOracle reference slot is a WO one. `setFrameConfig` starts the new grid at the
+            // start of the current WO frame, so this holds only if the vote runs in the WO frame that starts with an
+            // AO frame; at any other time the execution reverts here and a later one in that frame passes.
+            (uint256 aoInitialEpoch, uint256 aoEpochsPerFrame, ) =
+                IHashConsensus(IAccountingOracle(config.ACCOUNTING_ORACLE()).getConsensusContract()).getFrameConfig();
+            _assertUint("wo-frames-in-ao-frame-rest", aoEpochsPerFrame % epochsPerFrame, 0);
+            _assertUint(
+                "wo-ao-initial-epoch-offset",
+                (initialEpoch > aoInitialEpoch ? initialEpoch - aoInitialEpoch : aoInitialEpoch - initialEpoch) %
+                    epochsPerFrame,
+                0
+            );
             if (IAccessControlEnumerable(address(withdrawalsOracleConsensus)).hasRole(MANAGE_FRAME_CONFIG_ROLE, agent)) {
                 revert InvalidFlag("wo-frame-config-agent", agent);
             }
@@ -170,7 +183,8 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertDaemonConfigValue(
             daemonConfig, ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS, daemonConfigValues.activeRebalancingGracePeriodEpochs
         );
-        // The manager replaces the Easy Track factory of LIP-38, so the EVMScriptExecutor has no role.
+        // The CMC updates the keys only through the manager (LIP-38), so neither the Agent nor the EVMScriptExecutor
+        // holds the role.
         IAccessControlEnumerable daemonConfigAcl = IAccessControlEnumerable(address(daemonConfig));
         address rebalancingManager = config.ACTIVE_REBALANCING_CONFIG_MANAGER();
         if (daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, agent)) revert InvalidFlag("daemon-config-agent", agent);

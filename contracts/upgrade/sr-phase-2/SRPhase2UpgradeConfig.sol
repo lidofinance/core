@@ -101,7 +101,8 @@ contract SRPhase2UpgradeConfig {
     /// @notice The only staking module with partial withdrawals allowed after the vote
     uint256 public immutable CMV2_STAKING_MODULE_ID;
 
-    /// @notice Gets CONFIG_MANAGER_ROLE on the OracleDaemonConfig instead of the Easy Track EVMScriptExecutor
+    /// @notice Gets CONFIG_MANAGER_ROLE on the OracleDaemonConfig; the CMC updates the ACTIVE_REBALANCING_* keys only
+    ///         through it (LIP-38)
     address public immutable ACTIVE_REBALANCING_CONFIG_MANAGER;
     /// @notice The CM Committee multisig (CMC), the only holder of the manager role on it
     address public immutable CURATED_MODULE_COMMITTEE;
