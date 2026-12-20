@@ -25,9 +25,9 @@ struct LimitsList {
     /// @dev Represented in the Basis Points (100% == 10_000)
     uint256 simulatedShareRateDeviationBPLimit;
 
-    /// @notice The max requested to exit balance in ETH
-    /// @dev Sum of all max effective balances of all requested validators should be equal or lower in one report
-    uint256 maxBalanceExitRequestedPerReportInEth;
+    /// @notice The max total withdrawal balance in ETH of one WithdrawalsOracle report
+    /// @dev A partial withdrawal counts at its amount, a full withdrawal at the max-EB weight of its WC type
+    uint256 maxBalanceWithdrawalRequestedPerReportInEth;
     /// @notice WC 0x01 max effective balance equivalent weight in ETH
     /// @dev Must fit into uint16 and be non-zero
     uint256 maxEffectiveBalanceWeightWCType01;
@@ -87,7 +87,7 @@ struct AccountingCoreLimitsPacked {
 
 /// @dev The packed operational limits persisted in a single storage slot
 struct OperationalLimitsPacked {
-    uint16 maxBalanceExitRequestedPerReportInEth;
+    uint16 maxBalanceWithdrawalRequestedPerReportInEth;
     uint16 maxEffectiveBalanceWeightWCType01;
     uint16 maxEffectiveBalanceWeightWCType02;
     uint16 maxItemsPerExtraDataTransaction;
@@ -116,7 +116,7 @@ library LimitsListPacker {
     function packOperational(
         LimitsList memory _limitsList
     ) internal pure returns (OperationalLimitsPacked memory res) {
-        res.maxBalanceExitRequestedPerReportInEth = SafeCast.toUint16(_limitsList.maxBalanceExitRequestedPerReportInEth);
+        res.maxBalanceWithdrawalRequestedPerReportInEth = SafeCast.toUint16(_limitsList.maxBalanceWithdrawalRequestedPerReportInEth);
         res.maxEffectiveBalanceWeightWCType01 = SafeCast.toUint16(_limitsList.maxEffectiveBalanceWeightWCType01);
         res.maxEffectiveBalanceWeightWCType02 = SafeCast.toUint16(_limitsList.maxEffectiveBalanceWeightWCType02);
         res.maxItemsPerExtraDataTransaction = SafeCast.toUint16(_limitsList.maxItemsPerExtraDataTransaction);
@@ -140,7 +140,7 @@ library LimitsListUnpacker {
         res.exitedEthAmountPerDayLimit = _accountingLimits.exitedEthAmountPerDayLimit;
         res.annualCLRebaseIncreaseSoftBPLimit = _accountingLimits.annualCLRebaseIncreaseSoftBPLimit;
         res.simulatedShareRateDeviationBPLimit = _accountingLimits.simulatedShareRateDeviationBPLimit;
-        res.maxBalanceExitRequestedPerReportInEth = _operationalLimitsPacked.maxBalanceExitRequestedPerReportInEth;
+        res.maxBalanceWithdrawalRequestedPerReportInEth = _operationalLimitsPacked.maxBalanceWithdrawalRequestedPerReportInEth;
         res.maxEffectiveBalanceWeightWCType01 = _operationalLimitsPacked.maxEffectiveBalanceWeightWCType01;
         res.maxEffectiveBalanceWeightWCType02 = _operationalLimitsPacked.maxEffectiveBalanceWeightWCType02;
         res.maxItemsPerExtraDataTransaction = _operationalLimitsPacked.maxItemsPerExtraDataTransaction;
@@ -177,7 +177,7 @@ library LimitsListValidator {
             _limitsList.annualCLRebaseIncreaseHardBPLimit
         );
         checkLimitValue(_limitsList.simulatedShareRateDeviationBPLimit, 0, MAX_BASIS_POINTS);
-        checkLimitValue(_limitsList.maxBalanceExitRequestedPerReportInEth, 0, type(uint16).max);
+        checkLimitValue(_limitsList.maxBalanceWithdrawalRequestedPerReportInEth, 0, type(uint16).max);
         checkLimitValue(_limitsList.maxEffectiveBalanceWeightWCType01, 1, type(uint16).max);
         checkLimitValue(_limitsList.maxEffectiveBalanceWeightWCType02, 1, type(uint16).max);
         checkLimitValue(_limitsList.maxItemsPerExtraDataTransaction, 0, type(uint16).max);

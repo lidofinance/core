@@ -23,10 +23,10 @@ import {
     EXIT_ITERATION_CHUNK,
     GatewayConsumerLimits,
     IDualGovernanceTiebreaker,
+    IAccountingOracle,
     IEasyTrack,
     IHashConsensus,
     IOracleDaemonConfig,
-    IOracleReportSanityChecker,
     IStakingRouter,
     ITriggerableWithdrawalsGateway,
     IWithdrawalsOracle,
@@ -37,8 +37,8 @@ import {
 /// @title SRPhase2UpgradeVoteScript
 /// @notice Omnibus for the SR phase 2 (LIP-38) upgrade: replaces the TriggerableWithdrawalsGateway,
 ///         plugs in the TriggerableWithdrawalsBus, moves the WithdrawalsOracle onto it and removes
-///         the exit delay penalties. It also switches to the DepositSecurityModule with optimistic top-ups
-///         and retires the TopUpGateway.
+///         the exit delay penalties. It also switches to the DepositSecurityModule with optimistic top-ups,
+///         retires the TopUpGateway, and switches to the replacement OracleReportSanityChecker of LIP-39.
 /// @dev The Dual Governance proposal has four calls. The first runs the upgrade through the Agent, starting
 ///      with `startUpgrade`. The next two replace the gateway among the tiebreaker sealable withdrawal blockers:
 ///      only the Dual Governance admin executor may change them, so they cannot go through the Agent.
@@ -55,7 +55,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     uint256 public constant DG_ITEMS_COUNT = 4;
     uint256 public constant VOTING_ITEMS_COUNT = 2;
     /// @notice Agent actions of the first Dual Governance call
-    uint256 public constant RAW_ACTIONS_COUNT = 42;
+    uint256 public constant RAW_ACTIONS_COUNT = 43;
 
     bytes32 internal constant PAUSE_ROLE = keccak256("PAUSE_ROLE");
     bytes32 internal constant RESUME_ROLE = keccak256("RESUME_ROLE");
@@ -66,8 +66,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     bytes32 internal constant REPORT_VALIDATOR_EXITING_STATUS_ROLE =
         keccak256("REPORT_VALIDATOR_EXITING_STATUS_ROLE");
     bytes32 internal constant SUBMIT_REPORT_HASH_ROLE = keccak256("SUBMIT_REPORT_HASH_ROLE");
-    bytes32 internal constant MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE =
-        keccak256("MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE");
+    bytes32 internal constant MANAGE_CONSENSUS_VERSION_ROLE = keccak256("MANAGE_CONSENSUS_VERSION_ROLE");
     bytes32 internal constant CONFIG_MANAGER_ROLE = keccak256("CONFIG_MANAGER_ROLE");
     bytes32 internal constant MANAGE_FRAME_CONFIG_ROLE = keccak256("MANAGE_FRAME_CONFIG_ROLE");
     bytes32 internal constant ACTIVE_REBALANCING_MANAGER_ROLE = keccak256("ACTIVE_REBALANCING_MANAGER_ROLE");
@@ -344,26 +343,30 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             abi.encodeCall(IAccessControl.revokeRole, (SUBMIT_REPORT_HASH_ROLE, config.EASY_TRACK_EVM_SCRIPT_EXECUTOR()))
         );
 
-        // --- OracleReportSanityChecker: one WithdrawalsOracle report must fit into the bus PWR quota ---
-        // Nobody holds the setter role, so the Agent holds it only within this vote.
-        address sanityChecker = config.ORACLE_REPORT_SANITY_CHECKER();
+        // --- LIP-39: the locator lists the replacement OracleReportSanityChecker since 1.1.2 ---
+        // The checker carries the LIP-38 sanity limit from its constructor. The new Accounting calls the new checker
+        // interface, and the AccountingOracle moves to the consensus version of the new report rules.
+        // Nobody holds the consensus version role, so the Agent holds it only within this vote.
+        address accountingOracle = config.ACCOUNTING_ORACLE();
         items[i++] = _item(
-            "1.1.24. Grant MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE on the OracleReportSanityChecker to the Agent",
-            sanityChecker,
-            abi.encodeCall(IAccessControl.grantRole, (MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE, AGENT))
+            "1.1.24. Upgrade Accounting implementation",
+            config.ACCOUNTING(),
+            abi.encodeCall(IOssifiableProxy.proxy__upgradeTo, (config.NEW_ACCOUNTING_IMPL()))
         );
         items[i++] = _item(
-            "1.1.25. Set maxBalanceExitRequestedPerReportInEth on the OracleReportSanityChecker to the PWR maxLimit of the TriggerableWithdrawalsBus",
-            sanityChecker,
-            abi.encodeCall(
-                IOracleReportSanityChecker.setMaxBalanceExitRequestedPerReportInEth,
-                (config.MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH())
-            )
+            "1.1.25. Grant MANAGE_CONSENSUS_VERSION_ROLE on the AccountingOracle to the Agent",
+            accountingOracle,
+            abi.encodeCall(IAccessControl.grantRole, (MANAGE_CONSENSUS_VERSION_ROLE, AGENT))
         );
         items[i++] = _item(
-            "1.1.26. Revoke MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE on the OracleReportSanityChecker from the Agent",
-            sanityChecker,
-            abi.encodeCall(IAccessControl.revokeRole, (MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE, AGENT))
+            "1.1.26. Set the consensus version of the AccountingOracle",
+            accountingOracle,
+            abi.encodeCall(IAccountingOracle.setConsensusVersion, (config.ACCOUNTING_ORACLE_CONSENSUS_VERSION()))
+        );
+        items[i++] = _item(
+            "1.1.27. Revoke MANAGE_CONSENSUS_VERSION_ROLE on the AccountingOracle from the Agent",
+            accountingOracle,
+            abi.encodeCall(IAccessControl.revokeRole, (MANAGE_CONSENSUS_VERSION_ROLE, AGENT))
         );
 
         // --- WithdrawalsOracle HashConsensus: 9 reports a day of at most MAX_REQUESTS_PER_REPORT records ---
@@ -371,12 +374,12 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
         // forward. The Agent holds the setter role only within this vote.
         address withdrawalsOracleConsensus = config.WITHDRAWALS_ORACLE_HASH_CONSENSUS();
         items[i++] = _item(
-            "1.1.27. Grant MANAGE_FRAME_CONFIG_ROLE on the WithdrawalsOracle HashConsensus to the Agent",
+            "1.1.28. Grant MANAGE_FRAME_CONFIG_ROLE on the WithdrawalsOracle HashConsensus to the Agent",
             withdrawalsOracleConsensus,
             abi.encodeCall(IAccessControl.grantRole, (MANAGE_FRAME_CONFIG_ROLE, AGENT))
         );
         items[i++] = _item(
-            "1.1.28. Set the frame config of the WithdrawalsOracle HashConsensus",
+            "1.1.29. Set the frame config of the WithdrawalsOracle HashConsensus",
             withdrawalsOracleConsensus,
             abi.encodeCall(
                 IHashConsensus.setFrameConfig,
@@ -384,7 +387,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             )
         );
         items[i++] = _item(
-            "1.1.29. Revoke MANAGE_FRAME_CONFIG_ROLE on the WithdrawalsOracle HashConsensus from the Agent",
+            "1.1.30. Revoke MANAGE_FRAME_CONFIG_ROLE on the WithdrawalsOracle HashConsensus from the Agent",
             withdrawalsOracleConsensus,
             abi.encodeCall(IAccessControl.revokeRole, (MANAGE_FRAME_CONFIG_ROLE, AGENT))
         );
@@ -394,22 +397,22 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
         address daemonConfig = config.ORACLE_DAEMON_CONFIG();
         OracleDaemonConfigValues memory daemonConfigValues = config.getOracleDaemonConfigValues();
         items[i++] = _item(
-            "1.1.30. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the Agent",
+            "1.1.31. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the Agent",
             daemonConfig,
             abi.encodeCall(IAccessControl.grantRole, (CONFIG_MANAGER_ROLE, AGENT))
         );
         items[i++] = _item(
-            "1.1.31. Set EXIT_ITERATION_CHUNK on the OracleDaemonConfig",
+            "1.1.32. Set EXIT_ITERATION_CHUNK on the OracleDaemonConfig",
             daemonConfig,
             abi.encodeCall(IOracleDaemonConfig.set, (EXIT_ITERATION_CHUNK, daemonConfigValues.exitIterationChunk))
         );
         items[i++] = _item(
-            "1.1.32. Set ACTIVE_REBALANCING_ENABLED on the OracleDaemonConfig",
+            "1.1.33. Set ACTIVE_REBALANCING_ENABLED on the OracleDaemonConfig",
             daemonConfig,
             abi.encodeCall(IOracleDaemonConfig.set, (ACTIVE_REBALANCING_ENABLED, daemonConfigValues.activeRebalancingEnabled))
         );
         items[i++] = _item(
-            "1.1.33. Set ACTIVE_REBALANCING_RATE_LIMIT on the OracleDaemonConfig",
+            "1.1.34. Set ACTIVE_REBALANCING_RATE_LIMIT on the OracleDaemonConfig",
             daemonConfig,
             abi.encodeCall(
                 IOracleDaemonConfig.set,
@@ -417,7 +420,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             )
         );
         items[i++] = _item(
-            "1.1.34. Set ACTIVE_REBALANCING_OPERATOR_EXCESS_BP on the OracleDaemonConfig",
+            "1.1.35. Set ACTIVE_REBALANCING_OPERATOR_EXCESS_BP on the OracleDaemonConfig",
             daemonConfig,
             abi.encodeCall(
                 IOracleDaemonConfig.set,
@@ -425,7 +428,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             )
         );
         items[i++] = _item(
-            "1.1.35. Set ACTIVE_REBALANCING_MODULE_EXCESS_BP on the OracleDaemonConfig",
+            "1.1.36. Set ACTIVE_REBALANCING_MODULE_EXCESS_BP on the OracleDaemonConfig",
             daemonConfig,
             abi.encodeCall(
                 IOracleDaemonConfig.set,
@@ -433,7 +436,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             )
         );
         items[i++] = _item(
-            "1.1.36. Set ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS on the OracleDaemonConfig",
+            "1.1.37. Set ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS on the OracleDaemonConfig",
             daemonConfig,
             abi.encodeCall(
                 IOracleDaemonConfig.set,
@@ -441,7 +444,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             )
         );
         items[i++] = _item(
-            "1.1.37. Revoke CONFIG_MANAGER_ROLE on the OracleDaemonConfig from the Agent",
+            "1.1.38. Revoke CONFIG_MANAGER_ROLE on the OracleDaemonConfig from the Agent",
             daemonConfig,
             abi.encodeCall(IAccessControl.revokeRole, (CONFIG_MANAGER_ROLE, AGENT))
         );
@@ -449,12 +452,12 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
         // It replaces the Easy Track factory of LIP-38, so the Easy Track EVMScriptExecutor gets no role here.
         address rebalancingManager = config.ACTIVE_REBALANCING_CONFIG_MANAGER();
         items[i++] = _item(
-            "1.1.38. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the ActiveRebalancingConfigManager",
+            "1.1.39. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the ActiveRebalancingConfigManager",
             daemonConfig,
             abi.encodeCall(IAccessControl.grantRole, (CONFIG_MANAGER_ROLE, rebalancingManager))
         );
         items[i++] = _item(
-            "1.1.39. Grant ACTIVE_REBALANCING_MANAGER_ROLE on the ActiveRebalancingConfigManager to the Curated Module Committee",
+            "1.1.40. Grant ACTIVE_REBALANCING_MANAGER_ROLE on the ActiveRebalancingConfigManager to the Curated Module Committee",
             rebalancingManager,
             abi.encodeCall(IAccessControl.grantRole, (ACTIVE_REBALANCING_MANAGER_ROLE, config.CURATED_MODULE_COMMITTEE()))
         );
@@ -463,17 +466,17 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
         // The CMC already holds REMOVE_ROLE on the bus, so it removes pending batches of the controller there.
         address consolidationController = config.CONSOLIDATION_CONTROLLER();
         items[i++] = _item(
-            "1.1.40. Grant PUBLISH_ROLE on the ConsolidationBus to the ConsolidationController",
+            "1.1.41. Grant PUBLISH_ROLE on the ConsolidationBus to the ConsolidationController",
             config.CONSOLIDATION_BUS(),
             abi.encodeCall(IAccessControl.grantRole, (PUBLISH_ROLE, consolidationController))
         );
         items[i++] = _item(
-            "1.1.41. Grant ALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
+            "1.1.42. Grant ALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
             consolidationController,
             abi.encodeCall(IAccessControl.grantRole, (ALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
         );
         items[i++] = _item(
-            "1.1.42. Grant DISALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
+            "1.1.43. Grant DISALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
             consolidationController,
             abi.encodeCall(IAccessControl.grantRole, (DISALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
         );

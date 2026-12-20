@@ -39,7 +39,7 @@ function nonZeroAddress(value: string | undefined, field: string): string {
  * Deploys the pre/post upgrade checks, `SRPhase2UpgradeTemplate` (which builds `SRPhase2UpgradeConfig` in its
  * constructor) and the `SRPhase2UpgradeVoteScript` omnibus on top of it.
  *
- * @dev The outgoing gateway, verifier, DSM, TopUpGateway and locator implementation are read from the live
+ * @dev The outgoing gateway, verifier, DSM, TopUpGateway, sanity checker and locator implementation are read from the live
  *      locator, not from the state file: `0600` has already overwritten those entries with the incoming addresses.
  */
 export async function main() {
@@ -115,6 +115,41 @@ export async function main() {
   ).getConsensusContract();
   const withdrawalsOracleFrame = parameters.hashConsensusForWithdrawalsOracle;
 
+  // The vote moves both oracles to new consensus versions, and setting the live version reverts. On a live network
+  // the Gloas vote (LIP-43) bumps them first, so the targets must be above the versions it leaves.
+  const accountingOracle = await locator.accountingOracle();
+  const consensusVersionAbi = ["function getConsensusVersion() view returns (uint256)"];
+  for (const [name, oracle, target] of [
+    ["AccountingOracle", accountingOracle, parameters.accountingOracle.consensusVersion],
+    ["WithdrawalsOracle", withdrawalsOracle, parameters.withdrawalsOracle.consensusVersion],
+  ] as const) {
+    const live = await new ethers.Contract(oracle, consensusVersionAbi, ethers.provider).getConsensusVersion();
+    if (BigInt(target) <= live) throw new Error(`${name} consensus version ${target} is not above the live ${live}`);
+  }
+
+  // The new Accounting implementation calls the replacement checker: it must be the one 0600 deployed for this
+  // locator, not the live one, which the post-upgrade checks alone would not tell apart
+  const accounting = await locator.accounting();
+  const newAccountingImpl = state[Sk.accounting].implementation.address;
+  const liveAccountingImpl = await OssifiableProxy__factory.connect(
+    accounting,
+    await getDeployerSigner(),
+  ).proxy__getImplementation();
+  if (newAccountingImpl.toLowerCase() === liveAccountingImpl.toLowerCase()) {
+    throw new Error("The state file holds the live Accounting implementation; run 0600 first");
+  }
+  const newAccounting = new ethers.Contract(
+    newAccountingImpl,
+    ["function LIDO_LOCATOR() view returns (address)", "function LIDO() view returns (address)"],
+    ethers.provider,
+  );
+  if (
+    (await newAccounting.LIDO_LOCATOR()).toLowerCase() !== locatorAddress.toLowerCase() ||
+    (await newAccounting.LIDO()).toLowerCase() !== (await locator.lido()).toLowerCase()
+  ) {
+    throw new Error("The new Accounting implementation does not read the live locator and Lido");
+  }
+
   const upgradeParams: SRPhase2UpgradeParametersStruct = {
     chainId,
 
@@ -134,8 +169,15 @@ export async function main() {
     withdrawalsOracleHashConsensus,
     withdrawalsOracleEpochsPerFrame: withdrawalsOracleFrame.epochsPerFrame,
     withdrawalsOracleFastLaneLengthSlots: withdrawalsOracleFrame.fastLaneLengthSlots,
+    oldOracleReportSanityChecker: await locator.oracleReportSanityChecker(),
+    newOracleReportSanityChecker: getAddress(Sk.oracleReportSanityChecker, state),
+    secondOpinionOracle: getAddress(Sk.secondOpinionOracle, state),
+    secondOpinionCommittee: nonZeroAddress(parameters.secondOpinionOracle?.committee, "secondOpinionCommittee"),
+    accounting,
+    newAccountingImpl,
+    accountingOracle,
+    accountingOracleConsensusVersion: parameters.accountingOracle.consensusVersion,
     oracleDaemonConfig: await locator.oracleDaemonConfig(),
-    oracleReportSanityChecker: await locator.oracleReportSanityChecker(),
     circuitBreaker: nonZeroAddress(getAddress(Sk.circuitBreaker, state), "circuitBreaker"),
     circuitBreakerCommittee: nonZeroAddress(state[Sk.gateSeal].sealingCommittee, "circuitBreakerCommittee"),
     resealManager: nonZeroAddress(getAddress(Sk.resealManager, state), "resealManager"),
@@ -163,7 +205,8 @@ export async function main() {
 
     gatewayConsumers,
     cmv2StakingModuleId: parameters.srPhase2UpgradeVoteScript.cmv2StakingModuleId,
-    maxBalanceExitRequestedPerReportInEth: parameters.srPhase2UpgradeVoteScript.maxBalanceExitRequestedPerReportInEth,
+    maxBalanceWithdrawalRequestedPerReportInEth:
+      parameters.oracleReportSanityChecker.maxBalanceWithdrawalRequestedPerReportInEth,
     oracleDaemonConfigValues: {
       exitIterationChunk: en0x(daemonConfigValues.EXIT_ITERATION_CHUNK),
       activeRebalancingEnabled: en0x(daemonConfigValues.ACTIVE_REBALANCING_ENABLED),

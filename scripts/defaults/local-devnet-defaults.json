@@ -115,7 +115,7 @@
       "exitedEthAmountPerDayLimit": 57600,
       "annualCLRebaseIncreaseSoftBPLimit": 700,
       "simulatedShareRateDeviationBPLimit": 250,
-      "maxBalanceExitRequestedPerReportInEth": 19200,
+      "maxBalanceWithdrawalRequestedPerReportInEth": 19200,
       "maxItemsPerExtraDataTransaction": 8,
       "maxNodeOperatorsPerExtraDataItem": 24,
       "requestTimestampMargin": 128,

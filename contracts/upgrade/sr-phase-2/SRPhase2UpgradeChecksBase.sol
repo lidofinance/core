@@ -33,6 +33,8 @@ abstract contract SRPhase2UpgradeChecksBase {
     bytes32 internal constant REPORT_VALIDATOR_EXITING_STATUS_ROLE =
         keccak256("REPORT_VALIDATOR_EXITING_STATUS_ROLE");
     bytes32 internal constant SUBMIT_REPORT_HASH_ROLE = keccak256("SUBMIT_REPORT_HASH_ROLE");
+    bytes32 internal constant MANAGE_CONSENSUS_VERSION_ROLE = keccak256("MANAGE_CONSENSUS_VERSION_ROLE");
+    /// @dev The role of the live checker that LIP-38 renames; the replacement checker has the new name
     bytes32 internal constant MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE =
         keccak256("MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE");
     bytes32 internal constant CONFIG_MANAGER_ROLE = keccak256("CONFIG_MANAGER_ROLE");
@@ -62,9 +64,6 @@ abstract contract SRPhase2UpgradeChecksBase {
         _assertAddress("locator-staking-router", locator.stakingRouter(), config.STAKING_ROUTER());
         _assertAddress("locator-withdrawal-vault", locator.withdrawalVault(), config.WITHDRAWAL_VAULT());
         _assertAddress("locator-wo", locator.validatorsExitBusOracle(), config.WITHDRAWALS_ORACLE());
-        _assertAddress(
-            "locator-sanity-checker", locator.oracleReportSanityChecker(), config.ORACLE_REPORT_SANITY_CHECKER()
-        );
         _assertAddress("locator-daemon-config", locator.oracleDaemonConfig(), config.ORACLE_DAEMON_CONFIG());
     }
 

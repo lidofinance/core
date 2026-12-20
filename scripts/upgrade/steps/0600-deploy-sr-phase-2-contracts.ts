@@ -1,3 +1,4 @@
+import { ethers } from "hardhat";
 import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
@@ -8,6 +9,7 @@ import {
   DepositSecurityModule__factory,
   LidoLocator,
   LidoLocator__factory,
+  OracleReportSanityChecker,
   StakingRouter__factory,
   TriggerableWithdrawalsBus,
   TriggerableWithdrawalsBus__factory,
@@ -34,7 +36,28 @@ import {
   readNetworkState,
   Sk,
 } from "lib";
+import { OracleReportSanityCheckerSchema } from "lib/config-schemas";
 import { encodeFunctionCall, InitializeArgs } from "lib/contract";
+
+// The live checker predates LIP-39 and LIP-38: read it with the ABI of its own version
+const LIVE_CHECKER_ABI = [
+  "function getOracleReportLimits() external view returns ((uint256 exitedEthAmountPerDayLimit, uint256 appearedEthAmountPerDayLimit, uint256 annualBalanceIncreaseBPLimit, uint256 simulatedShareRateDeviationBPLimit, uint256 maxBalanceExitRequestedPerReportInEth, uint256 maxEffectiveBalanceWeightWCType01, uint256 maxEffectiveBalanceWeightWCType02, uint256 maxItemsPerExtraDataTransaction, uint256 maxNodeOperatorsPerExtraDataItem, uint256 requestTimestampMargin, uint256 maxPositiveTokenRebase, uint256 maxCLBalanceDecreaseBP, uint256 clBalanceOraclesErrorUpperBPLimit, uint256 consolidationEthAmountPerDayLimit, uint256 exitedValidatorEthAmountLimit, uint256 externalPendingBalanceCapEth))",
+] as const;
+
+// Limits the new checker copies from the live one, so earlier votes stay in force. The LIP-39 rebase limits and
+// the LIP-38 maxBalanceWithdrawalRequestedPerReportInEth come from the upgrade parameters instead.
+const LIVE_LIMITS = [
+  "exitedEthAmountPerDayLimit",
+  "simulatedShareRateDeviationBPLimit",
+  "maxEffectiveBalanceWeightWCType01",
+  "maxEffectiveBalanceWeightWCType02",
+  "maxItemsPerExtraDataTransaction",
+  "maxNodeOperatorsPerExtraDataItem",
+  "requestTimestampMargin",
+  "consolidationEthAmountPerDayLimit",
+  "exitedValidatorEthAmountLimit",
+  "externalPendingBalanceCapEth",
+] as const;
 
 /**
  * Deploys the SR phase 2 (LIP-38) contracts on top of the enacted Gloas upgrade.
@@ -46,6 +69,9 @@ import { encodeFunctionCall, InitializeArgs } from "lib/contract";
  * `ActiveRebalancingConfigManager` is new: the vote makes it the CMC's only path to the ACTIVE_REBALANCING_*
  * keys of the OracleDaemonConfig. `ConsolidationController` is new too (LIP-42): the vote makes it a publisher
  * on the ConsolidationBus and grants its operator roles to the CMC.
+ *
+ * `OracleReportSanityChecker` is not upgradeable: the replacement of LIP-39 carries the LIP-38 names, gets a new
+ * `SecondOpinionOracle` and the new `Accounting` implementation that calls it. The Agent is the admin of both.
  *
  * `DepositSecurityModule` is not upgradeable either: the new one adds optimistic top-ups. It copies the
  * guardians and the quorum of the live DSM, takes the top-up caller from the parameters, and is handed
@@ -263,14 +289,69 @@ export async function main() {
   await deployImplementation(Sk.withdrawalsOracle, "WithdrawalsOracle", deployer, withdrawalsOracleConstructorArgs);
 
   //
-  // LidoLocator: the new DSM, gateway and bus, no ValidatorExitDelayVerifier, no TopUpGateway
+  // OracleReportSanityChecker of LIP-39 with the LIP-38 names, its SecondOpinionOracle, and the Accounting
+  // implementation that calls the new checker. The checker is not upgradeable; the new locator points to it.
+  //
+  const secondOpinionCommittee = parameters.secondOpinionOracle?.committee;
+  if (!secondOpinionCommittee) throw new Error("secondOpinionOracle.committee is missing in the upgrade parameters");
+
+  const liveChecker = new ethers.Contract(await locator.oracleReportSanityChecker(), LIVE_CHECKER_ABI, ethers.provider);
+  const liveLimits = await liveChecker.getOracleReportLimits();
+  const checkerLimits = OracleReportSanityCheckerSchema.parse({
+    ...parameters.oracleReportSanityChecker,
+    ...Object.fromEntries(LIVE_LIMITS.map((name) => [name, Number(liveLimits[name])])),
+  });
+
+  const secondOpinionOracleConstructorArgs = [agentAddress, secondOpinionCommittee];
+  const checkerConstructorArgs = (secondOpinionOracleAddress: string) => [
+    locatorAddress,
+    agentAddress,
+    checkerLimits,
+    secondOpinionOracleAddress,
+  ];
+  const accountingConstructorArgs = [locatorAddress, lidoAddress];
+
+  logStartReview();
+  await logArgs("SecondOpinionOracle", secondOpinionOracleConstructorArgs);
+  await logArgs("OracleReportSanityChecker", checkerConstructorArgs("<SecondOpinionOracle>"));
+  await logArgs("Accounting", accountingConstructorArgs);
+  await logConfirmReview();
+
+  const secondOpinionOracle = await deployWithoutProxy(
+    Sk.secondOpinionOracle,
+    "SecondOpinionOracle",
+    deployer,
+    secondOpinionOracleConstructorArgs,
+  );
+  const checker = await deployWithoutProxy(
+    Sk.oracleReportSanityChecker,
+    "OracleReportSanityChecker",
+    deployer,
+    checkerConstructorArgs(secondOpinionOracle.address),
+  );
+  const newLimits = await (
+    await loadContract<OracleReportSanityChecker>("OracleReportSanityChecker", checker.address)
+  ).getOracleReportLimits();
+  // Every field: the five LIP-39 rebase limits and the LIP-38 limit from the parameters, the rest from the live
+  // checker. The post-upgrade checks verify only the LIP-38 limit and the live values, for lack of contract size.
+  for (const [name, expected] of Object.entries(checkerLimits)) {
+    const actual = newLimits[name as keyof typeof newLimits];
+    if (actual !== BigInt(expected)) {
+      throw new Error(`New checker ${name} is ${actual}, expected ${expected}`);
+    }
+  }
+
+  await deployImplementation(Sk.accounting, "Accounting", deployer, accountingConstructorArgs);
+
+  //
+  // LidoLocator: the new DSM, gateway, bus and sanity checker, no ValidatorExitDelayVerifier, no TopUpGateway
   //
   const locatorConfig: LidoLocator.ConfigStruct = {
     accountingOracle: await locator.accountingOracle(),
     depositSecurityModule: dsm.address,
     elRewardsVault: await locator.elRewardsVault(),
     lido: lidoAddress,
-    oracleReportSanityChecker: await locator.oracleReportSanityChecker(),
+    oracleReportSanityChecker: checker.address,
     postTokenRebaseReceiver: await locator.postTokenRebaseReceiver(),
     burner: await locator.burner(),
     stakingRouter: await locator.stakingRouter(),

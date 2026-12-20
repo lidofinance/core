@@ -54,7 +54,20 @@ contract SRPhase2UpgradeConfig {
     /// @notice The fast lane length the vote passes with the new frame
     uint256 public immutable WITHDRAWALS_ORACLE_FAST_LANE_LENGTH_SLOTS;
     address public immutable ORACLE_DAEMON_CONFIG;
-    address public immutable ORACLE_REPORT_SANITY_CHECKER;
+
+    /// @notice LIP-39: the checker the vote replaces; the new locator lists the replacement
+    address public immutable OLD_ORACLE_REPORT_SANITY_CHECKER;
+    /// @notice The LIP-39 replacement checker with the LIP-38 names, the Agent as admin
+    address public immutable NEW_ORACLE_REPORT_SANITY_CHECKER;
+    address public immutable SECOND_OPINION_ORACLE;
+    /// @notice The only holder of the report hash role on the SecondOpinionOracle
+    address public immutable SECOND_OPINION_COMMITTEE;
+    /// @notice The Accounting proxy gets the implementation that calls the replacement checker
+    address public immutable ACCOUNTING;
+    address public immutable NEW_ACCOUNTING_IMPL;
+    /// @notice The AccountingOracle gets the consensus version of the LIP-39 report rules
+    address public immutable ACCOUNTING_ORACLE;
+    uint256 public immutable ACCOUNTING_ORACLE_CONSENSUS_VERSION;
     address public immutable CIRCUIT_BREAKER;
     address public immutable CIRCUIT_BREAKER_COMMITTEE;
     address public immutable RESEAL_MANAGER;
@@ -82,8 +95,8 @@ contract SRPhase2UpgradeConfig {
     address public immutable CURATED_SUBMIT_EXIT_REQUEST_HASHES_FACTORY;
     address public immutable SDVT_SUBMIT_EXIT_REQUEST_HASHES_FACTORY;
 
-    /// @notice The sanity limit the vote sets, in whole ETH
-    uint256 public immutable MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH;
+    /// @notice The sanity limit of the replacement checker, in whole ETH
+    uint256 public immutable MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH;
 
     /// @notice The only staking module with partial withdrawals allowed after the vote
     uint256 public immutable CMV2_STAKING_MODULE_ID;
@@ -131,7 +144,17 @@ contract SRPhase2UpgradeConfig {
         // The HashConsensus accepts a zero fast lane and reverts `setFrameConfig` on one longer than the frame
         WITHDRAWALS_ORACLE_FAST_LANE_LENGTH_SLOTS = params.withdrawalsOracleFastLaneLengthSlots;
         ORACLE_DAEMON_CONFIG = _nonZero(params.oracleDaemonConfig, "oracleDaemonConfig");
-        ORACLE_REPORT_SANITY_CHECKER = _nonZero(params.oracleReportSanityChecker, "oracleReportSanityChecker");
+        OLD_ORACLE_REPORT_SANITY_CHECKER =
+            _nonZero(params.oldOracleReportSanityChecker, "oldOracleReportSanityChecker");
+        NEW_ORACLE_REPORT_SANITY_CHECKER =
+            _nonZero(params.newOracleReportSanityChecker, "newOracleReportSanityChecker");
+        SECOND_OPINION_ORACLE = _nonZero(params.secondOpinionOracle, "secondOpinionOracle");
+        SECOND_OPINION_COMMITTEE = _nonZero(params.secondOpinionCommittee, "secondOpinionCommittee");
+        ACCOUNTING = _nonZero(params.accounting, "accounting");
+        NEW_ACCOUNTING_IMPL = _nonZero(params.newAccountingImpl, "newAccountingImpl");
+        ACCOUNTING_ORACLE = _nonZero(params.accountingOracle, "accountingOracle");
+        ACCOUNTING_ORACLE_CONSENSUS_VERSION =
+            _nonZeroUint(params.accountingOracleConsensusVersion, "accountingOracleConsensusVersion");
         CIRCUIT_BREAKER = _nonZero(params.circuitBreaker, "circuitBreaker");
         CIRCUIT_BREAKER_COMMITTEE = _nonZero(params.circuitBreakerCommittee, "circuitBreakerCommittee");
         RESEAL_MANAGER = _nonZero(params.resealManager, "resealManager");
@@ -166,8 +189,10 @@ contract SRPhase2UpgradeConfig {
         }
 
         _setGatewayConsumers(params.gatewayConsumers, params.triggerableWithdrawalsBus);
-        _checkSanityLimit(params.maxBalanceExitRequestedPerReportInEth, params.gatewayConsumers[0].pwrLimit.maxLimit);
-        MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH = params.maxBalanceExitRequestedPerReportInEth;
+        _checkSanityLimit(
+            params.maxBalanceWithdrawalRequestedPerReportInEth, params.gatewayConsumers[0].pwrLimit.maxLimit
+        );
+        MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH = params.maxBalanceWithdrawalRequestedPerReportInEth;
         CMV2_STAKING_MODULE_ID = _nonZeroUint(params.cmv2StakingModuleId, "cmv2StakingModuleId");
         _oracleDaemonConfigValues = params.oracleDaemonConfigValues;
         ACTIVE_REBALANCING_CONFIG_MANAGER =
@@ -186,6 +211,9 @@ contract SRPhase2UpgradeConfig {
             params.newTriggerableWithdrawalsGateway
         );
         _replaced("depositSecurityModule", params.oldDepositSecurityModule, params.newDepositSecurityModule);
+        _replaced(
+            "oracleReportSanityChecker", params.oldOracleReportSanityChecker, params.newOracleReportSanityChecker
+        );
     }
 
     /// @notice Limits the vote sets on the new gateway: the bus, then the CSM, CSM 0x02 and CMv2 ejectors.

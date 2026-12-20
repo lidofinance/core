@@ -15,7 +15,7 @@ const limits = {
   exitedEthAmountPerDayLimit: 100n,
   annualCLRebaseIncreaseSoftBPLimit: 2_000n,
   simulatedShareRateDeviationBPLimit: 250n,
-  maxBalanceExitRequestedPerReportInEth: 65_000n,
+  maxBalanceWithdrawalRequestedPerReportInEth: 65_000n,
   maxEffectiveBalanceWeightWCType01: 32n,
   maxEffectiveBalanceWeightWCType02: 2_048n,
   maxItemsPerExtraDataTransaction: 15n,

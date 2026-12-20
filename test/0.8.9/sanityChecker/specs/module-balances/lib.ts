@@ -12,7 +12,7 @@ export type OracleReportLimits = {
   exitedEthAmountPerDayLimit: bigint;
   annualCLRebaseIncreaseSoftBPLimit: bigint;
   simulatedShareRateDeviationBPLimit: bigint;
-  maxBalanceExitRequestedPerReportInEth: bigint;
+  maxBalanceWithdrawalRequestedPerReportInEth: bigint;
   maxEffectiveBalanceWeightWCType01: bigint;
   maxEffectiveBalanceWeightWCType02: bigint;
   maxItemsPerExtraDataTransaction: bigint;

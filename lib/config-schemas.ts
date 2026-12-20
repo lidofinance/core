@@ -297,7 +297,6 @@ const ActiveRebalancingConfigManagerUpgradeSchema = ActiveRebalancingConfigManag
 const SRPhase2UpgradeVoteScriptSchema = UpgradeVoteScriptSchema.extend({
   curatedSubmitExitRequestHashesFactory: EthereumAddressSchema,
   sdvtSubmitExitRequestHashesFactory: EthereumAddressSchema,
-  maxBalanceExitRequestedPerReportInEth: PositiveIntSchema,
   cmv2StakingModuleId: PositiveIntSchema,
   oracleDaemonConfig: LIP38OracleDaemonConfigSchema,
 });
@@ -423,7 +422,7 @@ export const OracleReportSanityCheckerUpgradeScheme = z.object({
   exitedEthAmountPerDayLimit: PositiveIntSchema,
   maxEffectiveBalanceWeightWCType01: PositiveIntSchema,
   maxEffectiveBalanceWeightWCType02: PositiveIntSchema,
-  maxBalanceExitRequestedPerReportInEth: PositiveIntSchema,
+  maxBalanceWithdrawalRequestedPerReportInEth: PositiveIntSchema,
   externalPendingBalanceCapEth: NonNegativeIntSchema,
   consolidationEthAmountPerDayLimit: NonNegativeIntSchema,
   exitedValidatorEthAmountLimit: PositiveIntSchema,

@@ -98,8 +98,8 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         keccak256("ANNUAL_CL_REBASE_INCREASE_LIMITS_MANAGER_ROLE");
     bytes32 public constant SHARE_RATE_DEVIATION_LIMIT_MANAGER_ROLE =
         keccak256("SHARE_RATE_DEVIATION_LIMIT_MANAGER_ROLE");
-    bytes32 public constant MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE =
-        keccak256("MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE");
+    bytes32 public constant MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH_ROLE =
+        keccak256("MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH_ROLE");
     bytes32 public constant MAX_EFFECTIVE_BALANCE_WEIGHTS_MANAGER_ROLE =
         keccak256("MAX_EFFECTIVE_BALANCE_WEIGHTS_MANAGER_ROLE");
     bytes32 public constant MAX_ITEMS_PER_EXTRA_DATA_TRANSACTION_ROLE =
@@ -239,15 +239,15 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         _updateAccountingCoreLimits(limits);
     }
 
-    /// @notice Sets the new value for the maxBalanceExitRequestedPerReportInEth
-    /// @param _maxBalanceExitRequestedPerReportInEth new maxBalanceExitRequestedPerReportInEth value
-    function setMaxBalanceExitRequestedPerReportInEth(uint256 _maxBalanceExitRequestedPerReportInEth)
+    /// @notice Sets the new value for the maxBalanceWithdrawalRequestedPerReportInEth
+    /// @param _maxBalanceWithdrawalRequestedPerReportInEth new maxBalanceWithdrawalRequestedPerReportInEth value
+    function setMaxBalanceWithdrawalRequestedPerReportInEth(uint256 _maxBalanceWithdrawalRequestedPerReportInEth)
         external
-        onlyRole(MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE)
+        onlyRole(MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH_ROLE)
     {
-        LimitsListValidator.checkLimitValue(_maxBalanceExitRequestedPerReportInEth, 0, type(uint16).max);
+        LimitsListValidator.checkLimitValue(_maxBalanceWithdrawalRequestedPerReportInEth, 0, type(uint16).max);
         OperationalLimitsPacked memory limits = _operationalLimits;
-        limits.maxBalanceExitRequestedPerReportInEth = SafeCast.toUint16(_maxBalanceExitRequestedPerReportInEth);
+        limits.maxBalanceWithdrawalRequestedPerReportInEth = SafeCast.toUint16(_maxBalanceWithdrawalRequestedPerReportInEth);
         _updateOperationalLimits(limits);
     }
 
@@ -440,16 +440,16 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         );
     }
 
-    /// @notice Applies sanity checks to the number of validator exit requests supplied to ValidatorExitBusOracle
-    /// @notice Checks the total balance of validator exit requests supplied per oracle report
-    /// @param _maxBalanceExitRequestedPerReportInEth Total balance in ETH of all validators requested to exit in the oracle report
-    function checkExitBusOracleReport(uint256 _maxBalanceExitRequestedPerReportInEth)
+    /// @notice Checks the total balance of the withdrawal requests of one WithdrawalsOracle report:
+    ///         a partial withdrawal counts at its amount, a full withdrawal at the max-EB weight of its WC type
+    /// @param _maxBalanceWithdrawalRequestedPerReportInEth Total balance in ETH requested by the report
+    function checkWithdrawalsOracleReport(uint256 _maxBalanceWithdrawalRequestedPerReportInEth)
         external
         view
     {
-        uint256 limit = _operationalLimits.maxBalanceExitRequestedPerReportInEth;
-        if (_maxBalanceExitRequestedPerReportInEth > limit) {
-            revert IncorrectSumOfExitBalancePerReport(_maxBalanceExitRequestedPerReportInEth);
+        uint256 limit = _operationalLimits.maxBalanceWithdrawalRequestedPerReportInEth;
+        if (_maxBalanceWithdrawalRequestedPerReportInEth > limit) {
+            revert IncorrectSumOfExitBalancePerReport(_maxBalanceWithdrawalRequestedPerReportInEth);
         }
     }
 
@@ -905,8 +905,8 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     function _updateOperationalLimits(OperationalLimitsPacked memory _newLimits) internal {
         OperationalLimitsPacked memory _oldLimits = _operationalLimits;
 
-        if (_oldLimits.maxBalanceExitRequestedPerReportInEth != _newLimits.maxBalanceExitRequestedPerReportInEth) {
-            emit MaxBalanceExitRequestedPerReportInEthSet(_newLimits.maxBalanceExitRequestedPerReportInEth);
+        if (_oldLimits.maxBalanceWithdrawalRequestedPerReportInEth != _newLimits.maxBalanceWithdrawalRequestedPerReportInEth) {
+            emit MaxBalanceWithdrawalRequestedPerReportInEthSet(_newLimits.maxBalanceWithdrawalRequestedPerReportInEth);
         }
         if (_oldLimits.maxEffectiveBalanceWeightWCType01 != _newLimits.maxEffectiveBalanceWeightWCType01) {
             emit MaxEffectiveBalanceWeightWCType01Set(_newLimits.maxEffectiveBalanceWeightWCType01);
@@ -935,7 +935,7 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     event SecondOpinionReportConfirmed(uint256 indexed frameRef, bytes32 reportHash);
     event AnnualCLRebaseIncreaseBPLimitsSet(uint256 softLimitBP, uint256 hardLimitBP);
     event SimulatedShareRateDeviationBPLimitSet(uint256 simulatedShareRateDeviationBPLimit);
-    event MaxBalanceExitRequestedPerReportInEthSet(uint256 maxBalanceExitRequestedPerReportInEth);
+    event MaxBalanceWithdrawalRequestedPerReportInEthSet(uint256 maxBalanceWithdrawalRequestedPerReportInEth);
     event MaxEffectiveBalanceWeightWCType01Set(uint256 maxEffectiveBalanceWeightWCType01);
     event MaxEffectiveBalanceWeightWCType02Set(uint256 maxEffectiveBalanceWeightWCType02);
     event MaxItemsPerExtraDataTransactionSet(uint256 maxItemsPerExtraDataTransaction);

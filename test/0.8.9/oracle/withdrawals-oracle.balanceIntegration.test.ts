@@ -69,7 +69,7 @@ describe("WithdrawalsOracle.sol:balanceIntegration", () => {
   };
 
   const setLimit = async (limitEth: bigint) => {
-    await oracleReportSanityChecker.connect(admin).setMaxBalanceExitRequestedPerReportInEth(limitEth);
+    await oracleReportSanityChecker.connect(admin).setMaxBalanceWithdrawalRequestedPerReportInEth(limitEth);
   };
 
   before(async () => {
@@ -105,7 +105,10 @@ describe("WithdrawalsOracle.sol:balanceIntegration", () => {
       // Grant the role to admin for setting limits
       await oracleReportSanityChecker
         .connect(admin)
-        .grantRole(await oracleReportSanityChecker.MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE(), admin.address);
+        .grantRole(
+          await oracleReportSanityChecker.MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH_ROLE(),
+          admin.address,
+        );
     });
 
     beforeEach(async () => {

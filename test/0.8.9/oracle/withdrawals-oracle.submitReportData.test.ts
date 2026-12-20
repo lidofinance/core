@@ -417,7 +417,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
     context("invokes sanity check", () => {
       before(async () => {
         await oracleReportSanityChecker.grantRole(
-          await oracleReportSanityChecker.MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE(),
+          await oracleReportSanityChecker.MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH_ROLE(),
           admin.address,
         );
       });
@@ -426,7 +426,9 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
         // Module 5 (not curated) = 2048 ETH per validator
         // Set limit to 1 validator worth
         const exitRequestsLimit = 2_048n; // 2048 ETH
-        await oracleReportSanityChecker.connect(admin).setMaxBalanceExitRequestedPerReportInEth(exitRequestsLimit);
+        await oracleReportSanityChecker
+          .connect(admin)
+          .setMaxBalanceWithdrawalRequestedPerReportInEth(exitRequestsLimit);
         const { reportData } = await prepareReportAndSubmitHash([
           { moduleId: 5, nodeOpId: 3, keyIndex: 1, amount: 0n },
           { moduleId: 5, nodeOpId: 3, keyIndex: 2, amount: 0n },
@@ -441,7 +443,9 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
         // Module 5 (not curated) = 2048 ETH per validator
         // Set limit to exactly 1 validator worth
         const exitRequestsLimit = 2_048n; // 2048 ETH
-        await oracleReportSanityChecker.connect(admin).setMaxBalanceExitRequestedPerReportInEth(exitRequestsLimit);
+        await oracleReportSanityChecker
+          .connect(admin)
+          .setMaxBalanceWithdrawalRequestedPerReportInEth(exitRequestsLimit);
         const { reportData } = await prepareReportAndSubmitHash([
           { moduleId: 5, nodeOpId: 3, keyIndex: 1, amount: 0n },
         ]);

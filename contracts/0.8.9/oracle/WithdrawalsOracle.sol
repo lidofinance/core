@@ -60,7 +60,7 @@ interface ILidoLocator {
 }
 
 interface IOracleReportSanityChecker {
-    function checkExitBusOracleReport(uint256 _maxBalanceExitRequestedPerReportInEth) external view;
+    function checkWithdrawalsOracleReport(uint256 _maxBalanceWithdrawalRequestedPerReportInEth) external view;
     function getMaxEffectiveBalanceWeightWCType01() external view returns (uint256);
     function getMaxEffectiveBalanceWeightWCType02() external view returns (uint256);
 }
@@ -442,7 +442,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
 
         (WithdrawalIntent[] memory intents, uint256 totalExitBalanceEth) = _processWithdrawalRequests(data.data);
 
-        IOracleReportSanityChecker(LOCATOR.oracleReportSanityChecker()).checkExitBusOracleReport(
+        IOracleReportSanityChecker(LOCATOR.oracleReportSanityChecker()).checkWithdrawalsOracleReport(
             totalExitBalanceEth
         );
 

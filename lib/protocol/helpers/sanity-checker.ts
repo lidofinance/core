@@ -17,8 +17,8 @@ export const updateOracleReportLimits = async (
       patch.annualCLRebaseIncreaseSoftBPLimit ?? currentLimits.annualCLRebaseIncreaseSoftBPLimit,
     simulatedShareRateDeviationBPLimit:
       patch.simulatedShareRateDeviationBPLimit ?? currentLimits.simulatedShareRateDeviationBPLimit,
-    maxBalanceExitRequestedPerReportInEth:
-      patch.maxBalanceExitRequestedPerReportInEth ?? currentLimits.maxBalanceExitRequestedPerReportInEth,
+    maxBalanceWithdrawalRequestedPerReportInEth:
+      patch.maxBalanceWithdrawalRequestedPerReportInEth ?? currentLimits.maxBalanceWithdrawalRequestedPerReportInEth,
     maxEffectiveBalanceWeightWCType01:
       patch.maxEffectiveBalanceWeightWCType01 ?? currentLimits.maxEffectiveBalanceWeightWCType01,
     maxEffectiveBalanceWeightWCType02:

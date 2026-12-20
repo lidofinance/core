@@ -78,7 +78,7 @@ async function deployOracleReportSanityCheckerForWithdrawalsOracle(lidoLocator: 
         exitedEthAmountPerDayLimit: 0n,
         annualCLRebaseIncreaseSoftBPLimit: 0n,
         simulatedShareRateDeviationBPLimit: 0n,
-        maxBalanceExitRequestedPerReportInEth: 65_535n, // Max uint16 (65,535 ETH)
+        maxBalanceWithdrawalRequestedPerReportInEth: 65_535n, // Max uint16 (65,535 ETH)
         maxEffectiveBalanceWeightWCType01: MAX_EFFECTIVE_BALANCE_WEIGHT_WC_TYPE_01,
         maxEffectiveBalanceWeightWCType02: MAX_EFFECTIVE_BALANCE_WEIGHT_WC_TYPE_02,
         maxItemsPerExtraDataTransaction: 0n,

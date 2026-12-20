@@ -58,8 +58,20 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
             "locator-top-up-gateway", ILidoLocatorWithTopUpGateway(locatorAddr).topUpGateway(), config.TOP_UP_GATEWAY()
         );
         _assertUnchangedLocatorMembers(config, locator);
+        // LIP-38 carries the holders of the renamed role over. The replacement checker grants it to nobody,
+        // which is right only while the live checker has no holder of the old role.
+        {
+            address oldChecker = config.OLD_ORACLE_REPORT_SANITY_CHECKER();
+            _assertAddress("locator-sanity-checker", locator.oracleReportSanityChecker(), oldChecker);
+            _assertUint(
+                "old-checker-withdrawal-role",
+                IAccessControlEnumerable(oldChecker).getRoleMemberCount(MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE),
+                0
+            );
+        }
 
         // The candidate implementation differs from the live one only in the members this upgrade replaces.
+        // Its sanity checker is checked after the upgrade only: the pre-upgrade checks have no room left.
         ILidoLocator candidate = ILidoLocator(config.NEW_LOCATOR_IMPLEMENTATION());
         _assertAddress("candidate-gateway", candidate.triggerableWithdrawalsGateway(), newGateway);
         _assertAddress("candidate-bus", candidate.triggerableWithdrawalsBus(), bus);
@@ -279,13 +291,12 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         if (newDsm.isDepositsPaused()) revert InvalidFlag("new-dsm-paused", address(newDsm));
     }
 
-    /// @dev Every locator member except the gateway, the bus, the verifier and the DSM this upgrade replaces,
-    ///      and the TopUpGateway it removes.
+    /// @dev Every locator member except the gateway, the bus, the verifier, the DSM and the sanity checker this
+    ///      upgrade replaces, and the TopUpGateway it removes.
     function _locatorHashOfUnchangedMembers(ILidoLocator locator) private view returns (bytes32 hash) {
         hash = _hashAddress(hash, locator.accountingOracle());
         hash = _hashAddress(hash, locator.elRewardsVault());
         hash = _hashAddress(hash, locator.lido());
-        hash = _hashAddress(hash, locator.oracleReportSanityChecker());
         hash = _hashAddress(hash, locator.burner());
         hash = _hashAddress(hash, locator.stakingRouter());
         hash = _hashAddress(hash, locator.treasury());

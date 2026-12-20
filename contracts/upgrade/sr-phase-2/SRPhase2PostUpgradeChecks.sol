@@ -19,14 +19,16 @@ import {
     ACTIVE_REBALANCING_RATE_LIMIT,
     EXIT_ITERATION_CHUNK,
     GatewayConsumerLimits,
+    IAccountingOracle,
     IDepositSecurityModule,
     IHashConsensus,
+    ILiveOracleReportSanityChecker,
     IOracleDaemonConfig,
     IOracleReportSanityChecker,
     IStakingRouter,
     ITriggerableWithdrawalsGateway,
-    IWithdrawalsOracle,
     IWithdrawalsManagerProxy,
+    IWithdrawalsOracle,
     IWithdrawalVault,
     OracleDaemonConfigValues
 } from "./SRPhase2UpgradeTypes.sol";
@@ -138,19 +140,8 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
             0
         );
 
-        // --- OracleReportSanityChecker: one WithdrawalsOracle report fits into the bus PWR quota ---
-        // No pre-check of the role: a second holder leaves a member here.
-        address sanityChecker = config.ORACLE_REPORT_SANITY_CHECKER();
-        _assertUint(
-            "sanity-exit-limit",
-            IOracleReportSanityChecker(sanityChecker).getOracleReportLimits().maxBalanceExitRequestedPerReportInEth,
-            config.MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH()
-        );
-        _assertUint(
-            "sanity-exit-limit-members",
-            IAccessControlEnumerable(sanityChecker).getRoleMemberCount(MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE),
-            0
-        );
+        // --- LIP-39: the replacement OracleReportSanityChecker, its Accounting and AccountingOracle ---
+        _assertSanityCheckerReplacement(config, locator, agent);
 
         // --- WithdrawalsOracle HashConsensus: the frame of 9 reports a day ---
         // No pre-check of the role: the setter role keeps any other live holder; only the Agent loses it.
@@ -254,6 +245,90 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
 
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(config.CONSOLIDATION_BUS());
         if (!busAcl.hasRole(PUBLISH_ROLE, controller)) revert InvalidFlag("cons-bus-controller-publisher", controller);
+    }
+
+    /// @dev The locator lists the replacement checker. It carries the LIP-38 sanity limit, keeps the live values of
+    ///      the limits that neither LIP-39 nor LIP-38 sets, and reads the new SecondOpinionOracle. The Accounting
+    ///      calls it, and the AccountingOracle runs the consensus version of the new report rules.
+    function _assertSanityCheckerReplacement(SRPhase2UpgradeConfig config, ILidoLocator locator, address agent)
+        private
+        view
+    {
+        address checker = config.NEW_ORACLE_REPORT_SANITY_CHECKER();
+        _assertAddress("locator-sanity-checker", locator.oracleReportSanityChecker(), checker);
+        _assertAddress("checker-locator", IOracleReportSanityChecker(checker).getLidoLocator(), config.LOCATOR());
+        _assertAddress(
+            "checker-second-opinion",
+            IOracleReportSanityChecker(checker).secondOpinionOracle(),
+            config.SECOND_OPINION_ORACLE()
+        );
+        _assertSingleRoleHolder("checker-admin", IAccessControlEnumerable(checker), DEFAULT_ADMIN_ROLE, agent);
+
+        IOracleReportSanityChecker.LimitsList memory limits = IOracleReportSanityChecker(checker)
+            .getOracleReportLimits();
+        ILiveOracleReportSanityChecker oldChecker = ILiveOracleReportSanityChecker(
+            config.OLD_ORACLE_REPORT_SANITY_CHECKER()
+        );
+        ILiveOracleReportSanityChecker.LimitsList memory live = oldChecker.getOracleReportLimits();
+        // The vote does not touch the old checker, so this reads its last report: Withdrawal Vault value deferred by
+        // the outgoing smoother would count as CL growth in the first report under the new ranges (LIP-39 L194)
+        _assertUint("old-checker-deferred-vault", oldChecker.lastVaultBalanceAfterTransfer(), 0);
+        _assertUint(
+            "checker-withdrawal-limit",
+            limits.maxBalanceWithdrawalRequestedPerReportInEth,
+            config.MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH()
+        );
+        _assertUint("checker-exited-per-day", limits.exitedEthAmountPerDayLimit, live.exitedEthAmountPerDayLimit);
+        _assertUint(
+            "checker-share-rate-deviation",
+            limits.simulatedShareRateDeviationBPLimit,
+            live.simulatedShareRateDeviationBPLimit
+        );
+        _assertUint("checker-weight-wc01", limits.maxEffectiveBalanceWeightWCType01, live.maxEffectiveBalanceWeightWCType01);
+        _assertUint("checker-weight-wc02", limits.maxEffectiveBalanceWeightWCType02, live.maxEffectiveBalanceWeightWCType02);
+        _assertUint(
+            "checker-extra-data-items", limits.maxItemsPerExtraDataTransaction, live.maxItemsPerExtraDataTransaction
+        );
+        _assertUint(
+            "checker-extra-data-operators",
+            limits.maxNodeOperatorsPerExtraDataItem,
+            live.maxNodeOperatorsPerExtraDataItem
+        );
+        _assertUint("checker-request-margin", limits.requestTimestampMargin, live.requestTimestampMargin);
+        _assertUint(
+            "checker-consolidation-per-day",
+            limits.consolidationEthAmountPerDayLimit,
+            live.consolidationEthAmountPerDayLimit
+        );
+        _assertUint(
+            "checker-exited-validator-eth", limits.exitedValidatorEthAmountLimit, live.exitedValidatorEthAmountLimit
+        );
+        _assertUint(
+            "checker-external-pending-cap", limits.externalPendingBalanceCapEth, live.externalPendingBalanceCapEth
+        );
+
+        IAccessControlEnumerable secondOpinion = IAccessControlEnumerable(config.SECOND_OPINION_ORACLE());
+        _assertSingleRoleHolder("second-opinion-admin", secondOpinion, DEFAULT_ADMIN_ROLE, agent);
+        _assertSingleRoleHolder(
+            "second-opinion-committee", secondOpinion, SUBMIT_REPORT_HASH_ROLE, config.SECOND_OPINION_COMMITTEE()
+        );
+
+        _assertAddress("locator-accounting", locator.accounting(), config.ACCOUNTING());
+        _assertAddress(
+            "accounting-implementation",
+            IOssifiableProxy(config.ACCOUNTING()).proxy__getImplementation(),
+            config.NEW_ACCOUNTING_IMPL()
+        );
+        address accountingOracle = config.ACCOUNTING_ORACLE();
+        _assertAddress("locator-accounting-oracle", locator.accountingOracle(), accountingOracle);
+        _assertUint(
+            "ao-consensus-version",
+            IAccountingOracle(accountingOracle).getConsensusVersion(),
+            config.ACCOUNTING_ORACLE_CONSENSUS_VERSION()
+        );
+        if (IAccessControlEnumerable(accountingOracle).hasRole(MANAGE_CONSENSUS_VERSION_ROLE, agent)) {
+            revert InvalidFlag("ao-consensus-version-agent", agent);
+        }
     }
 
     function _assertDaemonConfigValue(

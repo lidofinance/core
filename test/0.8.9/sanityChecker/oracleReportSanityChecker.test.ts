@@ -15,7 +15,7 @@ const limits = {
   exitedEthAmountPerDayLimit: 55n,
   annualCLRebaseIncreaseSoftBPLimit: 1_000n,
   simulatedShareRateDeviationBPLimit: 250n,
-  maxBalanceExitRequestedPerReportInEth: 65_000n,
+  maxBalanceWithdrawalRequestedPerReportInEth: 65_000n,
   maxEffectiveBalanceWeightWCType01: 32n,
   maxEffectiveBalanceWeightWCType02: 2_048n,
   maxItemsPerExtraDataTransaction: 15n,
@@ -310,26 +310,28 @@ describe("OracleReportSanityChecker", () => {
       expect((await checker.getOracleReportLimits()).simulatedShareRateDeviationBPLimit).to.equal(TOTAL_BASIS_POINTS);
     });
 
-    it("setMaxBalanceExitRequestedPerReportInEth: enforces ACL and uint16 bounds, updates and emits", async () => {
+    it("setMaxBalanceWithdrawalRequestedPerReportInEth: enforces ACL and uint16 bounds, updates and emits", async () => {
       const { admin, manager, stranger, checker } = await loadFixture(deployFixture);
-      const role = await checker.MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE();
+      const role = await checker.MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH_ROLE();
 
       await expect(
-        checker.connect(stranger).setMaxBalanceExitRequestedPerReportInEth(60_000n),
+        checker.connect(stranger).setMaxBalanceWithdrawalRequestedPerReportInEth(60_000n),
       ).to.be.revertedWithOZAccessControlError(stranger.address, role);
 
       await checker.connect(admin).grantRole(role, manager.address);
-      await expect(checker.connect(manager).setMaxBalanceExitRequestedPerReportInEth(OVER_UINT16))
+      await expect(checker.connect(manager).setMaxBalanceWithdrawalRequestedPerReportInEth(OVER_UINT16))
         .to.be.revertedWithCustomError(checker, "IncorrectLimitValue")
         .withArgs(OVER_UINT16, 0n, OVER_UINT16 - 1n);
-      await expect(checker.connect(manager).setMaxBalanceExitRequestedPerReportInEth(0n))
-        .to.emit(checker, "MaxBalanceExitRequestedPerReportInEthSet")
+      await expect(checker.connect(manager).setMaxBalanceWithdrawalRequestedPerReportInEth(0n))
+        .to.emit(checker, "MaxBalanceWithdrawalRequestedPerReportInEthSet")
         .withArgs(0n);
-      await expect(checker.connect(manager).setMaxBalanceExitRequestedPerReportInEth(OVER_UINT16 - 1n))
-        .to.emit(checker, "MaxBalanceExitRequestedPerReportInEthSet")
+      await expect(checker.connect(manager).setMaxBalanceWithdrawalRequestedPerReportInEth(OVER_UINT16 - 1n))
+        .to.emit(checker, "MaxBalanceWithdrawalRequestedPerReportInEthSet")
         .withArgs(OVER_UINT16 - 1n);
 
-      expect((await checker.getOracleReportLimits()).maxBalanceExitRequestedPerReportInEth).to.equal(OVER_UINT16 - 1n);
+      expect((await checker.getOracleReportLimits()).maxBalanceWithdrawalRequestedPerReportInEth).to.equal(
+        OVER_UINT16 - 1n,
+      );
     });
 
     it("setMaxEffectiveBalanceWeightWCType01: enforces ACL and uint16 bounds, updates and emits", async () => {
@@ -516,7 +518,7 @@ describe("OracleReportSanityChecker", () => {
         exitedEthAmountPerDayLimit: 56n,
         annualCLRebaseIncreaseSoftBPLimit: 500n,
         simulatedShareRateDeviationBPLimit: 251n,
-        maxBalanceExitRequestedPerReportInEth: 64_000n,
+        maxBalanceWithdrawalRequestedPerReportInEth: 64_000n,
         maxEffectiveBalanceWeightWCType01: 33n,
         maxEffectiveBalanceWeightWCType02: 2_047n,
         maxItemsPerExtraDataTransaction: 16n,
@@ -607,7 +609,7 @@ describe("OracleReportSanityChecker", () => {
         await checker.EXTERNAL_PENDING_BALANCE_CAP_MANAGER_ROLE(),
         await checker.ANNUAL_CL_REBASE_INCREASE_LIMITS_MANAGER_ROLE(),
         await checker.SHARE_RATE_DEVIATION_LIMIT_MANAGER_ROLE(),
-        await checker.MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE(),
+        await checker.MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH_ROLE(),
         await checker.MAX_EFFECTIVE_BALANCE_WEIGHTS_MANAGER_ROLE(),
         await checker.MAX_ITEMS_PER_EXTRA_DATA_TRANSACTION_ROLE(),
         await checker.MAX_NODE_OPERATORS_PER_EXTRA_DATA_ITEM_ROLE(),
@@ -643,8 +645,10 @@ describe("OracleReportSanityChecker", () => {
         checker.connect(manager).setSimulatedShareRateDeviationBPLimit(limits.simulatedShareRateDeviationBPLimit),
       ).to.not.emit(checker, "SimulatedShareRateDeviationBPLimitSet");
       await expect(
-        checker.connect(manager).setMaxBalanceExitRequestedPerReportInEth(limits.maxBalanceExitRequestedPerReportInEth),
-      ).to.not.emit(checker, "MaxBalanceExitRequestedPerReportInEthSet");
+        checker
+          .connect(manager)
+          .setMaxBalanceWithdrawalRequestedPerReportInEth(limits.maxBalanceWithdrawalRequestedPerReportInEth),
+      ).to.not.emit(checker, "MaxBalanceWithdrawalRequestedPerReportInEthSet");
       await expect(
         checker.connect(manager).setMaxEffectiveBalanceWeightWCType01(limits.maxEffectiveBalanceWeightWCType01),
       ).to.not.emit(checker, "MaxEffectiveBalanceWeightWCType01Set");
@@ -706,7 +710,7 @@ describe("OracleReportSanityChecker", () => {
         exitedEthAmountPerDayLimit: OVER_UINT32 - 1n,
         annualCLRebaseIncreaseSoftBPLimit: TOTAL_BASIS_POINTS,
         simulatedShareRateDeviationBPLimit: TOTAL_BASIS_POINTS,
-        maxBalanceExitRequestedPerReportInEth: OVER_UINT16 - 1n,
+        maxBalanceWithdrawalRequestedPerReportInEth: OVER_UINT16 - 1n,
         maxEffectiveBalanceWeightWCType01: OVER_UINT16 - 1n,
         maxEffectiveBalanceWeightWCType02: OVER_UINT16 - 1n,
         maxItemsPerExtraDataTransaction: OVER_UINT16 - 1n,
@@ -733,8 +737,8 @@ describe("OracleReportSanityChecker", () => {
       expect(accountingPacked.externalPendingBalanceCapEth).to.equal(limits.externalPendingBalanceCapEth);
 
       const operationalPacked = await checker.exposeOperationalPackedLimits();
-      expect(operationalPacked.maxBalanceExitRequestedPerReportInEth).to.equal(
-        limits.maxBalanceExitRequestedPerReportInEth,
+      expect(operationalPacked.maxBalanceWithdrawalRequestedPerReportInEth).to.equal(
+        limits.maxBalanceWithdrawalRequestedPerReportInEth,
       );
       expect(operationalPacked.requestTimestampMargin).to.equal(limits.requestTimestampMargin);
     });
@@ -779,13 +783,14 @@ describe("OracleReportSanityChecker", () => {
     it("checks exit balance, node-operator count, and extra-data item count at exact boundaries", async () => {
       const { checker } = await loadFixture(deployFixture);
 
-      await expect(checker.checkExitBusOracleReport(0n)).not.to.be.reverted;
-      await expect(checker.checkExitBusOracleReport(limits.maxBalanceExitRequestedPerReportInEth - 1n)).not.to.be
+      await expect(checker.checkWithdrawalsOracleReport(0n)).not.to.be.reverted;
+      await expect(checker.checkWithdrawalsOracleReport(limits.maxBalanceWithdrawalRequestedPerReportInEth - 1n)).not.to
+        .be.reverted;
+      await expect(checker.checkWithdrawalsOracleReport(limits.maxBalanceWithdrawalRequestedPerReportInEth)).not.to.be
         .reverted;
-      await expect(checker.checkExitBusOracleReport(limits.maxBalanceExitRequestedPerReportInEth)).not.to.be.reverted;
-      await expect(checker.checkExitBusOracleReport(limits.maxBalanceExitRequestedPerReportInEth + 1n))
+      await expect(checker.checkWithdrawalsOracleReport(limits.maxBalanceWithdrawalRequestedPerReportInEth + 1n))
         .to.be.revertedWithCustomError(checker, "IncorrectSumOfExitBalancePerReport")
-        .withArgs(limits.maxBalanceExitRequestedPerReportInEth + 1n);
+        .withArgs(limits.maxBalanceWithdrawalRequestedPerReportInEth + 1n);
 
       await expect(checker.checkNodeOperatorsPerExtraDataItemCount(7n, limits.maxNodeOperatorsPerExtraDataItem)).not.to
         .be.reverted;

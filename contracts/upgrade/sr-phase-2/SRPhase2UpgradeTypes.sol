@@ -38,9 +38,18 @@ struct SRPhase2UpgradeParameters {
     address withdrawalsOracleHashConsensus;
     uint256 withdrawalsOracleEpochsPerFrame;
     uint256 withdrawalsOracleFastLaneLengthSlots;
+    // LIP-39: the replacement checker with the LIP-38 names, its second-opinion provider and the Accounting
+    // implementation that calls it; the AccountingOracle gets the consensus version of the new report rules
+    address oldOracleReportSanityChecker;
+    address newOracleReportSanityChecker;
+    address secondOpinionOracle;
+    address secondOpinionCommittee;
+    address accounting;
+    address newAccountingImpl;
+    address accountingOracle;
+    uint256 accountingOracleConsensusVersion;
     // untouched contracts the vote reads or grants roles on
     address oracleDaemonConfig;
-    address oracleReportSanityChecker;
     address circuitBreaker;
     address circuitBreakerCommittee;
     address resealManager;
@@ -70,8 +79,8 @@ struct SRPhase2UpgradeParameters {
     GatewayConsumerLimits[] gatewayConsumers;
     // the only staking module with partial withdrawals allowed after the vote
     uint256 cmv2StakingModuleId;
-    // sanity limit the vote sets, in whole ETH; LIP-38 makes it equal to the bus PWR maxLimit
-    uint256 maxBalanceExitRequestedPerReportInEth;
+    // sanity limit of the new checker, in whole ETH; LIP-38 makes it equal to the bus PWR maxLimit
+    uint256 maxBalanceWithdrawalRequestedPerReportInEth;
     // values of the keys the vote adds to the OracleDaemonConfig
     OracleDaemonConfigValues oracleDaemonConfigValues;
     // the only CONFIG_MANAGER_ROLE holder the vote adds: the CMC updates the ACTIVE_REBALANCING_* keys through it
@@ -242,8 +251,8 @@ interface IHashConsensus {
     function setFrameConfig(uint256 epochsPerFrame, uint256 fastLaneLengthSlots) external;
 }
 
-/// @dev `LimitsList` mirrors the deployed 0.8.9 checker field by field; the vote sets only one of them.
-interface IOracleReportSanityChecker {
+/// @dev The live 0.8.9 checker the vote replaces. `LimitsList` mirrors the deployed one field by field.
+interface ILiveOracleReportSanityChecker {
     struct LimitsList {
         uint256 exitedEthAmountPerDayLimit;
         uint256 appearedEthAmountPerDayLimit;
@@ -263,9 +272,43 @@ interface IOracleReportSanityChecker {
         uint256 externalPendingBalanceCapEth;
     }
 
-    function setMaxBalanceExitRequestedPerReportInEth(uint256 _maxBalanceExitRequestedPerReportInEth) external;
+    function getOracleReportLimits() external view returns (LimitsList memory);
+
+    function lastVaultBalanceAfterTransfer() external view returns (uint256);
+}
+
+/// @dev The LIP-39 replacement checker with the LIP-38 names. `LimitsList` mirrors its source field by field.
+interface IOracleReportSanityChecker {
+    struct LimitsList {
+        uint256 exitedEthAmountPerDayLimit;
+        uint256 annualCLRebaseIncreaseSoftBPLimit;
+        uint256 simulatedShareRateDeviationBPLimit;
+        uint256 maxBalanceWithdrawalRequestedPerReportInEth;
+        uint256 maxEffectiveBalanceWeightWCType01;
+        uint256 maxEffectiveBalanceWeightWCType02;
+        uint256 maxItemsPerExtraDataTransaction;
+        uint256 maxNodeOperatorsPerExtraDataItem;
+        uint256 requestTimestampMargin;
+        uint256 annualCLRebaseIncreaseHardBPLimit;
+        uint256 clRebaseDecreaseSoftBPLimit;
+        uint256 clRebaseDecreaseHardBPLimit;
+        uint256 consolidationEthAmountPerDayLimit;
+        uint256 exitedValidatorEthAmountLimit;
+        uint256 externalPendingBalanceCapEth;
+        uint256 dailyCLRebaseDecreaseHardBPLimit;
+    }
+
+    function getLidoLocator() external view returns (address);
+
+    function secondOpinionOracle() external view returns (address);
 
     function getOracleReportLimits() external view returns (LimitsList memory);
+}
+
+interface IAccountingOracle {
+    function getConsensusVersion() external view returns (uint256);
+
+    function setConsensusVersion(uint256 version) external;
 }
 
 interface IOracleDaemonConfig {
