@@ -22,6 +22,8 @@ import {
 
 import { FUSAKA_TX_GAS_LIMIT } from "test/suite";
 
+import { isGloasUpgradeEnacted } from "./gloas-enacted";
+
 const PROPOSAL_ID = BigInt(process.env.PROPOSAL_ID || "0");
 const VOTE_ID = BigInt(process.env.VOTE_ID || "0");
 
@@ -29,6 +31,9 @@ const VOTE_ID = BigInt(process.env.VOTE_ID || "0");
 const PROPOSAL_STATUS_EXECUTED = 3n;
 
 export async function skip(): Promise<boolean> {
+  // Where the Gloas upgrade is already enacted, 0400 and 0410 skip too, so there is no vote to execute
+  if (await isGloasUpgradeEnacted()) return true;
+
   const state = readNetworkState();
   // NOT skip if contract object exists in deployed state but address set as empty string or zero address
   const address = getAddressValidated(Sk.upgradeTemplate, state);

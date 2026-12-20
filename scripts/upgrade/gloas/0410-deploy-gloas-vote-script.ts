@@ -27,6 +27,8 @@ import {
   updateObjectInState,
 } from "lib";
 
+import { isGloasUpgradeEnacted } from "./gloas-enacted";
+
 function nonZeroAddress(value: string | undefined, field: string): string {
   if (!value || /^0x0{40}$/i.test(value)) throw new Error(`${field} is missing in the deployment state`);
   return value;
@@ -41,10 +43,14 @@ function nonZeroAddress(value: string | undefined, field: string): string {
  *      incoming addresses. The locator proxy is still untouched at this point, so it answers with
  *      the addresses the vote is about to replace.
  *
- * @dev No `skip()`, for the same reason as in `0400`: `Sk.upgradeTemplate` and `Sk.upgradeVoteScript`
- *      still hold the enacted SRv3 artifacts, so the check would skip this step. Following the EDF
- *      precedent, those keys are overwritten by each release.
+ * @dev `skip()` keys on the chain, as in `0400`: `Sk.upgradeTemplate` and `Sk.upgradeVoteScript`
+ *      may still hold the enacted SRv3 artifacts, so a check of the state would skip this step
+ *      wrongly. Following the EDF precedent, those keys are overwritten by each release.
  */
+export async function skip(): Promise<boolean> {
+  return isGloasUpgradeEnacted();
+}
+
 export async function main() {
   const state = readNetworkState();
   const parameters = readUpgradeParameters();

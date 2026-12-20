@@ -73,7 +73,7 @@ fwr = { maxLimit = 150, limitPerFrame = 1, frameDurationInSec = 384 }
 
 # Accounting oracle configuration
 [accountingOracle]
-consensusVersion = 8         # LIP-39 report rules, set by the SR phase 2 vote (live: 7 after the Gloas vote of LIP-43)
+consensusVersion = 8         # LIP-39 report rules, set by the SR phase 2 vote (live: 7)
 
 # Withdrawals oracle configuration
 [withdrawalsOracle]

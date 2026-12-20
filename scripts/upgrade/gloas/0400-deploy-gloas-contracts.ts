@@ -29,6 +29,8 @@ import {
   Sk,
 } from "lib";
 
+import { isGloasUpgradeEnacted } from "./gloas-enacted";
+
 /**
  * Deploys the Gloas-aware replacements on top of the enacted SRv3 and EDF releases.
  *
@@ -37,11 +39,15 @@ import {
  * and `WithdrawalVault` are here even though this release does not change their source: both hold
  * the consolidation gateway in an immutable, so replacing the gateway forces them along.
  *
- * @dev No `skip()` on purpose. It would key on state entries that SRv3 already filled, so
- *      `checkArtifactDeployedAndLog` would report the outgoing contracts as deployed and skip the
- *      whole step. The outgoing addresses are read from the live locator rather than from the
- *      state file, which the deployments below overwrite.
+ * @dev `skip()` keys on the chain, not on the state entries that SRv3 already filled: the step skips
+ *      only where the Gloas upgrade is enacted (see `isGloasUpgradeEnacted`). The outgoing addresses
+ *      are read from the live locator rather than from the state file, which the deployments below
+ *      overwrite.
  */
+export async function skip(): Promise<boolean> {
+  return isGloasUpgradeEnacted();
+}
+
 export async function main() {
   const state = readNetworkState();
   const parameters = readUpgradeParameters();
