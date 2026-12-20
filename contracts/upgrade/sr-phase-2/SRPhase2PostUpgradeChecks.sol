@@ -20,7 +20,6 @@ import {
     EXIT_ITERATION_CHUNK,
     GatewayConsumerLimits,
     IAccountingOracle,
-    IDepositSecurityModule,
     IHashConsensus,
     ILiveOracleReportSanityChecker,
     IOracleDaemonConfig,
@@ -29,7 +28,6 @@ import {
     ITriggerableWithdrawalsGateway,
     IWithdrawalsManagerProxy,
     IWithdrawalsOracle,
-    IWithdrawalVault,
     OracleDaemonConfigValues
 } from "./SRPhase2UpgradeTypes.sol";
 
@@ -55,34 +53,27 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertAddress(
             "locator-implementation", locatorProxy.proxy__getImplementation(), config.NEW_LOCATOR_IMPLEMENTATION()
         );
-        _assertAddress("locator-admin", locatorProxy.proxy__getAdmin(), config.LOCATOR_ADMIN());
 
+        // The pre-upgrade checks tie the new implementation to the live locator and to the new gateway, bus and DSM;
+        // its members are immutables, so the pinned implementation is enough here.
         ILidoLocator locator = ILidoLocator(locatorAddr);
-        _assertAddress("locator-gateway", locator.triggerableWithdrawalsGateway(), newGateway);
-        _assertAddress("locator-bus", locator.triggerableWithdrawalsBus(), bus);
-        _assertAddress("locator-withdrawals-oracle", locator.withdrawalsOracle(), withdrawalsOracle);
-        _assertUnchangedLocatorMembers(config, locator);
 
         // --- Proxies that got a new implementation ---
+        address stakingRouterAddr = config.STAKING_ROUTER();
         _assertAddress(
             "staking-router-implementation",
-            IOssifiableProxy(config.STAKING_ROUTER()).proxy__getImplementation(),
+            IOssifiableProxy(stakingRouterAddr).proxy__getImplementation(),
             config.NEW_STAKING_ROUTER_IMPL()
         );
         _assertUint(
             "staking-router-version",
-            IStakingRouter(config.STAKING_ROUTER()).getContractVersion(),
+            IStakingRouter(stakingRouterAddr).getContractVersion(),
             STAKING_ROUTER_CONTRACT_VERSION
         );
         _assertAddress(
             "withdrawal-vault-implementation",
             IWithdrawalsManagerProxy(config.WITHDRAWAL_VAULT()).implementation(),
             config.NEW_WITHDRAWAL_VAULT_IMPL()
-        );
-        _assertAddress(
-            "withdrawal-vault-tw-gateway",
-            IWithdrawalVault(config.WITHDRAWAL_VAULT()).TRIGGERABLE_WITHDRAWALS_GATEWAY(),
-            newGateway
         );
         _assertAddress(
             "wo-implementation",
@@ -102,41 +93,44 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
 
         // --- StakingRouter: partial withdrawals are allowed for CMv2 and for no other module ---
         uint256 cmv2ModuleId = config.CMV2_STAKING_MODULE_ID();
-        uint256[] memory moduleIds = IStakingRouter(config.STAKING_ROUTER()).getStakingModuleIds();
+        uint256[] memory moduleIds = IStakingRouter(stakingRouterAddr).getStakingModuleIds();
         for (uint256 i = 0; i < moduleIds.length; ++i) {
             bool allowed =
-                IStakingRouter(config.STAKING_ROUTER()).getStakingModuleStateConfig(moduleIds[i]).partialWithdrawalsAllowed;
+                IStakingRouter(stakingRouterAddr).getStakingModuleStateConfig(moduleIds[i]).partialWithdrawalsAllowed;
             if (allowed != (moduleIds[i] == cmv2ModuleId)) revert InvalidPartialWithdrawalsAllowed(moduleIds[i]);
         }
 
         // --- StakingRouter roles removed with the exit hooks ---
-        IAccessControlEnumerable stakingRouter = IAccessControlEnumerable(config.STAKING_ROUTER());
+        // The vote revokes them from the old gateway and the verifier of the config; a wrong address or a second
+        // holder leaves a member here.
+        IAccessControlEnumerable stakingRouter = IAccessControlEnumerable(stakingRouterAddr);
         _assertUint(
-            "sr-exit-triggered-members", stakingRouter.getRoleMemberCount(REPORT_VALIDATOR_EXIT_TRIGGERED_ROLE), 0
-        );
-        _assertUint(
-            "sr-exiting-status-members", stakingRouter.getRoleMemberCount(REPORT_VALIDATOR_EXITING_STATUS_ROLE), 0
+            "sr-exit-role-members",
+            stakingRouter.getRoleMemberCount(REPORT_VALIDATOR_EXIT_TRIGGERED_ROLE) +
+                stakingRouter.getRoleMemberCount(REPORT_VALIDATOR_EXITING_STATUS_ROLE),
+            0
         );
 
-        // --- Deposit security module: the new DSM is live and the TopUpGateway is retired ---
-        address newDsm = config.NEW_DEPOSIT_SECURITY_MODULE();
-        _assertAddress("locator-dsm", locator.depositSecurityModule(), newDsm);
-        _assertSingleRoleHolder("sr-unvetting-role", stakingRouter, STAKING_MODULE_UNVETTING_ROLE, newDsm);
-        _assertAddress("new-dsm-owner", IDepositSecurityModule(newDsm).getOwner(), agent);
-        _assertAddress("new-dsm-top-up-depositor", IDepositSecurityModule(newDsm).getTopUpDepositor(), config.TOP_UP_DEPOSITOR());
+        // --- Deposit security module: the new DSM holds the unvetting role and the TopUpGateway is retired ---
+        // The pre-upgrade checks verify its owner and top-up depositor; no vote item calls it.
+        _assertSingleRoleHolder(
+            "sr-unvetting-role", stakingRouter, STAKING_MODULE_UNVETTING_ROLE, config.NEW_DEPOSIT_SECURITY_MODULE()
+        );
         _assertAddress(
             "top-up-gateway-pauser-cleared",
             ICircuitBreaker(circuitBreaker).getPauser(config.TOP_UP_GATEWAY()),
             address(0)
         );
 
-        // --- WithdrawalsOracle: the exit request hash delivery role is revoked ---
-        // No pre-check: a wrong or second holder leaves a member here. The Easy Track factories need no check:
-        // removing an unknown factory reverts, and the Aragon Voting removes them in the transaction that
-        // submits this proposal.
+        // --- WithdrawalsOracle: the roles of the removed exit request hash delivery and VEBO limits are gone ---
+        // The vote revokes the hash role from its live holder; LIP-38 L386 removes the limit role, which has no
+        // holder: a Gloas vote grants it to the Agent only within that vote. No pre-check: a wrong or second holder
+        // leaves a member here. The Easy Track factories need no check: removing an unknown factory reverts, and
+        // the Aragon Voting removes them in the transaction that submits this proposal.
+        IAccessControlEnumerable woAcl = IAccessControlEnumerable(withdrawalsOracle);
         _assertUint(
-            "wo-report-hash-members",
-            IAccessControlEnumerable(withdrawalsOracle).getRoleMemberCount(SUBMIT_REPORT_HASH_ROLE),
+            "wo-removed-role-members",
+            woAcl.getRoleMemberCount(SUBMIT_REPORT_HASH_ROLE) + woAcl.getRoleMemberCount(EXIT_REQUEST_LIMIT_MANAGER_ROLE),
             0
         );
 

@@ -33,6 +33,8 @@ abstract contract SRPhase2UpgradeChecksBase {
     bytes32 internal constant REPORT_VALIDATOR_EXITING_STATUS_ROLE =
         keccak256("REPORT_VALIDATOR_EXITING_STATUS_ROLE");
     bytes32 internal constant SUBMIT_REPORT_HASH_ROLE = keccak256("SUBMIT_REPORT_HASH_ROLE");
+    /// @dev The role of the VEBO limits that LIP-38 removes from the WithdrawalsOracle
+    bytes32 internal constant EXIT_REQUEST_LIMIT_MANAGER_ROLE = keccak256("EXIT_REQUEST_LIMIT_MANAGER_ROLE");
     bytes32 internal constant MANAGE_CONSENSUS_VERSION_ROLE = keccak256("MANAGE_CONSENSUS_VERSION_ROLE");
     /// @dev The role of the live checker that LIP-38 renames; the replacement checker has the new name
     bytes32 internal constant MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE =
@@ -57,7 +59,8 @@ abstract contract SRPhase2UpgradeChecksBase {
     uint256 internal constant WITHDRAWALS_ORACLE_PREVIOUS_CONTRACT_VERSION = 3;
     uint256 internal constant WITHDRAWALS_ORACLE_CONTRACT_VERSION = 4;
 
-    /// @dev Addresses the vote must leave untouched; checked identically before and after.
+    /// @dev Addresses the vote must leave untouched, checked before the vote. The post-upgrade checks pin the new
+    ///      locator implementation, and the pre-upgrade hash ties its members to the live ones.
     ///      The WithdrawalsOracle is read through the deprecated `validatorsExitBusOracle()` alias: the live
     ///      locator before the vote has no `withdrawalsOracle()` getter.
     function _assertUnchangedLocatorMembers(SRPhase2UpgradeConfig config, ILidoLocator locator) internal view {

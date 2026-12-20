@@ -13,7 +13,7 @@ import {SRPhase2UpgradeParameters} from "./SRPhase2UpgradeTypes.sol";
 /// @notice Pre/post checks wrapping the SR phase 2 (LIP-38) upgrade vote.
 /// @dev `startUpgrade` and `finishUpgrade` must run in the same transaction, so the whole vote
 ///      reverts if the observed state does not match what was deployed. The Dual Governance calls of the vote
-///      run between them, so both checks cover the tiebreaker sealable withdrawal blockers too.
+///      run between them, so the post-upgrade checks cover the tiebreaker sealable withdrawal blockers too.
 ///      The checks themselves live in two contracts deployed before the template, so each contract stays
 ///      below the EIP-170 limit, and the template initcode with its constructor arguments below the EIP-3860 limit.
 contract SRPhase2UpgradeTemplate is IUpgradeTemplate {
