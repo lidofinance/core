@@ -1,11 +1,23 @@
 import { ethers } from "hardhat";
+import { DaoCall, executeScratchDecision } from "scripts/utils/scratch-governance";
 
-import { Burner, StakingRouter, WithdrawalQueueERC721, WithdrawalsOracle } from "typechain-types";
+import {
+  Burner,
+  StakingRouter,
+  TriggerableWithdrawalsGateway,
+  WithdrawalQueueERC721,
+  WithdrawalsOracle,
+} from "typechain-types";
 
 import { loadContract } from "lib/contract";
 import { makeTx } from "lib/deploy";
 import { log } from "lib/log";
 import { readNetworkState, Sk } from "lib/state-file";
+
+const CIRCUIT_BREAKER_ABI = [
+  "function getPauser(address _pausable) external view returns (address)",
+  "function registerPauser(address _pausable, address _newPauser)",
+];
 
 export async function main() {
   const deployer = (await ethers.provider.getSigner()).address;
@@ -23,6 +35,7 @@ export async function main() {
   const accountingAddress = state[Sk.accounting].proxy.address;
   const withdrawalsOracleAddress = state[Sk.withdrawalsOracle].proxy.address;
   const depositSecurityModuleAddress = state[Sk.depositSecurityModule].address;
+  const triggerableWithdrawalsGatewayAddress = state[Sk.triggerableWithdrawalsGateway].address;
 
   // StakingRouter
   const stakingRouter = await loadContract<StakingRouter>("StakingRouter", stakingRouterAddress);
@@ -45,25 +58,36 @@ export async function main() {
     from: deployer,
   });
 
-  // WithdrawalsOracle
-  if (circuitBreakerAddress) {
-    const withdrawalsOracle = await loadContract<WithdrawalsOracle>("WithdrawalsOracle", withdrawalsOracleAddress);
-    await makeTx(withdrawalsOracle, "grantRole", [await withdrawalsOracle.PAUSE_ROLE(), circuitBreakerAddress], {
-      from: deployer,
-    });
-  } else {
-    log(`CircuitBreaker is not specified or deployed: skipping assigning PAUSE_ROLE of withdrawalsOracle`);
-    log.emptyLine();
-  }
-
-  // WithdrawalQueue
+  // WithdrawalsOracle, WithdrawalQueue and TriggerableWithdrawalsGateway: the CircuitBreaker may pause them, with the
+  // Agent as their pauser, as for the staking modules in 0140. On mainnet the vote registers the GateSeal committee.
   const withdrawalQueue = await loadContract<WithdrawalQueueERC721>("WithdrawalQueueERC721", withdrawalQueueAddress);
   if (circuitBreakerAddress) {
-    await makeTx(withdrawalQueue, "grantRole", [await withdrawalQueue.PAUSE_ROLE(), circuitBreakerAddress], {
-      from: deployer,
-    });
+    const withdrawalsOracle = await loadContract<WithdrawalsOracle>("WithdrawalsOracle", withdrawalsOracleAddress);
+    const triggerableWithdrawalsGateway = await loadContract<TriggerableWithdrawalsGateway>(
+      "TriggerableWithdrawalsGateway",
+      triggerableWithdrawalsGatewayAddress,
+    );
+    const circuitBreaker = new ethers.Contract(circuitBreakerAddress, CIRCUIT_BREAKER_ABI, ethers.provider);
+    const registerPauserCalls: DaoCall[] = [];
+    for (const pausable of [withdrawalsOracle, withdrawalQueue, triggerableWithdrawalsGateway]) {
+      await makeTx(pausable, "grantRole", [await pausable.PAUSE_ROLE(), circuitBreakerAddress], { from: deployer });
+      const pausableAddress = await pausable.getAddress();
+      if (ethers.getAddress(await circuitBreaker.getPauser(pausableAddress)) !== ethers.getAddress(agentAddress)) {
+        registerPauserCalls.push({
+          to: circuitBreakerAddress,
+          data: circuitBreaker.interface.encodeFunctionData("registerPauser", [pausableAddress, agentAddress]),
+        });
+      }
+    }
+    // The Agent is the CircuitBreaker admin, so only it registers pausers
+    if (registerPauserCalls.length > 0) {
+      await executeScratchDecision(
+        { description: "Scratch CircuitBreaker pausers of the core", agent: registerPauserCalls },
+        state,
+      );
+    }
   } else {
-    log(`CircuitBreaker is not specified or deployed: skipping assigning PAUSE_ROLE of withdrawalQueue`);
+    log(`CircuitBreaker is not specified or deployed: skipping its PAUSE_ROLE and pausers of the core contracts`);
     log.emptyLine();
   }
 

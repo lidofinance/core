@@ -124,8 +124,9 @@ describe("Integration: Dual Governance", () => {
     ).to.be.revertedWith("APP_AUTH_FAILED");
   });
 
-  it("lets the reseal manager pause and resume the withdrawal queue and the exit bus oracle", async () => {
-    for (const sealable of [ctx.contracts.withdrawalQueue, ctx.contracts.withdrawalsOracle]) {
+  it("lets the reseal manager pause and resume the withdrawal queue, the oracle and the withdrawals gateway", async () => {
+    const { withdrawalQueue, withdrawalsOracle, triggerableWithdrawalsGateway } = ctx.contracts;
+    for (const sealable of [withdrawalQueue, withdrawalsOracle, triggerableWithdrawalsGateway]) {
       expect(await sealable.hasRole(await sealable.PAUSE_ROLE(), resealManager)).to.equal(true);
       expect(await sealable.hasRole(await sealable.RESUME_ROLE(), resealManager)).to.equal(true);
     }

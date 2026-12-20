@@ -33,8 +33,13 @@ export async function main() {
   const resealManager = state[Sk.resealManager].address;
   const acl = await loadContract<ACL>("ACL", state[Sk.aragonAcl].proxy.address);
 
-  // Items 35-38: the reseal manager may pause and resume the withdrawal queue and the exit bus oracle.
-  const sealables = [state[Sk.withdrawalQueueERC721].proxy.address, state[Sk.withdrawalsOracle].proxy.address];
+  // Items 35-38: the reseal manager may pause and resume the withdrawal queue and the exit bus oracle. The SR phase 2
+  // vote gives it the same roles on the triggerable withdrawals gateway (LIP-38).
+  const sealables = [
+    state[Sk.withdrawalQueueERC721].proxy.address,
+    state[Sk.withdrawalsOracle].proxy.address,
+    state[Sk.triggerableWithdrawalsGateway].address,
+  ];
   const resealCalls: DaoCall[] = sealables.flatMap((sealable) =>
     [PAUSE_ROLE, RESUME_ROLE].map((role) => ({
       to: sealable,

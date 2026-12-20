@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { ZeroAddress } from "ethers";
 import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
@@ -11,10 +12,10 @@ import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
   DISABLED_TRIGGERABLE_WITHDRAWALS_LIMIT,
   drainWithdrawalRequestsQueue,
-  ensureRoleFromAgent,
   fixedTriggerableWithdrawalsLimit,
   setTriggerableWithdrawalsConsumerLimits,
 } from "lib/protocol/helpers";
+import { readNetworkState } from "lib/state-file";
 
 import { encodeEIP7002Payload } from "test/0.8.9/withdrawalVault/eip7002Mock";
 import { Snapshot } from "test/suite";
@@ -22,6 +23,13 @@ import { Snapshot } from "test/suite";
 const GWEI_PER_ETH = 10n ** 9n;
 const PWR_LIMIT_GWEI = 10_000n * GWEI_PER_ETH;
 const FWR_LIMIT = 10n;
+
+const CIRCUIT_BREAKER_ABI = [
+  "function getPauser(address _pausable) view returns (address)",
+  "function isPauserLive(address _pauser) view returns (bool)",
+  "function registerPauser(address _pausable, address _newPauser)",
+  "function pause(address _pausable)",
+];
 
 /**
  * Modules withdrawals flow of LIP-38 on the deployed protocol: a consumer with its own limits (a staking module
@@ -158,10 +166,23 @@ describe("Integration: TriggerableWithdrawalsGateway module path", () => {
     ).to.emit(gateway, "WithdrawalsTriggered");
   });
 
-  it("stops both paths while paused", async () => {
-    const agent = await ctx.getSigner("agent");
-    await ensureRoleFromAgent(ctx, gateway, await gateway.PAUSE_ROLE(), agent);
-    await gateway.connect(agent).pauseFor(3600n);
+  it("stops both paths when its CircuitBreaker pauser pauses it", async () => {
+    // LIP-38: the CircuitBreaker may pause the gateway, and a pauser is registered for it
+    const circuitBreakerAddress = readNetworkState().circuitBreaker?.address;
+    if (!circuitBreakerAddress) throw new Error("CircuitBreaker address is missing in the state file");
+    const circuitBreaker = new ethers.Contract(circuitBreakerAddress, CIRCUIT_BREAKER_ABI, ethers.provider);
+    const gatewayAddress = await gateway.getAddress();
+    expect(await gateway.hasRole(await gateway.PAUSE_ROLE(), circuitBreakerAddress)).to.equal(true);
+    const pauserAddress = await circuitBreaker.getPauser(gatewayAddress);
+    expect(pauserAddress).to.not.equal(ZeroAddress);
+
+    // Other suites move the time past the pauser heartbeat; the Agent, the CircuitBreaker admin, renews it
+    if (!(await circuitBreaker.isPauserLive(pauserAddress))) {
+      const agent = await ctx.getSigner("agent");
+      await circuitBreaker.connect(agent).getFunction("registerPauser")(gatewayAddress, pauserAddress);
+    }
+    const pauser = await impersonate(pauserAddress, ether("1"));
+    await expect(circuitBreaker.connect(pauser).getFunction("pause")(gatewayAddress)).to.emit(gateway, "Paused");
 
     const fee = await withdrawalVault.getWithdrawalRequestFee();
 
