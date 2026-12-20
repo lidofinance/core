@@ -142,9 +142,11 @@ const ConsolidationMigratorSchema = z.object({
   consolidationCommittee: EthereumAddressSchema.optional(),
 });
 
-// Consolidation controller schema: intra-module consolidations for CMv2 (LIP-42)
+// Consolidation controller schema: intra-module consolidations for CMv2 (LIP-42).
+// Scratch: no CMC exists, so the operator roles are granted only when a committee is given
 const ConsolidationControllerSchema = z.object({
   moduleId: PositiveIntSchema,
+  committee: EthereumAddressSchema.optional(),
 });
 
 // Top-up gateway schema

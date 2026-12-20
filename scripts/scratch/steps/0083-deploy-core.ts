@@ -431,22 +431,11 @@ export async function main() {
     { from: deployer },
   );
 
-  // Grant MANAGE_ROLE to deployer for testing
-  await makeTx(consolidationBus, "grantRole", [await consolidationBus.MANAGE_ROLE(), deployer], { from: deployer });
-
   // Grant ADD_CONSOLIDATION_REQUEST_ROLE on Gateway to Bus
   await makeTx(
     consolidationGateway,
     "grantRole",
     [await consolidationGateway.ADD_CONSOLIDATION_REQUEST_ROLE(), consolidationBus_.address],
-    { from: deployer },
-  );
-
-  // Also grant ADD_CONSOLIDATION_REQUEST_ROLE to deployer for direct testing
-  await makeTx(
-    consolidationGateway,
-    "grantRole",
-    [await consolidationGateway.ADD_CONSOLIDATION_REQUEST_ROLE(), deployer],
     { from: deployer },
   );
 
@@ -475,11 +464,6 @@ export async function main() {
 
   await makeTx(consolidationMigrator, "initialize", [admin], { from: deployer });
 
-  // Grant ALLOW_PAIR_ROLE to deployer for testing
-  await makeTx(consolidationMigrator, "grantRole", [await consolidationMigrator.ALLOW_PAIR_ROLE(), deployer], {
-    from: deployer,
-  });
-
   // Register ConsolidationMigrator as publisher on ConsolidationBus
 
   await makeTx(consolidationBus, "grantRole", [await consolidationBus.PUBLISH_ROLE(), consolidationMigrator_.address], {
@@ -506,16 +490,19 @@ export async function main() {
 
   await makeTx(consolidationController, "initialize", [admin], { from: deployer });
 
-  // Grant the operator roles to deployer for testing: there is no CMC on scratch, so the deployer stands in for it
-  await makeTx(consolidationController, "grantRole", [await consolidationController.ALLOW_OPERATOR_ROLE(), deployer], {
-    from: deployer,
-  });
-  await makeTx(
-    consolidationController,
-    "grantRole",
-    [await consolidationController.DISALLOW_OPERATOR_ROLE(), deployer],
-    { from: deployer },
-  );
+  // A scratch deploy has no CMC: the operator roles are granted only when a committee is configured.
+  // The deployer keeps no operational role on the consolidation contracts: on mainnet only the CMC
+  // and the contracts in the chain hold them.
+  if (consolidationControllerParams.committee) {
+    for (const role of [
+      await consolidationController.ALLOW_OPERATOR_ROLE(),
+      await consolidationController.DISALLOW_OPERATOR_ROLE(),
+    ]) {
+      await makeTx(consolidationController, "grantRole", [role, consolidationControllerParams.committee], {
+        from: deployer,
+      });
+    }
+  }
 
   // Register ConsolidationController as publisher on ConsolidationBus
   await makeTx(

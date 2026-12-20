@@ -5,7 +5,7 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
 import { ConsolidationBus, ConsolidationController } from "typechain-types";
 
-import { ether, findEventsWithInterfaces, impersonate } from "lib";
+import { certainAddress, ether, findEventsWithInterfaces, impersonate } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
   calcConsolidationBatchHash,
@@ -64,7 +64,17 @@ describe("Integration: ConsolidationController (Real CMv2 -> Real CMv2)", () => 
     controller = ctx.contracts.consolidationController;
     agent = await ctx.getSigner("agent");
 
-    const [committeeAddress] = await controller.getRoleMembers(await controller.ALLOW_OPERATOR_ROLE());
+    const allowOperatorRole = await controller.ALLOW_OPERATOR_ROLE();
+    const operatorRoleMembers = await controller.getRoleMembers(allowOperatorRole);
+    let committeeAddress: string;
+    if (operatorRoleMembers.length > 0) {
+      committeeAddress = operatorRoleMembers[0];
+    } else {
+      // Scratch grants the operator roles to no one, as it has no CMC: a stand-in gets both from the Agent
+      committeeAddress = certainAddress("consolidation-controller:committee");
+      await controller.connect(agent).grantRole(allowOperatorRole, committeeAddress);
+      await controller.connect(agent).grantRole(await controller.DISALLOW_OPERATOR_ROLE(), committeeAddress);
+    }
     committee = await impersonate(committeeAddress, ether("10"));
 
     const REMOVE_ROLE = await consolidationBus.REMOVE_ROLE();
