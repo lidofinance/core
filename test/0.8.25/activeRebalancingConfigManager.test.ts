@@ -61,7 +61,11 @@ describe("ActiveRebalancingConfigManager.sol", () => {
   let originalState: string;
 
   const deployManager = (bounds: KeyBounds = BOUNDS, daemonConfigAddress?: string) =>
-    new ActiveRebalancingConfigManager__factory(deployer).deploy(admin, daemonConfigAddress ?? daemonConfig, bounds);
+    new ActiveRebalancingConfigManager__factory(deployer).deploy(
+      committee,
+      daemonConfigAddress ?? daemonConfig,
+      bounds,
+    );
 
   before(async () => {
     [deployer, admin, committee, stranger] = await ethers.getSigners();
@@ -73,7 +77,6 @@ describe("ActiveRebalancingConfigManager.sol", () => {
 
     manager = await deployManager();
     await daemonConfig.connect(admin).grantRole(await daemonConfig.CONFIG_MANAGER_ROLE(), manager);
-    await manager.connect(admin).grantRole(await manager.ACTIVE_REBALANCING_MANAGER_ROLE(), committee);
   });
 
   beforeEach(async () => (originalState = await Snapshot.take()));
@@ -81,10 +84,10 @@ describe("ActiveRebalancingConfigManager.sol", () => {
   afterEach(async () => await Snapshot.restore(originalState));
 
   context("constructor", () => {
-    it("reverts on a zero admin", async () => {
+    it("reverts on a zero manager", async () => {
       await expect(new ActiveRebalancingConfigManager__factory(deployer).deploy(ZeroAddress, daemonConfig, BOUNDS))
         .to.be.revertedWithCustomError(manager, "ZeroArgument")
-        .withArgs("admin");
+        .withArgs("manager");
     });
 
     it("reverts on a zero OracleDaemonConfig", async () => {
@@ -117,20 +120,14 @@ describe("ActiveRebalancingConfigManager.sol", () => {
       ]);
     });
 
-    it("stores the OracleDaemonConfig and the bounds", async () => {
+    it("stores the manager, the OracleDaemonConfig and the bounds", async () => {
+      expect(await manager.MANAGER()).to.equal(committee.address);
       expect(await manager.ORACLE_DAEMON_CONFIG()).to.equal(await daemonConfig.getAddress());
       const bounds = await manager.getBounds();
       expect(bounds.rateLimit).to.deep.equal([BOUNDS.rateLimit.min, BOUNDS.rateLimit.max]);
       expect(bounds.operatorExcessBP).to.deep.equal([BOUNDS.operatorExcessBP.min, BOUNDS.operatorExcessBP.max]);
       expect(bounds.moduleExcessBP).to.deep.equal([BOUNDS.moduleExcessBP.min, BOUNDS.moduleExcessBP.max]);
       expect(bounds.gracePeriodEpochs).to.deep.equal([BOUNDS.gracePeriodEpochs.min, BOUNDS.gracePeriodEpochs.max]);
-    });
-
-    it("grants only the admin role", async () => {
-      const fresh = await deployManager();
-      expect(await fresh.getRoleMemberCount(await fresh.DEFAULT_ADMIN_ROLE())).to.equal(1n);
-      expect(await fresh.hasRole(await fresh.DEFAULT_ADMIN_ROLE(), admin)).to.equal(true);
-      expect(await fresh.getRoleMemberCount(await fresh.ACTIVE_REBALANCING_MANAGER_ROLE())).to.equal(0n);
     });
   });
 
@@ -143,17 +140,30 @@ describe("ActiveRebalancingConfigManager.sol", () => {
         expect(inputs.map((input) => input.type)).to.not.include("bytes");
       }
     });
+
+    it("has no function that changes the manager or the bounds", async () => {
+      const setters = manager.interface.fragments
+        .filter((f) => f.type === "function" && !(f as unknown as { constant: boolean }).constant)
+        .map((f) => (f as unknown as { name: string }).name)
+        .sort();
+      expect(setters).to.deep.equal([
+        "setEnabled",
+        "setGracePeriodEpochs",
+        "setModuleExcessBP",
+        "setOperatorExcessBP",
+        "setRateLimit",
+      ]);
+    });
   });
 
   context("setEnabled", () => {
-    it("reverts for a caller without the manager role", async () => {
-      const role = await manager.ACTIVE_REBALANCING_MANAGER_ROLE();
+    it("reverts for a caller other than the manager", async () => {
       await expect(manager.connect(stranger).setEnabled(true))
-        .to.be.revertedWithCustomError(manager, "AccessControlUnauthorizedAccount")
-        .withArgs(stranger.address, role);
-      await expect(manager.connect(admin).setEnabled(true))
-        .to.be.revertedWithCustomError(manager, "AccessControlUnauthorizedAccount")
-        .withArgs(admin.address, role);
+        .to.be.revertedWithCustomError(manager, "SenderNotManager")
+        .withArgs(stranger.address);
+      await expect(manager.connect(deployer).setEnabled(true))
+        .to.be.revertedWithCustomError(manager, "SenderNotManager")
+        .withArgs(deployer.address);
     });
 
     it("switches the flag on as 0x01 and off as 0x00", async () => {
@@ -178,10 +188,10 @@ describe("ActiveRebalancingConfigManager.sol", () => {
     const { min, max } = BOUNDS[bounds];
 
     context(setter, () => {
-      it("reverts for a caller without the manager role", async () => {
+      it("reverts for a caller other than the manager", async () => {
         await expect(manager.connect(stranger)[setter](min))
-          .to.be.revertedWithCustomError(manager, "AccessControlUnauthorizedAccount")
-          .withArgs(stranger.address, await manager.ACTIVE_REBALANCING_MANAGER_ROLE());
+          .to.be.revertedWithCustomError(manager, "SenderNotManager")
+          .withArgs(stranger.address);
       });
 
       it("reverts below the min", async () => {
@@ -249,7 +259,6 @@ describe("ActiveRebalancingConfigManager.sol", () => {
       const unbounded = { min: 0n, max: MaxUint256 };
       const wide = await deployManager({ ...BOUNDS, rateLimit: unbounded });
       await daemonConfig.connect(admin).grantRole(await daemonConfig.CONFIG_MANAGER_ROLE(), wide);
-      await wide.connect(admin).grantRole(await wide.ACTIVE_REBALANCING_MANAGER_ROLE(), committee);
 
       for (const value of VALUES) {
         await wide.connect(committee).setRateLimit(value);

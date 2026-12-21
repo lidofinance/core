@@ -1,7 +1,6 @@
 import { ethers } from "hardhat";
 
 import {
-  ActiveRebalancingConfigManager,
   ActiveRebalancingConfigManager__factory,
   ConsolidationBus,
   ConsolidationController,
@@ -96,9 +95,10 @@ export async function main() {
   // Deploy ActiveRebalancingConfigManager: the only path to the ACTIVE_REBALANCING_* keys (LIP-38)
   //
 
+  // The manager is immutable. A scratch deploy has no committee, so the Agent is the manager unless one is configured.
   const activeRebalancingParams = state[Sk.activeRebalancingConfigManager].deployParameters;
   const activeRebalancingConfigManagerArgs: ConstructorArgs<ActiveRebalancingConfigManager__factory> = [
-    admin,
+    activeRebalancingParams.committee ?? agentAddress,
     oracleDaemonConfig_.address,
     activeRebalancingParams.bounds,
   ];
@@ -111,19 +111,6 @@ export async function main() {
   await makeTx(oracleDaemonConfig, "grantRole", [CONFIG_MANAGER_ROLE, activeRebalancingConfigManager_.address], {
     from: deployer,
   });
-  // A scratch deploy has no CMC: the manager role is granted only when a committee is configured
-  if (activeRebalancingParams.committee) {
-    const activeRebalancingConfigManager = await loadContract<ActiveRebalancingConfigManager>(
-      "ActiveRebalancingConfigManager",
-      activeRebalancingConfigManager_.address,
-    );
-    await makeTx(
-      activeRebalancingConfigManager,
-      "grantRole",
-      [await activeRebalancingConfigManager.ACTIVE_REBALANCING_MANAGER_ROLE(), activeRebalancingParams.committee],
-      { from: deployer },
-    );
-  }
 
   //
   // Deploy WstETH

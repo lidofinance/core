@@ -101,10 +101,12 @@ contract SRPhase2UpgradeConfig {
     /// @notice The only staking module with partial withdrawals allowed after the vote
     uint256 public immutable CMV2_STAKING_MODULE_ID;
 
-    /// @notice Gets CONFIG_MANAGER_ROLE on the OracleDaemonConfig; the CMC updates the ACTIVE_REBALANCING_* keys only
-    ///         through it (LIP-38)
+    /// @notice Gets CONFIG_MANAGER_ROLE on the OracleDaemonConfig; the committee updates the ACTIVE_REBALANCING_* keys
+    ///         only through it (LIP-38)
     address public immutable ACTIVE_REBALANCING_CONFIG_MANAGER;
-    /// @notice The CM Committee multisig (CMC), the only holder of the manager role on it
+    /// @notice The immutable manager of the ActiveRebalancingConfigManager, a committee separate from the CMC
+    address public immutable ACTIVE_REBALANCING_COMMITTEE;
+    /// @notice The CM Committee multisig (CMC): the operator of the ConsolidationController
     address public immutable CURATED_MODULE_COMMITTEE;
 
     /// @notice The bus the vote adds the ConsolidationController to as a publisher
@@ -198,6 +200,7 @@ contract SRPhase2UpgradeConfig {
         _oracleDaemonConfigValues = params.oracleDaemonConfigValues;
         ACTIVE_REBALANCING_CONFIG_MANAGER =
             _nonZero(params.activeRebalancingConfigManager, "activeRebalancingConfigManager");
+        ACTIVE_REBALANCING_COMMITTEE = _nonZero(params.activeRebalancingCommittee, "activeRebalancingCommittee");
         CURATED_MODULE_COMMITTEE = _nonZero(params.curatedModuleCommittee, "curatedModuleCommittee");
         _activeRebalancingBounds = params.activeRebalancingBounds;
         CONSOLIDATION_BUS = _nonZero(params.consolidationBus, "consolidationBus");

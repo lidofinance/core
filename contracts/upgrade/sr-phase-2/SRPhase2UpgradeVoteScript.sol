@@ -62,7 +62,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     uint256 public constant DG_ITEMS_COUNT = 5;
     uint256 public constant VOTING_ITEMS_COUNT = 2;
     /// @notice Agent actions of the first Dual Governance call
-    uint256 public constant RAW_ACTIONS_COUNT = 43;
+    uint256 public constant RAW_ACTIONS_COUNT = 42;
 
     bytes32 internal constant PAUSE_ROLE = keccak256("PAUSE_ROLE");
     bytes32 internal constant RESUME_ROLE = keccak256("RESUME_ROLE");
@@ -76,7 +76,6 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     bytes32 internal constant MANAGE_CONSENSUS_VERSION_ROLE = keccak256("MANAGE_CONSENSUS_VERSION_ROLE");
     bytes32 internal constant CONFIG_MANAGER_ROLE = keccak256("CONFIG_MANAGER_ROLE");
     bytes32 internal constant MANAGE_FRAME_CONFIG_ROLE = keccak256("MANAGE_FRAME_CONFIG_ROLE");
-    bytes32 internal constant ACTIVE_REBALANCING_MANAGER_ROLE = keccak256("ACTIVE_REBALANCING_MANAGER_ROLE");
     bytes32 internal constant STAKING_MODULE_UNVETTING_ROLE = keccak256("STAKING_MODULE_UNVETTING_ROLE");
     bytes32 internal constant PUBLISH_ROLE = keccak256("PUBLISH_ROLE");
     bytes32 internal constant ALLOW_OPERATOR_ROLE = keccak256("ALLOW_OPERATOR_ROLE");
@@ -481,35 +480,30 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             daemonConfig,
             abi.encodeCall(IAccessControl.revokeRole, (CONFIG_MANAGER_ROLE, AGENT))
         );
-        // The CMC updates the ACTIVE_REBALANCING_* keys only through the manager, which checks the key list and the
-        // bounds (LIP-38). The Easy Track EVMScriptExecutor gets no role here.
-        address rebalancingManager = config.ACTIVE_REBALANCING_CONFIG_MANAGER();
+        // The committee updates the ACTIVE_REBALANCING_* keys only through the manager, which checks the key list and
+        // the bounds (LIP-38). The committee is its immutable manager, so the vote grants no role on it. The Easy Track
+        // EVMScriptExecutor gets no role here.
         items[i++] = _item(
             "1.1.39. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the ActiveRebalancingConfigManager",
             daemonConfig,
-            abi.encodeCall(IAccessControl.grantRole, (CONFIG_MANAGER_ROLE, rebalancingManager))
-        );
-        items[i++] = _item(
-            "1.1.40. Grant ACTIVE_REBALANCING_MANAGER_ROLE on the ActiveRebalancingConfigManager to the Curated Module Committee",
-            rebalancingManager,
-            abi.encodeCall(IAccessControl.grantRole, (ACTIVE_REBALANCING_MANAGER_ROLE, config.CURATED_MODULE_COMMITTEE()))
+            abi.encodeCall(IAccessControl.grantRole, (CONFIG_MANAGER_ROLE, config.ACTIVE_REBALANCING_CONFIG_MANAGER()))
         );
 
         // --- ConsolidationController (LIP-42): intra-module consolidations for CMv2 ---
         // The CMC already holds REMOVE_ROLE on the bus, so it removes pending batches of the controller there.
         address consolidationController = config.CONSOLIDATION_CONTROLLER();
         items[i++] = _item(
-            "1.1.41. Grant PUBLISH_ROLE on the ConsolidationBus to the ConsolidationController",
+            "1.1.40. Grant PUBLISH_ROLE on the ConsolidationBus to the ConsolidationController",
             config.CONSOLIDATION_BUS(),
             abi.encodeCall(IAccessControl.grantRole, (PUBLISH_ROLE, consolidationController))
         );
         items[i++] = _item(
-            "1.1.42. Grant ALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
+            "1.1.41. Grant ALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
             consolidationController,
             abi.encodeCall(IAccessControl.grantRole, (ALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
         );
         items[i++] = _item(
-            "1.1.43. Grant DISALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
+            "1.1.42. Grant DISALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
             consolidationController,
             abi.encodeCall(IAccessControl.grantRole, (DISALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
         );

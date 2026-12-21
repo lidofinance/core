@@ -31,7 +31,7 @@ import {
 } from "lib";
 
 function nonZeroAddress(value: string | undefined, field: string): string {
-  if (!value || /^0x0{40}$/i.test(value)) throw new Error(`${field} is missing in the deployment state`);
+  if (!value || /^0x0{40}$/i.test(value)) throw new Error(`${field} is missing or zero`);
   return value;
 }
 
@@ -277,7 +277,11 @@ export async function main() {
       activeRebalancingGracePeriodEpochs: en0x(daemonConfigValues.ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS),
     },
     activeRebalancingConfigManager: getAddress(Sk.activeRebalancingConfigManager, state),
-    curatedModuleCommittee: parameters.activeRebalancingConfigManager.committee,
+    activeRebalancingCommittee: parameters.activeRebalancingConfigManager.committee,
+    curatedModuleCommittee: nonZeroAddress(
+      parameters.consolidationMigrator.consolidationCommittee,
+      "consolidationMigrator.consolidationCommittee",
+    ),
     activeRebalancingBounds: parameters.activeRebalancingConfigManager.bounds,
 
     consolidationBus: getAddress(Sk.consolidationBus, state),

@@ -1,4 +1,5 @@
 import { expect } from "chai";
+import { ZeroAddress } from "ethers";
 import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
@@ -12,8 +13,8 @@ import { getAddressValidated, readNetworkState, Sk } from "lib/state-file";
 
 import { Snapshot } from "test/suite";
 
-// Curated Module Committee multisig by chain id: the manager role holder after the SR phase 2 vote (LIP-38).
-// Forks only: a scratch deploy has no committee, so the suite grants the role to a test signer there.
+// Curated Module Committee multisig (CMC) by chain id. The manager is a separate committee (LIP-38), so it must differ.
+// Forks only: a scratch deploy has no committee, so the Agent is the manager there.
 const CURATED_MODULE_COMMITTEE: Record<string, string> = {
   "1": "0x2570e0b22AD904501dfB0d49575991ACB801dD91",
   "560048": "0x84DffcfB232594975C608DE92544Ff239a24c9E9",
@@ -49,19 +50,10 @@ describe("Integration: ActiveRebalancingConfigManager", () => {
       return this.skip();
     }
 
-    let scratchCommittee: HardhatEthersSigner;
-    [stranger, scratchCommittee] = await ethers.getSigners();
+    [stranger] = await ethers.getSigners();
     daemonConfig = ctx.contracts.oracleDaemonConfig;
     manager = await loadContract<ActiveRebalancingConfigManager>("ActiveRebalancingConfigManager", managerAddress);
-
-    const role = await manager.ACTIVE_REBALANCING_MANAGER_ROLE();
-    if (ctx.isScratch) {
-      committee = scratchCommittee;
-      await manager.connect(await ctx.getSigner("agent")).grantRole(role, committee.address);
-    } else {
-      const [committeeAddress] = await manager.getRoleMembers(role);
-      committee = await impersonate(committeeAddress, ether("10"));
-    }
+    committee = await impersonate(await manager.MANAGER(), ether("10"));
   });
 
   beforeEach(async () => (snapshot = await Snapshot.take()));
@@ -70,31 +62,32 @@ describe("Integration: ActiveRebalancingConfigManager", () => {
 
   after(async () => await Snapshot.restore(originalSnapshot));
 
-  it("is the CONFIG_MANAGER_ROLE holder of the OracleDaemonConfig and is owned by the Agent", async () => {
+  it("is the CONFIG_MANAGER_ROLE holder of the OracleDaemonConfig", async () => {
     expect(await manager.ORACLE_DAEMON_CONFIG()).to.equal(await daemonConfig.getAddress());
     expect(await daemonConfig.hasRole(await daemonConfig.CONFIG_MANAGER_ROLE(), manager)).to.equal(true);
-
-    const agent = await ctx.getSigner("agent");
-    const adminRole = await manager.DEFAULT_ADMIN_ROLE();
-    expect(await manager.getRoleMembers(adminRole)).to.deep.equal([agent.address]);
   });
 
-  it("has the Curated Module Committee as its only manager after the vote", async function () {
-    if (ctx.isScratch) return this.skip();
+  it("has a committee other than the CMC as its manager, or the configured one on a scratch deploy", async function () {
+    const managerAddress = await manager.MANAGER();
+    if (ctx.isScratch) {
+      // Scratch 0083 uses the configured committee, and the Agent without one
+      const configured = readNetworkState()[Sk.activeRebalancingConfigManager]?.deployParameters?.committee;
+      expect(managerAddress).to.equal(configured ?? (await ctx.getSigner("agent")).address);
+      return;
+    }
 
     const { chainId } = await ethers.provider.getNetwork();
-    const expected = CURATED_MODULE_COMMITTEE[chainId.toString()];
-    if (!expected) return this.skip();
+    const curatedModuleCommittee = CURATED_MODULE_COMMITTEE[chainId.toString()];
+    if (!curatedModuleCommittee) return this.skip();
 
-    const role = await manager.ACTIVE_REBALANCING_MANAGER_ROLE();
-    expect(await manager.getRoleMembers(role)).to.deep.equal([expected]);
+    expect(managerAddress).to.not.equal(ZeroAddress);
+    expect(managerAddress).to.not.equal(curatedModuleCommittee);
   });
 
-  it("rejects a caller without the manager role", async () => {
-    await expect(manager.connect(stranger).setEnabled(true)).to.be.revertedWithCustomError(
-      manager,
-      "AccessControlUnauthorizedAccount",
-    );
+  it("rejects a caller other than the manager", async () => {
+    await expect(manager.connect(stranger).setEnabled(true))
+      .to.be.revertedWithCustomError(manager, "SenderNotManager")
+      .withArgs(stranger.address);
   });
 
   it("lets the committee switch Phase 3 on and off", async () => {
