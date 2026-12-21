@@ -320,4 +320,20 @@ contract StakingModuleV2__MockForStakingRouter is IStakingModule, IStakingModule
     function mock__getTotalModuleStake(uint256 _totalModuleStake) external {
         totalModuleStake_mocked = _totalModuleStake;
     }
+
+    uint256 private topUpCapacity_mocked;
+    bool private revertOnGetTopUpCapacity_mocked;
+
+    function getTopUpCapacity() external view returns (uint256) {
+        require(!revertOnGetTopUpCapacity_mocked, "getTopUpCapacity called");
+        return topUpCapacity_mocked;
+    }
+
+    function mock__getTopUpCapacity(uint256 _topUpCapacity) external {
+        topUpCapacity_mocked = _topUpCapacity;
+    }
+
+    function mock__revertOnGetTopUpCapacity(bool shouldRevert) external {
+        revertOnGetTopUpCapacity_mocked = shouldRevert;
+    }
 }

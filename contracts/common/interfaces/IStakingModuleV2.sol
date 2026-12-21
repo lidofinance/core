@@ -27,4 +27,8 @@ interface IStakingModuleV2 {
 
     /// @notice returns the total amount of ETH staked in the module, in wei
     function getTotalModuleStake() external view returns (uint256);
+
+    /// @notice Returns the amount of top-ups the module has room for at the moment, in wei
+    /// @dev An upper bound: a top-up can still get less because of the keys and limits passed and the module's rules
+    function getTopUpCapacity() external view returns (uint256);
 }

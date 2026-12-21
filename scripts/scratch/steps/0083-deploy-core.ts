@@ -194,7 +194,7 @@ export async function main() {
     "StakingRouter",
     proxyContractsOwner,
     deployer,
-    [depositContract, lidoAddress, locator.address, stakingRouterParams.maxEBType1, stakingRouterParams.maxEBType2],
+    [depositContract, lidoAddress, locator.address, stakingRouterParams.maxEBType1],
     null,
     true,
     {
