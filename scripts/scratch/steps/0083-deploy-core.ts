@@ -95,7 +95,7 @@ export async function main() {
   // Deploy ActiveRebalancingConfigManager: the only path to the ACTIVE_REBALANCING_* keys (LIP-38)
   //
 
-  // The manager is immutable. A scratch deploy has no committee, so the Agent is the manager unless one is configured.
+  // The manager is immutable. A scratch deploy has no CMC, so the Agent is the manager unless a committee is configured.
   const activeRebalancingParams = state[Sk.activeRebalancingConfigManager].deployParameters;
   const activeRebalancingConfigManagerArgs: ConstructorArgs<ActiveRebalancingConfigManager__factory> = [
     activeRebalancingParams.committee ?? agentAddress,

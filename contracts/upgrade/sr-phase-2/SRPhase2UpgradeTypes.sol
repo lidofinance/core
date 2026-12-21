@@ -83,11 +83,10 @@ struct SRPhase2UpgradeParameters {
     uint256 maxBalanceWithdrawalRequestedPerReportInEth;
     // values of the keys the vote adds to the OracleDaemonConfig
     OracleDaemonConfigValues oracleDaemonConfigValues;
-    // the only CONFIG_MANAGER_ROLE holder the vote adds: the committee updates the ACTIVE_REBALANCING_* keys through it
+    // the only CONFIG_MANAGER_ROLE holder the vote adds: the CMC updates the ACTIVE_REBALANCING_* keys through it
     address activeRebalancingConfigManager;
-    // the immutable manager of the ActiveRebalancingConfigManager, a committee separate from the CMC
-    address activeRebalancingCommittee;
-    // the CM Committee multisig (CMC): the operator of the ConsolidationController
+    // the CM Committee multisig (CMC): the immutable manager of the ActiveRebalancingConfigManager and the operator
+    // of the ConsolidationController
     address curatedModuleCommittee;
     // bounds the manager must carry, checked before the vote
     IActiveRebalancingConfigManager.KeyBounds activeRebalancingBounds;

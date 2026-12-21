@@ -277,7 +277,6 @@ export async function main() {
       activeRebalancingGracePeriodEpochs: en0x(daemonConfigValues.ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS),
     },
     activeRebalancingConfigManager: getAddress(Sk.activeRebalancingConfigManager, state),
-    activeRebalancingCommittee: parameters.activeRebalancingConfigManager.committee,
     curatedModuleCommittee: nonZeroAddress(
       parameters.consolidationMigrator.consolidationCommittee,
       "consolidationMigrator.consolidationCommittee",

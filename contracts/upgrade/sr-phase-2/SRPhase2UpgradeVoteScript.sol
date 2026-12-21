@@ -480,8 +480,8 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             daemonConfig,
             abi.encodeCall(IAccessControl.revokeRole, (CONFIG_MANAGER_ROLE, AGENT))
         );
-        // The committee updates the ACTIVE_REBALANCING_* keys only through the manager, which checks the key list and
-        // the bounds (LIP-38). The committee is its immutable manager, so the vote grants no role on it. The Easy Track
+        // The CMC updates the ACTIVE_REBALANCING_* keys only through the manager, which checks the key list and the
+        // bounds (LIP-38). The CMC is its immutable manager, so the vote grants no role on it. The Easy Track
         // EVMScriptExecutor gets no role here.
         items[i++] = _item(
             "1.1.39. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the ActiveRebalancingConfigManager",

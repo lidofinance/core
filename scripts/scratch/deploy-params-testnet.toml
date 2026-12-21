@@ -141,7 +141,7 @@ ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = 0            # New operator grace perio
 
 # Holds CONFIG_MANAGER_ROLE on the OracleDaemonConfig: the manager updates the five ACTIVE_REBALANCING_* keys
 # through it, each numeric value within the bounds below (LIP-38). The manager is immutable: set `committee` to
-# make it the manager; a scratch deploy has no committee, so by default the Agent is the manager.
+# make it the manager; a scratch deploy has no CMC, so by default the Agent is the manager.
 [activeRebalancingConfigManager]
 
 # Inclusive bounds, fixed at deployment. Test values, not the release ones: LIP-38 does not fix the bound values yet.

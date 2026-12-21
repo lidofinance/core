@@ -144,12 +144,12 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(bus);
         _assertSingleRoleHolder("bus-admin", busAcl, DEFAULT_ADMIN_ROLE, agent);
 
-        // --- ActiveRebalancingConfigManager: the committee is its manager, and it has the agreed bounds ---
-        // The vote gives it CONFIG_MANAGER_ROLE, so its bounds are the only limits on the committee. The manager and
-        // the bounds are immutable, so the vote grants no role on it.
+        // --- ActiveRebalancingConfigManager: the CMC is its manager, and it has the agreed bounds ---
+        // The vote gives it CONFIG_MANAGER_ROLE, so its bounds are the only limits on the CMC. The manager and the
+        // bounds are immutable, so the vote grants no role on it.
         IActiveRebalancingConfigManager rebalancingManager =
             IActiveRebalancingConfigManager(config.ACTIVE_REBALANCING_CONFIG_MANAGER());
-        _assertAddress("ar-manager-manager", rebalancingManager.MANAGER(), config.ACTIVE_REBALANCING_COMMITTEE());
+        _assertAddress("ar-manager-manager", rebalancingManager.MANAGER(), config.CURATED_MODULE_COMMITTEE());
         _assertAddress("ar-manager-daemon-config", rebalancingManager.ORACLE_DAEMON_CONFIG(), config.ORACLE_DAEMON_CONFIG());
         if (keccak256(abi.encode(rebalancingManager.getBounds())) != keccak256(abi.encode(config.getActiveRebalancingBounds()))) {
             revert InvalidActiveRebalancingBounds();

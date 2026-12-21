@@ -183,8 +183,8 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertDaemonConfigValue(
             daemonConfig, ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS, daemonConfigValues.activeRebalancingGracePeriodEpochs
         );
-        // The committee updates the keys only through the manager (LIP-38), so neither the committee, the Agent nor
-        // the EVMScriptExecutor holds the role.
+        // The CMC updates the keys only through the manager (LIP-38), so neither the CMC, the Agent nor the
+        // EVMScriptExecutor holds the role.
         IAccessControlEnumerable daemonConfigAcl = IAccessControlEnumerable(address(daemonConfig));
         address rebalancingManager = config.ACTIVE_REBALANCING_CONFIG_MANAGER();
         if (daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, agent)) revert InvalidFlag("daemon-config-agent", agent);
@@ -195,9 +195,9 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         if (daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, evmScriptExecutor)) {
             revert InvalidFlag("daemon-config-executor", evmScriptExecutor);
         }
-        address rebalancingCommittee = config.ACTIVE_REBALANCING_COMMITTEE();
-        if (daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, rebalancingCommittee)) {
-            revert InvalidFlag("daemon-config-ar-committee", rebalancingCommittee);
+        address curatedModuleCommittee = config.CURATED_MODULE_COMMITTEE();
+        if (daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, curatedModuleCommittee)) {
+            revert InvalidFlag("daemon-config-cmc", curatedModuleCommittee);
         }
 
         // --- New gateway ---

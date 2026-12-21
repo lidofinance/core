@@ -66,8 +66,8 @@ const LIVE_LIMITS = [
  * `TriggerableWithdrawalsBus` is deployed behind a proxy. `WithdrawalVault` holds the gateway in an
  * immutable and `LidoLocator` lists it, so both get a new implementation; `StakingRouter` gets one
  * without the exit hooks, and `WithdrawalsOracle` one that publishes its reports to the bus.
- * `ActiveRebalancingConfigManager` is new: the vote makes it the only path of its committee to the
- * ACTIVE_REBALANCING_* keys of the OracleDaemonConfig. `ConsolidationController` is new too (LIP-42): the vote makes it a publisher
+ * `ActiveRebalancingConfigManager` is new: the vote makes it the CMC's only path to the ACTIVE_REBALANCING_*
+ * keys of the OracleDaemonConfig. `ConsolidationController` is new too (LIP-42): the vote makes it a publisher
  * on the ConsolidationBus and grants its operator roles to the CMC.
  *
  * `OracleReportSanityChecker` is not upgradeable: the replacement of LIP-39 carries the LIP-38 names, gets a new
@@ -177,7 +177,7 @@ export async function main() {
   );
 
   //
-  // ActiveRebalancingConfigManager: the committee is its immutable manager, and the vote grants it CONFIG_MANAGER_ROLE
+  // ActiveRebalancingConfigManager: the CMC is its immutable manager, and the vote grants it CONFIG_MANAGER_ROLE
   //
   const activeRebalancingConfigManagerArgs: ConstructorArgs<ActiveRebalancingConfigManager__factory> = [
     parameters.activeRebalancingConfigManager.committee,

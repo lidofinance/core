@@ -276,7 +276,7 @@ const ActiveRebalancingBoundsSchema = z
   .object({ min: NonNegativeIntSchema, max: NonNegativeIntSchema })
   .refine(({ min, max }) => min <= max, { message: "min must not exceed max" });
 
-// ActiveRebalancingConfigManager: the bounds within which the committee updates the ACTIVE_REBALANCING_* keys (LIP-38)
+// ActiveRebalancingConfigManager: the bounds within which the CMC updates the ACTIVE_REBALANCING_* keys (LIP-38)
 const ActiveRebalancingConfigManagerBoundsSchema = z.object({
   rateLimit: ActiveRebalancingBoundsSchema,
   operatorExcessBP: ActiveRebalancingBoundsSchema,
@@ -284,13 +284,13 @@ const ActiveRebalancingConfigManagerBoundsSchema = z.object({
   gracePeriodEpochs: ActiveRebalancingBoundsSchema,
 });
 
-// Scratch: no committee exists, so the Agent is the immutable manager unless a committee is given
+// Scratch: no CMC exists, so the Agent is the immutable manager unless a committee is given
 const ActiveRebalancingConfigManagerSchema = z.object({
   committee: EthereumAddressSchema.optional(),
   bounds: ActiveRebalancingConfigManagerBoundsSchema,
 });
 
-// Upgrade: the committee multisig is the immutable manager; it is separate from the CMC
+// Upgrade: the CMC multisig is the immutable manager
 const ActiveRebalancingConfigManagerUpgradeSchema = ActiveRebalancingConfigManagerSchema.extend({
   committee: NonZeroEthereumAddressSchema,
 });

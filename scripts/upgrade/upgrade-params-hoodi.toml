@@ -34,7 +34,7 @@ externalPendingBalanceCapEth = 300                     # Extra external pending 
 
 # LIP-39 second-opinion provider, deployed with the replacement checker; the Agent is its admin
 [secondOpinionOracle]
-committee = "0x0534aA41907c9631fae990960bCC72d75fA7cfeD"   # TODO: placeholder (the Agent) until the DAO approves the committee multisig
+committee = "0x0534aA41907c9631fae990960bCC72d75fA7cfeD"   # TODO: placeholder (the Agent) until the DAO approves the new committee multisig
 
 [lido]
 depositsReserveTarget = "1500000000000000000000" # 1500 eth
@@ -220,13 +220,13 @@ ACTIVE_REBALANCING_OPERATOR_EXCESS_BP = 0    # BP
 ACTIVE_REBALANCING_MODULE_EXCESS_BP = 0      # BP
 ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = 0   # epochs
 
-# Holds CONFIG_MANAGER_ROLE on the OracleDaemonConfig after the vote: the committee updates the five ACTIVE_REBALANCING_*
-# keys through it, each numeric value within the bounds below (LIP-38)
+# Holds CONFIG_MANAGER_ROLE on the OracleDaemonConfig after the vote: the CMC updates the five ACTIVE_REBALANCING_* keys
+# through it, each numeric value within the bounds below (LIP-38)
 [activeRebalancingConfigManager]
-committee = "0x0534aA41907c9631fae990960bCC72d75fA7cfeD" # TODO: placeholder (the Agent) until the DAO approves the committee multisig; not the CMC
+committee = "0x84DffcfB232594975C608DE92544Ff239a24c9E9" # Curated Module Committee (CMC) multisig: the immutable manager
 
 # Inclusive bounds, fixed at deployment like the manager; changing either needs a new deployment and a DAO vote.
-# TODO: placeholders, LIP-38 does not fix the bound values yet. With min = max = 0 the committee can only switch
+# TODO: placeholders, LIP-38 does not fix the bound values yet. With min = max = 0 the CMC can only switch
 # ACTIVE_REBALANCING_ENABLED. Set the real bounds once the LIP authors fix them.
 [activeRebalancingConfigManager.bounds]
 rateLimit = { min = 0, max = 0 }          # ETH per report

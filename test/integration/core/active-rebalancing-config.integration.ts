@@ -1,5 +1,4 @@
 import { expect } from "chai";
-import { ZeroAddress } from "ethers";
 import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
@@ -13,8 +12,8 @@ import { getAddressValidated, readNetworkState, Sk } from "lib/state-file";
 
 import { Snapshot } from "test/suite";
 
-// Curated Module Committee multisig (CMC) by chain id. The manager is a separate committee (LIP-38), so it must differ.
-// Forks only: a scratch deploy has no committee, so the Agent is the manager there.
+// Curated Module Committee multisig (CMC) by chain id: the immutable manager deployed for the SR phase 2 vote (LIP-38).
+// Forks only: a scratch deploy has no CMC, so the Agent is the manager there unless a committee is configured.
 const CURATED_MODULE_COMMITTEE: Record<string, string> = {
   "1": "0x2570e0b22AD904501dfB0d49575991ACB801dD91",
   "560048": "0x84DffcfB232594975C608DE92544Ff239a24c9E9",
@@ -67,7 +66,7 @@ describe("Integration: ActiveRebalancingConfigManager", () => {
     expect(await daemonConfig.hasRole(await daemonConfig.CONFIG_MANAGER_ROLE(), manager)).to.equal(true);
   });
 
-  it("has a committee other than the CMC as its manager, or the configured one on a scratch deploy", async function () {
+  it("has the CMC as its manager, or the configured committee on a scratch deploy", async function () {
     const managerAddress = await manager.MANAGER();
     if (ctx.isScratch) {
       // Scratch 0083 uses the configured committee, and the Agent without one
@@ -80,8 +79,7 @@ describe("Integration: ActiveRebalancingConfigManager", () => {
     const curatedModuleCommittee = CURATED_MODULE_COMMITTEE[chainId.toString()];
     if (!curatedModuleCommittee) return this.skip();
 
-    expect(managerAddress).to.not.equal(ZeroAddress);
-    expect(managerAddress).to.not.equal(curatedModuleCommittee);
+    expect(managerAddress).to.equal(curatedModuleCommittee);
   });
 
   it("rejects a caller other than the manager", async () => {
