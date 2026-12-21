@@ -11,7 +11,13 @@ import {
 
 import { de0x, findEventsWithInterfaces, generateBeaconHeader, generateValidator, numberToHex } from "lib";
 
-import { giValidator, giValidatorPreGloas } from "test/common/lib/clGIndices";
+import {
+  giHistoricalBlockRoot,
+  giHistoricalSummaries,
+  giHistoricalSummariesPreGloas,
+  giValidator,
+  giValidatorPreGloas,
+} from "test/common/lib/clGIndices";
 
 import { BlockHeader, ValidatorStateProof } from "./validatorState";
 
@@ -160,5 +166,68 @@ export async function generateValidatorStateProof(
       slashed: provenContainer.slashed,
       validatorProof: [...validatorProof],
     },
+  };
+}
+
+export interface GeneratedHistoricalValidatorProof extends GeneratedValidatorProof {
+  recentHeader: BlockHeader;
+  recentHeaderRoot: string;
+  oldBlock: HistoricalHeaderWitnessStruct;
+}
+
+/**
+ * Builds the inputs of `verifyHistoricalValidatorExitDelay`: the validator proof of
+ * `generateValidatorStateProof` at `slot`, and a recent block one historical root period later whose
+ * state commits the old header root in `historical_summaries`.
+ *
+ * Each proof follows the deployed verifier's `GLOAS_SLOT` on its own: the validator registry layout by
+ * the old slot, the summaries layout by the recent slot. So the pair may straddle the fork. As in
+ * `generateValidatorStateProof`, the generalized index comes from `test/common/lib/clGIndices.ts`, not
+ * from the verifier.
+ */
+export async function generateHistoricalValidatorStateProof(
+  verifier: ValidatorExitDelayVerifier,
+  slot: number,
+  validatorIndex: number,
+  exitRequestIndex = 0,
+): Promise<GeneratedHistoricalValidatorProof> {
+  const proof = await generateValidatorStateProof(verifier, slot, validatorIndex, exitRequestIndex);
+
+  const [gloasSlot, capellaSlot, slotsPerHistoricalRoot] = await Promise.all([
+    verifier.GLOAS_SLOT(),
+    verifier.CAPELLA_SLOT(),
+    verifier.SLOTS_PER_HISTORICAL_ROOT(),
+  ]);
+
+  // The summary that holds `slot` is appended at the end of its period, so a block one full period
+  // later always has it.
+  const recentSlot = BigInt(slot) + slotsPerHistoricalRoot;
+  const historicalGI = giHistoricalBlockRoot(
+    recentSlot < gloasSlot ? giHistoricalSummariesPreGloas() : giHistoricalSummaries(),
+    (BigInt(slot) - capellaSlot) / slotsPerHistoricalRoot,
+    BigInt(slot) % slotsPerHistoricalRoot,
+    slotsPerHistoricalRoot,
+  );
+
+  const recentStateTree = await hre.deployContract("SSZMerkleTree", [historicalGI]);
+  const leafIndex = await recentStateTree.leafCount();
+  await recentStateTree.addLeaf(proof.headerRoot);
+
+  const historicalProof = await recentStateTree.getMerkleProof(leafIndex);
+  const recentStateRoot = await recentStateTree.getMerkleRoot();
+
+  const generated = generateBeaconHeader(recentStateRoot, Number(recentSlot));
+  const recentHeader: BlockHeader = {
+    ...generated,
+    slot: Number(recentSlot),
+    proposerIndex: String(generated.proposerIndex),
+  };
+  const recentHeaderRoot = await recentStateTree.beaconBlockHeaderHashTreeRoot(recentHeader);
+
+  return {
+    ...proof,
+    recentHeader,
+    recentHeaderRoot,
+    oldBlock: { header: proof.header, proof: [...historicalProof] },
   };
 }

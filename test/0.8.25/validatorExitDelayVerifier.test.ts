@@ -30,6 +30,8 @@ import {
   encodeExitRequestsDataListWithFormat,
   ExitRequest,
   findStakingRouterMockEvents,
+  GeneratedValidatorProof,
+  generateHistoricalValidatorStateProof,
   generateValidatorStateProof,
   toHistoricalHeaderWitness,
   toProvableBeaconBlockHeader,
@@ -1150,13 +1152,11 @@ describe("generateValidatorStateProof", () => {
     ]);
   };
 
-  const verifyGeneratedProof = async (gloasSlot: bigint, stateSlot: number) => {
-    const verifier = await deployVerifier(gloasSlot);
-    const proof = await generateValidatorStateProof(verifier, stateSlot, VALIDATOR_INDEX);
+  const INTERVAL_IN_SLOTS = 1000;
 
-    const intervalInSlots = 1000;
+  const deliverExitRequest = async (proof: GeneratedValidatorProof, stateSlot: number) => {
     const proofSlotTimestamp = GENESIS_TIME + stateSlot * SECONDS_PER_SLOT;
-    const deliveryTimestamp = proofSlotTimestamp - intervalInSlots * SECONDS_PER_SLOT;
+    const deliveryTimestamp = proofSlotTimestamp - INTERVAL_IN_SLOTS * SECONDS_PER_SLOT;
 
     const exitRequests: ExitRequest[] = [
       { moduleId: 3, nodeOpId: 7, valIndex: proof.validatorIndex, pubkey: proof.pubkey },
@@ -1164,20 +1164,50 @@ describe("generateValidatorStateProof", () => {
     const { encodedExitRequests, encodedExitRequestsHash } = encodeExitRequestsDataListWithFormat(exitRequests);
     await vebo.setExitRequests(encodedExitRequestsHash, deliveryTimestamp, exitRequests);
 
+    return encodedExitRequests;
+  };
+
+  const expectReported = async (tx: ContractTransactionResponse, pubkey: string) => {
+    const events = findStakingRouterMockEvents((await tx.wait())!, "UnexitedValidatorReported");
+    expect(events.length).to.equal(1);
+    expect(events[0].args[3]).to.equal(pubkey);
+    expect(events[0].args[4]).to.equal(INTERVAL_IN_SLOTS * SECONDS_PER_SLOT);
+  };
+
+  const verifyGeneratedProof = async (gloasSlot: bigint, stateSlot: number) => {
+    const verifier = await deployVerifier(gloasSlot);
+    const proof = await generateValidatorStateProof(verifier, stateSlot, VALIDATOR_INDEX);
+    const encodedExitRequests = await deliverExitRequest(proof, stateSlot);
+
     const rootsTimestamp = await updateBeaconBlockRoot(proof.headerRoot);
 
-    const receipt = await (
+    await expectReported(
       await verifier.verifyValidatorExitDelay(
         toProvableBeaconBlockHeader(proof.header, rootsTimestamp),
         [proof.witness],
         encodedExitRequests,
-      )
-    ).wait();
+      ),
+      proof.pubkey,
+    );
+  };
 
-    const events = findStakingRouterMockEvents(receipt!, "UnexitedValidatorReported");
-    expect(events.length).to.equal(1);
-    expect(events[0].args[3]).to.equal(proof.pubkey);
-    expect(events[0].args[4]).to.equal(intervalInSlots * SECONDS_PER_SLOT);
+  const verifyGeneratedHistoricalProof = async (gloasSlot: bigint, stateSlot: number) => {
+    const verifier = await deployVerifier(gloasSlot);
+    const proof = await generateHistoricalValidatorStateProof(verifier, stateSlot, VALIDATOR_INDEX);
+    const encodedExitRequests = await deliverExitRequest(proof, stateSlot);
+
+    expect(proof.recentHeader.slot).to.equal(stateSlot + SLOTS_PER_HISTORICAL_ROOT);
+    const rootsTimestamp = await updateBeaconBlockRoot(proof.recentHeaderRoot);
+
+    await expectReported(
+      await verifier.verifyHistoricalValidatorExitDelay(
+        toProvableBeaconBlockHeader(proof.recentHeader, rootsTimestamp),
+        proof.oldBlock,
+        [proof.witness],
+        encodedExitRequests,
+      ),
+      proof.pubkey,
+    );
   };
 
   it("builds a proof the verifier accepts on the pre-Gloas layout", async () => {
@@ -1188,5 +1218,21 @@ describe("generateValidatorStateProof", () => {
   it("builds a proof the verifier accepts on the post-Gloas layout", async () => {
     const gloasSlot = BigInt(FIRST_SUPPORTED_SLOT + 1024);
     await verifyGeneratedProof(gloasSlot, Number(gloasSlot) + 100);
+  });
+
+  it("builds a historical proof the verifier accepts on the pre-Gloas layout", async () => {
+    await verifyGeneratedHistoricalProof(MAX_UINT64, FIRST_SUPPORTED_SLOT + 4096);
+  });
+
+  it("builds a historical proof the verifier accepts on the post-Gloas layout", async () => {
+    const gloasSlot = BigInt(FIRST_SUPPORTED_SLOT + 1024);
+    await verifyGeneratedHistoricalProof(gloasSlot, Number(gloasSlot) + 100);
+  });
+
+  it("builds a historical proof the verifier accepts across the fork", async () => {
+    // The old block is pre-Gloas and the recent block is post-Gloas: the validator proof and the
+    // summaries proof use different layouts.
+    const gloasSlot = BigInt(FIRST_SUPPORTED_SLOT + 1024);
+    await verifyGeneratedHistoricalProof(gloasSlot, Number(gloasSlot) - 100);
   });
 });
