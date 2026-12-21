@@ -83,6 +83,11 @@ contract StakingRouter__MockForDepositSecurityModule is IStakingRouter {
         emit StakingModuleVettedKeysDecreased(uint24(stakingModuleId), _nodeOperatorIds, _vettedSigningKeysCounts);
     }
 
+    function getStakingModuleIds() external view returns (uint256[] memory ids) {
+        ids = new uint256[](1);
+        ids[0] = registeredStakingModuleId;
+    }
+
     function hasStakingModule(uint256 _stakingModuleId) public view returns (bool) {
         return _stakingModuleId == registeredStakingModuleId;
     }

@@ -187,8 +187,10 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
     /// @dev The new DSM is a copy of the old one: the same guardians, quorum and parameters, the top-up depositor
     ///      of the config, the Agent as its owner, and not paused. The depositor of the config is the only account
     ///      that tops up through the TopUpGateway today. A pause of the old DSM must not be lifted by the switch,
-    ///      so the vote reverts while the old DSM is paused.
-    function _assertDepositSecurityModules(SRPhase2UpgradeConfig config) private view {
+    ///      so the vote reverts while the old DSM is paused. The switch must not shorten the deposit interval of
+    ///      the old DSM either: the new DSM starts its own clock at its deployment, so the vote reverts while the
+    ///      interval after the last deposit through the old DSM runs for any staking module.
+    function _assertDepositSecurityModules(SRPhase2UpgradeConfig config) internal view {
         IDepositSecurityModule oldDsm = IDepositSecurityModule(config.OLD_DEPOSIT_SECURITY_MODULE());
         IDepositSecurityModule newDsm = IDepositSecurityModule(config.NEW_DEPOSIT_SECURITY_MODULE());
 
@@ -222,6 +224,13 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
 
         if (oldDsm.isDepositsPaused()) revert InvalidFlag("old-dsm-paused", address(oldDsm));
         if (newDsm.isDepositsPaused()) revert InvalidFlag("new-dsm-paused", address(newDsm));
+
+        uint256[] memory moduleIds = IStakingRouter(config.STAKING_ROUTER()).getStakingModuleIds();
+        for (uint256 i = 0; i < moduleIds.length; ++i) {
+            if (!oldDsm.isMinDepositDistancePassed(moduleIds[i])) {
+                revert InvalidFlag("old-dsm-deposit-distance", address(oldDsm));
+            }
+        }
     }
 
     /// @dev Every locator member except the gateway, the bus, the verifier, the DSM and the sanity checker this

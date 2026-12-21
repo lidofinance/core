@@ -150,6 +150,8 @@ interface IDepositSecurityModule {
     function getTopUpDepositor() external view returns (address);
 
     function isDepositsPaused() external view returns (bool);
+
+    function isMinDepositDistancePassed(uint256 stakingModuleId) external view returns (bool);
 }
 
 interface IWithdrawalVault {
