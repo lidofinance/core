@@ -33,8 +33,6 @@ contract UpgradeTemplate is IUpgradeTemplate {
     error OnlyAgentCanUpgrade();
     error StartAndFinishMustBeInSameTx();
     error StartAlreadyCalledInThisTx();
-    error Expired();
-    error InvalidExpiry();
     error InvalidChainId(uint256 actual, uint256 expected);
     error UpgradeAlreadyStarted();
     error UpgradeAlreadyFinished();
@@ -56,23 +54,19 @@ contract UpgradeTemplate is IUpgradeTemplate {
     bytes32 internal constant UPGRADE_STARTED_SLOT = 0x35b46117eef044799338cc40f60a0c4c38c26772e3f81f535801c8d814ecc33d;
 
     address public immutable override CONFIG;
-    uint256 public immutable EXPIRE_SINCE_INCLUSIVE;
 
     uint256 public upgradeBlockNumber = UPGRADE_NOT_STARTED;
     bool public override isUpgradeFinished;
 
-    constructor(UpgradeParameters memory params, uint256 expireSinceInclusive) {
+    constructor(UpgradeParameters memory params) {
         if (params.chainId != block.chainid) revert InvalidChainId(block.chainid, params.chainId);
-        if (expireSinceInclusive <= block.timestamp) revert InvalidExpiry();
 
         CONFIG = address(new UpgradeConfig(params));
-        EXPIRE_SINCE_INCLUSIVE = expireSinceInclusive;
     }
 
     function startUpgrade() external {
         UpgradeConfig config = UpgradeConfig(CONFIG);
         if (msg.sender != config.AGENT()) revert OnlyAgentCanUpgrade();
-        if (block.timestamp >= EXPIRE_SINCE_INCLUSIVE) revert Expired();
         if (isUpgradeFinished) revert UpgradeAlreadyFinished();
         if (_isStartCalledInThisTx()) revert StartAlreadyCalledInThisTx();
         if (upgradeBlockNumber != UPGRADE_NOT_STARTED) revert UpgradeAlreadyStarted();

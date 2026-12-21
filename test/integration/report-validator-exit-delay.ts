@@ -8,10 +8,9 @@ import { getProtocolContext, ProtocolContext } from "lib/protocol";
 
 import {
   encodeExitRequestsDataListWithFormat,
+  generateHistoricalValidatorStateProof,
   generateValidatorStateProof,
-  toHistoricalHeaderWitness,
   toProvableBeaconBlockHeader,
-  toValidatorWitness,
 } from "test/0.8.25/validatorExitDelayVerifierHelpers";
 import { ACTIVE_VALIDATOR_PROOF } from "test/0.8.25/validatorState";
 import { Snapshot } from "test/suite";
@@ -152,29 +151,21 @@ describe("Integration: Report Validator Exit Delay", () => {
     await expect(tx).to.not.emit(nor, "ValidatorExitStatusUpdated");
   });
 
-  it("Should report validator exit delay historically", async function () {
-    // Skip if not mainnet
-    if (!ctx.isMainnet) this.skip();
-
+  it("Should report validator exit delay historically", async () => {
     const { nor, validatorsExitBusOracle, validatorExitDelayVerifier } = ctx.contracts;
     const nodeOpId = 2;
-    const exitRequests = [
-      {
-        moduleId,
-        nodeOpId,
-        valIndex: ACTIVE_VALIDATOR_PROOF.validator.index,
-        pubkey: ACTIVE_VALIDATOR_PROOF.validator.pubkey,
-      },
-    ];
+    // Leave the validator eligible to exit for a full day past the deadline, so the penalty
+    // is unambiguously applicable.
+    const delay = (await nor.exitDeadlineThreshold(0)) + DAY;
+    const proofSlot = await pickProofSlot(delay + HOUR);
+    const proof = await generateHistoricalValidatorStateProof(validatorExitDelayVerifier, proofSlot, VALIDATOR_INDEX);
 
+    const exitRequests = [{ moduleId, nodeOpId, valIndex: proof.validatorIndex, pubkey: proof.pubkey }];
     const { encodedExitRequests, encodedExitRequestsHash } = encodeExitRequestsDataListWithFormat(exitRequests);
 
-    const currentBlockTimestamp = await getCurrentBlockTimestamp();
-    const proofSlotTimestamp =
-      (await validatorExitDelayVerifier.GENESIS_TIME()) + BigInt(ACTIVE_VALIDATOR_PROOF.beaconBlockHeader.slot * 12);
-
-    // Set the block timestamp to 7 days before the proof time
-    await advanceChainTime(proofSlotTimestamp - currentBlockTimestamp - BigInt(3600 * 24 * 7));
+    // Set the block timestamp to `delay` before the proof time
+    const proofSlotTimestamp = await slotToTimestamp(proofSlot);
+    await advanceChainTime(proofSlotTimestamp - (await getCurrentBlockTimestamp()) - delay);
 
     await validatorsExitBusOracle.connect(vebReportSubmitter).submitExitRequestsHash(encodedExitRequestsHash);
     await validatorsExitBusOracle.submitExitRequestsData(encodedExitRequests);
@@ -182,40 +173,30 @@ describe("Integration: Report Validator Exit Delay", () => {
     const deliveryTimestamp = await validatorsExitBusOracle.getDeliveryTimestamp(encodedExitRequestsHash);
     const eligibleToExitInSec = proofSlotTimestamp - deliveryTimestamp;
 
-    const blockRootTimestamp = await updateBeaconBlockRoot(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeaderRoot);
+    const blockRootTimestamp = await updateBeaconBlockRoot(proof.recentHeaderRoot);
 
     expect(
-      await nor.isValidatorExitDelayPenaltyApplicable(
-        nodeOpId,
-        proofSlotTimestamp,
-        ACTIVE_VALIDATOR_PROOF.validator.pubkey,
-        eligibleToExitInSec,
-      ),
+      await nor.isValidatorExitDelayPenaltyApplicable(nodeOpId, proofSlotTimestamp, proof.pubkey, eligibleToExitInSec),
     ).to.be.true;
 
     await expect(
       validatorExitDelayVerifier.verifyHistoricalValidatorExitDelay(
-        toProvableBeaconBlockHeader(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeader, blockRootTimestamp),
-        toHistoricalHeaderWitness(ACTIVE_VALIDATOR_PROOF),
-        [toValidatorWitness(ACTIVE_VALIDATOR_PROOF, 0)],
+        toProvableBeaconBlockHeader(proof.recentHeader, blockRootTimestamp),
+        proof.oldBlock,
+        [proof.witness],
         encodedExitRequests,
       ),
     )
       .to.emit(nor, "ValidatorExitStatusUpdated")
-      .withArgs(nodeOpId, ACTIVE_VALIDATOR_PROOF.validator.pubkey, eligibleToExitInSec, proofSlotTimestamp);
+      .withArgs(nodeOpId, proof.pubkey, eligibleToExitInSec, proofSlotTimestamp);
     expect(
-      await nor.isValidatorExitDelayPenaltyApplicable(
-        nodeOpId,
-        proofSlotTimestamp,
-        ACTIVE_VALIDATOR_PROOF.validator.pubkey,
-        eligibleToExitInSec,
-      ),
+      await nor.isValidatorExitDelayPenaltyApplicable(nodeOpId, proofSlotTimestamp, proof.pubkey, eligibleToExitInSec),
     ).to.be.false;
 
     const tx = validatorExitDelayVerifier.verifyHistoricalValidatorExitDelay(
-      toProvableBeaconBlockHeader(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeader, blockRootTimestamp),
-      toHistoricalHeaderWitness(ACTIVE_VALIDATOR_PROOF),
-      [toValidatorWitness(ACTIVE_VALIDATOR_PROOF, 0)],
+      toProvableBeaconBlockHeader(proof.recentHeader, blockRootTimestamp),
+      proof.oldBlock,
+      [proof.witness],
       encodedExitRequests,
     );
 
@@ -223,38 +204,38 @@ describe("Integration: Report Validator Exit Delay", () => {
     await expect(tx).to.not.emit(nor, "ValidatorExitStatusUpdated");
   });
 
-  it("Should revert when validator reported multiple times in a single transaction", async function () {
-    // Skip if not mainnet
-    if (!ctx.isMainnet) this.skip();
-
+  it("Should revert when validator reported multiple times in a single transaction", async () => {
     const { validatorsExitBusOracle, validatorExitDelayVerifier, nor } = ctx.contracts;
+
+    // Leave the validator eligible to exit for a full day past the deadline, so the penalty
+    // is unambiguously applicable.
+    const delay = (await nor.exitDeadlineThreshold(0)) + DAY;
+    const proofSlot = await pickProofSlot(delay + HOUR);
+    const proof = await generateHistoricalValidatorStateProof(validatorExitDelayVerifier, proofSlot, VALIDATOR_INDEX);
 
     // Setup multiple exit requests with the same pubkey
     const nodeOpIds = [1, 2];
     const exitRequests = nodeOpIds.map((nodeOpId) => ({
       moduleId,
       nodeOpId,
-      valIndex: ACTIVE_VALIDATOR_PROOF.validator.index,
-      pubkey: ACTIVE_VALIDATOR_PROOF.validator.pubkey,
+      valIndex: proof.validatorIndex,
+      pubkey: proof.pubkey,
     }));
 
     const { encodedExitRequests, encodedExitRequestsHash } = encodeExitRequestsDataListWithFormat(exitRequests);
 
-    const currentBlockTimestamp = await getCurrentBlockTimestamp();
-    const proofSlotTimestamp =
-      (await validatorExitDelayVerifier.GENESIS_TIME()) + BigInt(ACTIVE_VALIDATOR_PROOF.beaconBlockHeader.slot * 12);
-
-    // Set the block timestamp to 7 days before the proof time
-    await advanceChainTime(proofSlotTimestamp - currentBlockTimestamp - BigInt(3600 * 24 * 7));
+    // Set the block timestamp to `delay` before the proof time
+    const proofSlotTimestamp = await slotToTimestamp(proofSlot);
+    await advanceChainTime(proofSlotTimestamp - (await getCurrentBlockTimestamp()) - delay);
 
     await validatorsExitBusOracle.connect(vebReportSubmitter).submitExitRequestsHash(encodedExitRequestsHash);
     await validatorsExitBusOracle.submitExitRequestsData(encodedExitRequests);
 
-    const blockRootTimestamp = await updateBeaconBlockRoot(ACTIVE_VALIDATOR_PROOF.beaconBlockHeaderRoot);
+    const blockRootTimestamp = await updateBeaconBlockRoot(proof.headerRoot);
 
-    const witnesses = nodeOpIds.map((_, index) => toValidatorWitness(ACTIVE_VALIDATOR_PROOF, index));
+    const witnesses = nodeOpIds.map((_, index) => ({ ...proof.witness, exitRequestIndex: index }));
     const tx = validatorExitDelayVerifier.verifyValidatorExitDelay(
-      toProvableBeaconBlockHeader(ACTIVE_VALIDATOR_PROOF.beaconBlockHeader, blockRootTimestamp),
+      toProvableBeaconBlockHeader(proof.header, blockRootTimestamp),
       witnesses,
       encodedExitRequests,
     );
@@ -262,11 +243,11 @@ describe("Integration: Report Validator Exit Delay", () => {
     await expect(tx).to.not.be.reverted;
     await expect(tx).to.emit(nor, "ValidatorExitStatusUpdated");
 
-    const futureBlockRootTimestamp = await updateBeaconBlockRoot(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeaderRoot);
+    const recentBlockRootTimestamp = await updateBeaconBlockRoot(proof.recentHeaderRoot);
 
     const tx2 = validatorExitDelayVerifier.verifyHistoricalValidatorExitDelay(
-      toProvableBeaconBlockHeader(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeader, futureBlockRootTimestamp),
-      toHistoricalHeaderWitness(ACTIVE_VALIDATOR_PROOF),
+      toProvableBeaconBlockHeader(proof.recentHeader, recentBlockRootTimestamp),
+      proof.oldBlock,
       witnesses,
       encodedExitRequests,
     );
@@ -275,84 +256,68 @@ describe("Integration: Report Validator Exit Delay", () => {
     await expect(tx2).to.not.emit(nor, "ValidatorExitStatusUpdated");
   });
 
-  it("Should revert when exit request hash is not submitted", async function () {
-    // Skip if not mainnet
-    if (!ctx.isMainnet) this.skip();
-
+  it("Should revert when exit request hash is not submitted", async () => {
     const { validatorExitDelayVerifier, validatorsExitBusOracle } = ctx.contracts;
 
-    const exitRequests = [
-      {
-        moduleId,
-        nodeOpId: 2,
-        valIndex: ACTIVE_VALIDATOR_PROOF.validator.index,
-        pubkey: ACTIVE_VALIDATOR_PROOF.validator.pubkey,
-      },
-    ];
+    const proofSlot = await pickProofSlot(HOUR);
+    const proof = await generateHistoricalValidatorStateProof(validatorExitDelayVerifier, proofSlot, VALIDATOR_INDEX);
 
+    const exitRequests = [{ moduleId, nodeOpId: 2, valIndex: proof.validatorIndex, pubkey: proof.pubkey }];
     const { encodedExitRequests } = encodeExitRequestsDataListWithFormat(exitRequests);
 
     // Note that we don't submit the hash to ValidatorsExitBusOracle
 
-    const blockRootTimestamp = await updateBeaconBlockRoot(ACTIVE_VALIDATOR_PROOF.beaconBlockHeaderRoot);
+    const blockRootTimestamp = await updateBeaconBlockRoot(proof.headerRoot);
 
     await expect(
       validatorExitDelayVerifier.verifyValidatorExitDelay(
-        toProvableBeaconBlockHeader(ACTIVE_VALIDATOR_PROOF.beaconBlockHeader, blockRootTimestamp),
-        [toValidatorWitness(ACTIVE_VALIDATOR_PROOF, 0)],
+        toProvableBeaconBlockHeader(proof.header, blockRootTimestamp),
+        [proof.witness],
         encodedExitRequests,
       ),
     ).to.be.revertedWithCustomError(validatorsExitBusOracle, "ExitHashNotSubmitted");
 
-    const futureBlockRootTimestamp = await updateBeaconBlockRoot(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeaderRoot);
+    const recentBlockRootTimestamp = await updateBeaconBlockRoot(proof.recentHeaderRoot);
 
     await expect(
       validatorExitDelayVerifier.verifyHistoricalValidatorExitDelay(
-        toProvableBeaconBlockHeader(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeader, futureBlockRootTimestamp),
-        toHistoricalHeaderWitness(ACTIVE_VALIDATOR_PROOF),
-        [toValidatorWitness(ACTIVE_VALIDATOR_PROOF, 0)],
+        toProvableBeaconBlockHeader(proof.recentHeader, recentBlockRootTimestamp),
+        proof.oldBlock,
+        [proof.witness],
         encodedExitRequests,
       ),
     ).to.be.revertedWithCustomError(validatorsExitBusOracle, "ExitHashNotSubmitted");
   });
 
-  it("Should revert when exit request was not unpacked", async function () {
-    // Skip if not mainnet
-    if (!ctx.isMainnet) this.skip();
-
+  it("Should revert when exit request was not unpacked", async () => {
     const { validatorExitDelayVerifier, validatorsExitBusOracle } = ctx.contracts;
 
-    const exitRequests = [
-      {
-        moduleId,
-        nodeOpId: 2,
-        valIndex: ACTIVE_VALIDATOR_PROOF.validator.index,
-        pubkey: ACTIVE_VALIDATOR_PROOF.validator.pubkey,
-      },
-    ];
+    const proofSlot = await pickProofSlot(HOUR);
+    const proof = await generateHistoricalValidatorStateProof(validatorExitDelayVerifier, proofSlot, VALIDATOR_INDEX);
 
+    const exitRequests = [{ moduleId, nodeOpId: 2, valIndex: proof.validatorIndex, pubkey: proof.pubkey }];
     const { encodedExitRequests, encodedExitRequestsHash } = encodeExitRequestsDataListWithFormat(exitRequests);
 
     // Note that we don't submit actual report, only hash
     await validatorsExitBusOracle.connect(vebReportSubmitter).submitExitRequestsHash(encodedExitRequestsHash);
 
-    const blockRootTimestamp = await updateBeaconBlockRoot(ACTIVE_VALIDATOR_PROOF.beaconBlockHeaderRoot);
+    const blockRootTimestamp = await updateBeaconBlockRoot(proof.headerRoot);
 
     await expect(
       validatorExitDelayVerifier.verifyValidatorExitDelay(
-        toProvableBeaconBlockHeader(ACTIVE_VALIDATOR_PROOF.beaconBlockHeader, blockRootTimestamp),
-        [toValidatorWitness(ACTIVE_VALIDATOR_PROOF, 0)],
+        toProvableBeaconBlockHeader(proof.header, blockRootTimestamp),
+        [proof.witness],
         encodedExitRequests,
       ),
     ).to.be.revertedWithCustomError(validatorsExitBusOracle, "RequestsNotDelivered");
 
-    const futureBlockRootTimestamp = await updateBeaconBlockRoot(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeaderRoot);
+    const recentBlockRootTimestamp = await updateBeaconBlockRoot(proof.recentHeaderRoot);
 
     await expect(
       validatorExitDelayVerifier.verifyHistoricalValidatorExitDelay(
-        toProvableBeaconBlockHeader(ACTIVE_VALIDATOR_PROOF.futureBeaconBlockHeader, futureBlockRootTimestamp),
-        toHistoricalHeaderWitness(ACTIVE_VALIDATOR_PROOF),
-        [toValidatorWitness(ACTIVE_VALIDATOR_PROOF, 0)],
+        toProvableBeaconBlockHeader(proof.recentHeader, recentBlockRootTimestamp),
+        proof.oldBlock,
+        [proof.witness],
         encodedExitRequests,
       ),
     ).to.be.revertedWithCustomError(validatorsExitBusOracle, "RequestsNotDelivered");
