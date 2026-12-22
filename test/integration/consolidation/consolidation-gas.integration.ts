@@ -5,7 +5,12 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
 import { ConsolidationBus, ConsolidationGateway, ConsolidationMigrator, NodeOperatorsRegistry } from "typechain-types";
 
-import { EIP7251_MIN_CONSOLIDATION_FEE, findEventsWithInterfaces, normalizeEIP7251Excess } from "lib";
+import {
+  EIP7251_MIN_CONSOLIDATION_FEE,
+  findEventsWithInterfaces,
+  getExecutionGasUsed,
+  normalizeEIP7251Excess,
+} from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
   assertConsolidationTopology,
@@ -41,7 +46,8 @@ describe("Integration: Consolidation gas measurement (full stack via Migrator)",
   let executor: HardhatEthersSigner;
   let agentSigner: HardhatEthersSigner;
 
-  const MAX_BLOCK_GAS = 16_000_000n;
+  // Below the EIP-7825 cap of 2^24, which bounds execution gas only
+  const MAX_EXECUTION_GAS = 16_000_000n;
   const NUM_GROUPS = 5;
 
   let requestsPerGroup: number;
@@ -175,8 +181,10 @@ describe("Integration: Consolidation gas measurement (full stack via Migrator)",
     ]);
     expect(requestEvents.length).to.equal(totalRequests);
 
-    expect(submitReceipt!.gasUsed).to.be.lessThan(MAX_BLOCK_GAS);
-    expect(executeReceipt!.gasUsed).to.be.lessThan(MAX_BLOCK_GAS);
+    const submitExecutionGas = await getExecutionGasUsed(submitReceipt!);
+    const executeExecutionGas = await getExecutionGasUsed(executeReceipt!);
+    expect(submitExecutionGas).to.be.lessThan(MAX_EXECUTION_GAS);
+    expect(executeExecutionGas).to.be.lessThan(MAX_EXECUTION_GAS);
 
     const submitGas = submitReceipt!.gasUsed;
     const execGas = executeReceipt!.gasUsed;
@@ -188,5 +196,7 @@ describe("Integration: Consolidation gas measurement (full stack via Migrator)",
     console.log(`    executeConsolidation:     ${Number(execGas).toLocaleString()}`);
     console.log(`    Total:                    ${Number(totalGas).toLocaleString()}`);
     console.log(`    Per request:              ${Number(perRequest).toLocaleString()}`);
+    console.log(`    Execution gas, submit:    ${Number(submitExecutionGas).toLocaleString()}`);
+    console.log(`    Execution gas, execute:   ${Number(executeExecutionGas).toLocaleString()}`);
   });
 });

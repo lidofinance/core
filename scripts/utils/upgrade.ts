@@ -15,6 +15,7 @@ import {
   ether,
   findEventsWithInterfaces,
   getCurrentBlockTimestamp,
+  getExecutionGasUsed,
   getSignerOrImpersonate,
   impersonate,
   isContractDeployed,
@@ -308,9 +309,7 @@ async function mockEnactAragonVoting(state: DeploymentState, voteId: bigint, hol
     const receipt = await txWaitAndLog(execTx);
     log.success("executed voteId:", voteId);
 
-    if (receipt.gasUsed > FUSAKA_TX_GAS_LIMIT) {
-      throw new Error("Gas used exceeds FUSAKA_TX_GAS_LIMIT");
-    }
+    await checkExecutionGas(receipt);
 
     return receipt;
   } else {
@@ -396,9 +395,7 @@ async function mockEnactDGProposal(state: DeploymentState, proposalId: bigint, e
     const receipt = await txWaitAndLog(execTx!);
     log.success("executed proposalId:", proposalId);
 
-    if (receipt.gasUsed > FUSAKA_TX_GAS_LIMIT) {
-      throw new Error("Gas used exceeds FUSAKA_TX_GAS_LIMIT");
-    }
+    await checkExecutionGas(receipt);
     return receipt;
   }
 
@@ -518,6 +515,15 @@ export const upgCtx = (state: DeploymentState): Promise<Ctx> => {
 
   return ctxPromise;
 };
+
+// The EIP-7825 cap bounds execution gas only; from Amsterdam the receipt also counts state gas (EIP-8037).
+async function checkExecutionGas(receipt: ContractTransactionReceipt) {
+  const executionGas = await getExecutionGasUsed(receipt);
+  log.info("Execution gas", { ExecutionGasUsed: executionGas });
+  if (executionGas > FUSAKA_TX_GAS_LIMIT) {
+    throw new Error(`Execution gas ${executionGas} exceeds FUSAKA_TX_GAS_LIMIT`);
+  }
+}
 
 export async function txWaitAndLog(tx: ContractTransactionResponse): Promise<ContractTransactionReceipt> {
   const receipt = await tx.wait();
