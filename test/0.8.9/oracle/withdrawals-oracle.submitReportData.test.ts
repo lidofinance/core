@@ -220,6 +220,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
     });
 
     context("validates partial withdrawals", () => {
+      const MIN_PWR_AMOUNT_GWEI = GWEI_PER_ETH;
       const MAX_PWR_AMOUNT_GWEI = 2016n * GWEI_PER_ETH;
 
       it("reverts if module does not allow partial withdrawals", async () => {
@@ -232,25 +233,77 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
           .withArgs(5);
       });
 
-      it("pass if PWR amount equals MAX_PWR_AMOUNT", async () => {
-        await stakingRouter.setStakingModulePartialWithdrawalsAllowed(5, true);
-        const { reportData } = await prepareReportAndSubmitHash([
-          { moduleId: 5, nodeOpId: 3, keyIndex: 1, amount: MAX_PWR_AMOUNT_GWEI },
-        ]);
+      for (const { name, amount } of [
+        { name: "equals MIN_PWR_AMOUNT", amount: MIN_PWR_AMOUNT_GWEI },
+        { name: "is one ETH above MIN_PWR_AMOUNT", amount: MIN_PWR_AMOUNT_GWEI + GWEI_PER_ETH },
+        { name: "equals MAX_PWR_AMOUNT", amount: MAX_PWR_AMOUNT_GWEI },
+      ]) {
+        it(`pass if PWR amount ${name}`, async () => {
+          await stakingRouter.setStakingModulePartialWithdrawalsAllowed(5, true);
+          const { reportData } = await prepareReportAndSubmitHash([{ moduleId: 5, nodeOpId: 3, keyIndex: 1, amount }]);
 
-        await oracle.connect(member1).submitReportData(reportData, oracleVersion);
-      });
+          await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+            .to.emit(oracle, "WithdrawalRequested")
+            .withArgs(5, 3, 1, makeMockPubkey(3, 1), amount);
+        });
+      }
 
-      it("reverts if PWR amount exceeds MAX_PWR_AMOUNT", async () => {
-        await stakingRouter.setStakingModulePartialWithdrawalsAllowed(5, true);
-        const { reportData } = await prepareReportAndSubmitHash([
-          { moduleId: 5, nodeOpId: 3, keyIndex: 1, amount: MAX_PWR_AMOUNT_GWEI + 1n },
-        ]);
+      for (const { name, amount, error } of [
+        { name: "is 1 gwei", amount: 1n, error: "WithdrawalAmountTooSmall" },
+        {
+          name: "is 1 gwei below MIN_PWR_AMOUNT",
+          amount: MIN_PWR_AMOUNT_GWEI - 1n,
+          error: "WithdrawalAmountTooSmall",
+        },
+        {
+          name: "is 1 gwei above MIN_PWR_AMOUNT",
+          amount: MIN_PWR_AMOUNT_GWEI + 1n,
+          error: "WithdrawalAmountNotWholeEth",
+        },
+        {
+          name: "is 1 gwei below MAX_PWR_AMOUNT",
+          amount: MAX_PWR_AMOUNT_GWEI - 1n,
+          error: "WithdrawalAmountNotWholeEth",
+        },
+        {
+          name: "is 1 gwei above MAX_PWR_AMOUNT",
+          amount: MAX_PWR_AMOUNT_GWEI + 1n,
+          error: "WithdrawalAmountNotWholeEth",
+        },
+        {
+          name: "is one ETH above MAX_PWR_AMOUNT",
+          amount: MAX_PWR_AMOUNT_GWEI + GWEI_PER_ETH,
+          error: "WithdrawalAmountTooLarge",
+        },
+      ]) {
+        it(`reverts if PWR amount ${name}`, async () => {
+          await stakingRouter.setStakingModulePartialWithdrawalsAllowed(5, true);
+          const { reportData } = await prepareReportAndSubmitHash([{ moduleId: 5, nodeOpId: 3, keyIndex: 1, amount }]);
 
-        await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
-          .to.be.revertedWithCustomError(oracle, "WithdrawalAmountTooLarge")
-          .withArgs(0, MAX_PWR_AMOUNT_GWEI + 1n);
-      });
+          await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+            .to.be.revertedWithCustomError(oracle, error)
+            .withArgs(0, amount);
+        });
+      }
+
+      for (const { error, invalidAmount } of [
+        { error: "WithdrawalAmountTooSmall", invalidAmount: MIN_PWR_AMOUNT_GWEI - 1n },
+        { error: "WithdrawalAmountNotWholeEth", invalidAmount: 32n * GWEI_PER_ETH + 1n },
+        { error: "WithdrawalAmountTooLarge", invalidAmount: MAX_PWR_AMOUNT_GWEI + GWEI_PER_ETH },
+      ]) {
+        it(`reverts the whole report with ${error} and the index of the invalid record`, async () => {
+          await stakingRouter.setStakingModulePartialWithdrawalsAllowed(5, true);
+          const { reportData } = await prepareReportAndSubmitHash([
+            { moduleId: 5, nodeOpId: 3, keyIndex: 1, amount: 0n },
+            { moduleId: 5, nodeOpId: 3, keyIndex: 2, amount: 32n * GWEI_PER_ETH },
+            { moduleId: 5, nodeOpId: 3, keyIndex: 3, amount: invalidAmount },
+          ]);
+
+          await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
+            .to.be.revertedWithCustomError(oracle, error)
+            .withArgs(2, invalidAmount);
+        });
+      }
     });
 
     context("accepts only deposited keys", () => {

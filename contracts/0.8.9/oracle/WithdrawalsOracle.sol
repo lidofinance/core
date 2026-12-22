@@ -8,7 +8,11 @@ import {SafeCast} from "@openzeppelin/contracts-v4.4/utils/math/SafeCast.sol";
 import {UnstructuredStorage} from "../lib/UnstructuredStorage.sol";
 import {PausableUntil} from "../utils/PausableUntil.sol";
 import {WithdrawalCredentials} from "../../common/lib/WithdrawalCredentials.sol";
-import {WithdrawalIntent, MAX_PWR_AMOUNT_GWEI} from "../../common/interfaces/WithdrawalIntent.sol";
+import {
+    WithdrawalIntent,
+    MIN_PWR_AMOUNT_GWEI,
+    MAX_PWR_AMOUNT_GWEI
+} from "../../common/interfaces/WithdrawalIntent.sol";
 import {ITriggerableWithdrawalsBus} from "../../common/interfaces/ITriggerableWithdrawalsBus.sol";
 
 import {BaseOracle} from "./BaseOracle.sol";
@@ -121,6 +125,20 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     error PartialWithdrawalsNotAllowed(uint256 moduleId);
 
     /**
+     * @notice Thrown when a partial withdrawal amount is below MIN_PWR_AMOUNT_GWEI
+     * @param index Index of the record in the report
+     * @param amount Requested amount in gwei
+     */
+    error WithdrawalAmountTooSmall(uint256 index, uint256 amount);
+
+    /**
+     * @notice Thrown when a partial withdrawal amount is not a whole number of ETH
+     * @param index Index of the record in the report
+     * @param amount Requested amount in gwei
+     */
+    error WithdrawalAmountNotWholeEth(uint256 index, uint256 amount);
+
+    /**
      * @notice Thrown when a partial withdrawal amount exceeds MAX_PWR_AMOUNT_GWEI
      * @param index Index of the record in the report
      * @param amount Requested amount in gwei
@@ -200,6 +218,8 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     uint256 internal constant PACKED_REQUEST_LENGTH = 24;
 
     uint256 internal constant PUBLIC_KEY_LENGTH = 48;
+
+    uint256 internal constant GWEI_PER_ETH = 1e9;
 
     /// @dev Length of the `getSigningKeys` return data of a legacy staking module for one key: the three-word head,
     ///      `pubkeys` (length and 48 bytes, 3 words), `signatures` (length and 96 bytes, 4 words) and `used`
@@ -323,7 +343,8 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     /// |  moduleId  |  nodeOpId  |  keyIndex  |  amount (gwei)  |
     ///
     ///  `amount == 0` is a full withdrawal request (FWR), `amount > 0` is a partial
-    /// withdrawal request (PWR). The validator pubkey is read from the staking module by `keyIndex`;
+    /// withdrawal request (PWR): a whole number of ETH from MIN_PWR_AMOUNT_GWEI to MAX_PWR_AMOUNT_GWEI.
+    /// The validator pubkey is read from the staking module by `keyIndex`;
     /// the key must be deposited: its `used` flag is set in a legacy module (NOR, SDVT), and `keyIndex`
     /// is below `getNodeOperatorTotalDepositedKeys` in a new module (CSM, CuratedV2).
     /// All records are tightly packed into a byte array without any separator or padding.
@@ -348,6 +369,8 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     /// - The report contains more than MAX_REQUESTS_PER_REPORT records.
     /// - A record targets a key that is not deposited.
     /// - A partial withdrawal targets a module without `partialWithdrawalsAllowed`.
+    /// - A partial withdrawal amount is below MIN_PWR_AMOUNT_GWEI.
+    /// - A partial withdrawal amount is not a whole number of ETH.
     /// - A partial withdrawal amount exceeds MAX_PWR_AMOUNT_GWEI.
     /// - The report's total exit balance exceeds the OracleReportSanityChecker limit.
     ///
@@ -464,8 +487,8 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      *      Every record must target a deposited key. Emits `WithdrawalRequested` for every record.
      * @param data Packed report records, see the data format above
      * @return intents Withdrawal request intents to append to the TriggerableWithdrawalsBus queue, in report order
-     * @return totalExitBalanceEth Total exit balance in ETH: a PWR is weighed at its amount (rounded up to ETH
-     *         for the whole report), an FWR at the max effective balance for the module's WC type
+     * @return totalExitBalanceEth Total exit balance in ETH: a PWR is weighed at its amount, always a whole number
+     *         of ETH, an FWR at the max effective balance for the module's WC type
      */
     function _processWithdrawalRequests(bytes calldata data)
         internal
@@ -478,7 +501,6 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
         IStakingRouter stakingRouter = IStakingRouter(LOCATOR.stakingRouter());
         // Cache modules data to avoid repeated external calls for the same module
         ModuleCache[] memory modules = new ModuleCache[](stakingRouter.getStakingModulesCount());
-        uint256 totalPwrGwei;
 
         for (uint256 i = 0; i < requestsCount; ++i) {
             (uint256 moduleId, uint256 nodeOpId, uint256 keyIndex, uint256 amount) = _decodeRequest(data, i);
@@ -494,8 +516,10 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
 
             if (amount > 0) {
                 if (!module.partialWithdrawalsAllowed) revert PartialWithdrawalsNotAllowed(moduleId);
+                if (amount < MIN_PWR_AMOUNT_GWEI) revert WithdrawalAmountTooSmall(i, amount);
+                if (amount % GWEI_PER_ETH != 0) revert WithdrawalAmountNotWholeEth(i, amount);
                 if (amount > MAX_PWR_AMOUNT_GWEI) revert WithdrawalAmountTooLarge(i, amount);
-                totalPwrGwei += amount;
+                totalExitBalanceEth += amount / GWEI_PER_ETH;
             } else {
                 totalExitBalanceEth += module.fwrWeightEth;
             }
@@ -504,9 +528,6 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
 
             emit WithdrawalRequested(moduleId, nodeOpId, keyIndex, pubkey, amount);
         }
-
-        // PWR amounts are summed in gwei and converted to ETH once, rounding up
-        totalExitBalanceEth += (totalPwrGwei + 1e9 - 1) / 1e9;
     }
 
     /**

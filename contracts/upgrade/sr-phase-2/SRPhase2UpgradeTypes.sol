@@ -14,6 +14,7 @@ string constant ACTIVE_REBALANCING_RATE_LIMIT = "ACTIVE_REBALANCING_RATE_LIMIT";
 string constant ACTIVE_REBALANCING_OPERATOR_EXCESS_BP = "ACTIVE_REBALANCING_OPERATOR_EXCESS_BP";
 string constant ACTIVE_REBALANCING_MODULE_EXCESS_BP = "ACTIVE_REBALANCING_MODULE_EXCESS_BP";
 string constant ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = "ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS";
+string constant ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT = "ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT";
 
 /// @notice Every address the SR phase 2 (LIP-38) upgrade touches.
 /// @dev `old*` entries are the live contracts the vote replaces; `new*` entries and the bus are deployed by
@@ -105,6 +106,7 @@ struct OracleDaemonConfigValues {
     bytes activeRebalancingOperatorExcessBp;
     bytes activeRebalancingModuleExcessBp;
     bytes activeRebalancingGracePeriodEpochs;
+    bytes activeRebalancingMaxEthInTransit;
 }
 
 /// @notice Limits the vote sets for one consumer of the new TriggerableWithdrawalsGateway (LIP-38 "Initial limits").
@@ -335,6 +337,7 @@ interface IActiveRebalancingConfigManager {
         Bounds operatorExcessBP;
         Bounds moduleExcessBP;
         Bounds gracePeriodEpochs;
+        Bounds maxEthInTransit;
     }
 
     function MANAGER() external view returns (address);

@@ -19,14 +19,20 @@ const CURATED_MODULE_COMMITTEE: Record<string, string> = {
   "560048": "0x84DffcfB232594975C608DE92544Ff239a24c9E9",
 };
 
-type NumericSetter = "setRateLimit" | "setOperatorExcessBP" | "setModuleExcessBP" | "setGracePeriodEpochs";
-type BoundsName = "rateLimit" | "operatorExcessBP" | "moduleExcessBP" | "gracePeriodEpochs";
+type NumericSetter =
+  | "setRateLimit"
+  | "setOperatorExcessBP"
+  | "setModuleExcessBP"
+  | "setGracePeriodEpochs"
+  | "setMaxEthInTransit";
+type BoundsName = "rateLimit" | "operatorExcessBP" | "moduleExcessBP" | "gracePeriodEpochs" | "maxEthInTransit";
 
 const NUMERIC_KEYS: { key: string; setter: NumericSetter; bounds: BoundsName }[] = [
   { key: "ACTIVE_REBALANCING_RATE_LIMIT", setter: "setRateLimit", bounds: "rateLimit" },
   { key: "ACTIVE_REBALANCING_OPERATOR_EXCESS_BP", setter: "setOperatorExcessBP", bounds: "operatorExcessBP" },
   { key: "ACTIVE_REBALANCING_MODULE_EXCESS_BP", setter: "setModuleExcessBP", bounds: "moduleExcessBP" },
   { key: "ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS", setter: "setGracePeriodEpochs", bounds: "gracePeriodEpochs" },
+  { key: "ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT", setter: "setMaxEthInTransit", bounds: "maxEthInTransit" },
 ];
 
 describe("Integration: ActiveRebalancingConfigManager", () => {

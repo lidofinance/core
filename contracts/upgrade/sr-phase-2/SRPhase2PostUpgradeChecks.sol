@@ -14,6 +14,7 @@ import {SRPhase2UpgradeConfig} from "./SRPhase2UpgradeConfig.sol";
 import {
     ACTIVE_REBALANCING_ENABLED,
     ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS,
+    ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT,
     ACTIVE_REBALANCING_MODULE_EXCESS_BP,
     ACTIVE_REBALANCING_OPERATOR_EXCESS_BP,
     ACTIVE_REBALANCING_RATE_LIMIT,
@@ -182,6 +183,9 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         );
         _assertDaemonConfigValue(
             daemonConfig, ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS, daemonConfigValues.activeRebalancingGracePeriodEpochs
+        );
+        _assertDaemonConfigValue(
+            daemonConfig, ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT, daemonConfigValues.activeRebalancingMaxEthInTransit
         );
         // The CMC updates the keys only through the manager (LIP-38), so neither the CMC, the Agent nor the
         // EVMScriptExecutor holds the role.

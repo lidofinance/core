@@ -21,6 +21,7 @@ type KeyBounds = {
   operatorExcessBP: Bounds;
   moduleExcessBP: Bounds;
   gracePeriodEpochs: Bounds;
+  maxEthInTransit: Bounds;
 };
 
 const BOUNDS: KeyBounds = {
@@ -28,6 +29,7 @@ const BOUNDS: KeyBounds = {
   operatorExcessBP: { min: 500n, max: 5_000n },
   moduleExcessBP: { min: 100n, max: 2_000n },
   gracePeriodEpochs: { min: 225n, max: 6_750n },
+  maxEthInTransit: { min: 1_500n, max: 64_000n },
 };
 
 // Values the DAO vote sets before the manager gets the role; the manager only updates existing keys
@@ -38,15 +40,22 @@ const INITIAL_VALUES: Record<string, bigint> = {
   ACTIVE_REBALANCING_OPERATOR_EXCESS_BP: 0n,
   ACTIVE_REBALANCING_MODULE_EXCESS_BP: 0n,
   ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS: 0n,
+  ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT: 0n,
 };
 
-type NumericSetter = "setRateLimit" | "setOperatorExcessBP" | "setModuleExcessBP" | "setGracePeriodEpochs";
+type NumericSetter =
+  | "setRateLimit"
+  | "setOperatorExcessBP"
+  | "setModuleExcessBP"
+  | "setGracePeriodEpochs"
+  | "setMaxEthInTransit";
 
 const NUMERIC_KEYS: { key: string; setter: NumericSetter; bounds: keyof KeyBounds }[] = [
   { key: "ACTIVE_REBALANCING_RATE_LIMIT", setter: "setRateLimit", bounds: "rateLimit" },
   { key: "ACTIVE_REBALANCING_OPERATOR_EXCESS_BP", setter: "setOperatorExcessBP", bounds: "operatorExcessBP" },
   { key: "ACTIVE_REBALANCING_MODULE_EXCESS_BP", setter: "setModuleExcessBP", bounds: "moduleExcessBP" },
   { key: "ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS", setter: "setGracePeriodEpochs", bounds: "gracePeriodEpochs" },
+  { key: "ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT", setter: "setMaxEthInTransit", bounds: "maxEthInTransit" },
 ];
 
 describe("ActiveRebalancingConfigManager.sol", () => {
@@ -111,8 +120,10 @@ describe("ActiveRebalancingConfigManager.sol", () => {
         operatorExcessBP: zero,
         moduleExcessBP: zero,
         gracePeriodEpochs: zero,
+        maxEthInTransit: zero,
       });
       expect(await pinned.getBounds()).to.deep.equal([
+        [0n, 0n],
         [0n, 0n],
         [0n, 0n],
         [0n, 0n],
@@ -128,6 +139,7 @@ describe("ActiveRebalancingConfigManager.sol", () => {
       expect(bounds.operatorExcessBP).to.deep.equal([BOUNDS.operatorExcessBP.min, BOUNDS.operatorExcessBP.max]);
       expect(bounds.moduleExcessBP).to.deep.equal([BOUNDS.moduleExcessBP.min, BOUNDS.moduleExcessBP.max]);
       expect(bounds.gracePeriodEpochs).to.deep.equal([BOUNDS.gracePeriodEpochs.min, BOUNDS.gracePeriodEpochs.max]);
+      expect(bounds.maxEthInTransit).to.deep.equal([BOUNDS.maxEthInTransit.min, BOUNDS.maxEthInTransit.max]);
     });
   });
 
@@ -149,6 +161,7 @@ describe("ActiveRebalancingConfigManager.sol", () => {
       expect(setters).to.deep.equal([
         "setEnabled",
         "setGracePeriodEpochs",
+        "setMaxEthInTransit",
         "setModuleExcessBP",
         "setOperatorExcessBP",
         "setRateLimit",

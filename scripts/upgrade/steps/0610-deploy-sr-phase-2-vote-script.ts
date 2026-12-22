@@ -275,6 +275,7 @@ export async function main() {
       activeRebalancingOperatorExcessBp: en0x(daemonConfigValues.ACTIVE_REBALANCING_OPERATOR_EXCESS_BP),
       activeRebalancingModuleExcessBp: en0x(daemonConfigValues.ACTIVE_REBALANCING_MODULE_EXCESS_BP),
       activeRebalancingGracePeriodEpochs: en0x(daemonConfigValues.ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS),
+      activeRebalancingMaxEthInTransit: en0x(daemonConfigValues.ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT),
     },
     activeRebalancingConfigManager: getAddress(Sk.activeRebalancingConfigManager, state),
     curatedModuleCommittee: nonZeroAddress(

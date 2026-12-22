@@ -184,10 +184,10 @@ describe("WithdrawalsOracle.sol:balanceIntegration", () => {
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion)).not.to.be.reverted;
       });
 
-      it("should revert if rounding the PWR amount up exceeds the limit", async () => {
+      it("should revert if the PWR amount exceeds the limit", async () => {
         await setLimit(100n);
 
-        const reportData = await prepareReportAndSubmitHash([pwr(MAXEB_MODULE_ID_1, 1, 10, 100n * GWEI_PER_ETH + 1n)]);
+        const reportData = await prepareReportAndSubmitHash([pwr(MAXEB_MODULE_ID_1, 1, 10, 101n * GWEI_PER_ETH)]);
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracleReportSanityChecker, "IncorrectSumOfExitBalancePerReport")
@@ -209,10 +209,10 @@ describe("WithdrawalsOracle.sol:balanceIntegration", () => {
       it("should revert a mixed PWR and FWR report over the limit", async () => {
         await setLimit(100n);
 
-        // 32 ETH FWR + 68 ETH and 1 gwei PWR = 101 ETH after rounding up
+        // 32 ETH FWR + 69 ETH PWR = 101 ETH
         const reportData = await prepareReportAndSubmitHash([
           fwr(LEGACY_MODULE_ID, 1, 1),
-          pwr(MAXEB_MODULE_ID_1, 1, 10, 68n * GWEI_PER_ETH + 1n),
+          pwr(MAXEB_MODULE_ID_1, 1, 10, 69n * GWEI_PER_ETH),
         ]);
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))

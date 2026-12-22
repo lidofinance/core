@@ -198,15 +198,17 @@ cmv2StakingModuleId = 4
 [srPhase2UpgradeVoteScript.oracleDaemonConfig]
 EXIT_ITERATION_CHUNK = 32   # ETH, LIP-38 default
 # TODO: placeholders, LIP-38 has no initial values for the keys below. Set the real values once the oracle team and
-# the LIP authors fix them. With ACTIVE_REBALANCING_ENABLED = 0 Phase 3 is off, so the rate limit and the excess keys
-# stay unused; the grace period also shapes the CMv2 target stake in Phase 1, so 0 there means no grace period.
+# the LIP authors fix them. With ACTIVE_REBALANCING_ENABLED = 0 Phase 3 is off, so the rate limit, the excess keys and
+# the max ETH in transit stay unused; the grace period also shapes the CMv2 target stake in Phase 1, so 0 there means no
+# grace period. The real max ETH in transit must be above the deposits reserve target, or Phase 3 never runs.
 ACTIVE_REBALANCING_ENABLED = 0               # 0 or 1
 ACTIVE_REBALANCING_RATE_LIMIT = 0            # ETH per report
 ACTIVE_REBALANCING_OPERATOR_EXCESS_BP = 0    # BP
 ACTIVE_REBALANCING_MODULE_EXCESS_BP = 0      # BP
 ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = 0   # epochs
+ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT = 0    # ETH
 
-# Holds CONFIG_MANAGER_ROLE on the OracleDaemonConfig after the vote: the CMC updates the five ACTIVE_REBALANCING_* keys
+# Holds CONFIG_MANAGER_ROLE on the OracleDaemonConfig after the vote: the CMC updates the six ACTIVE_REBALANCING_* keys
 # through it, each numeric value within the bounds below (LIP-38)
 [activeRebalancingConfigManager]
 committee = "0x2570e0b22AD904501dfB0d49575991ACB801dD91" # Curated Module Committee (CMC) multisig: the immutable manager
@@ -219,3 +221,4 @@ rateLimit = { min = 0, max = 0 }          # ETH per report
 operatorExcessBP = { min = 0, max = 0 }   # BP
 moduleExcessBP = { min = 0, max = 0 }     # BP
 gracePeriodEpochs = { min = 0, max = 0 }  # epochs
+maxEthInTransit = { min = 0, max = 0 }    # ETH
