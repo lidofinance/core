@@ -1,6 +1,6 @@
 import { ethers } from "hardhat";
 
-import { bl, getDeployerSigner, gr, log } from "lib";
+import { bl, getDeployerSigner, gr, log, toBool } from "lib";
 
 export async function main() {
   const deployer = (await getDeployerSigner()).address;
@@ -10,12 +10,15 @@ export async function main() {
     throw new Error("Env variable NETWORK_STATE_FILE is not set");
   }
 
-  if (!process.env.GAS_PRIORITY_FEE) {
-    throw new Error("Env variable GAS_PRIORITY_FEE is not set");
-  }
+  // With AUTO_FEE the fees come from the provider
+  if (!toBool(process.env.AUTO_FEE)) {
+    if (!process.env.GAS_PRIORITY_FEE) {
+      throw new Error("Env variable GAS_PRIORITY_FEE is not set");
+    }
 
-  if (!process.env.GAS_MAX_FEE) {
-    throw new Error("Env variable GAS_MAX_FEE is not set");
+    if (!process.env.GAS_MAX_FEE) {
+      throw new Error("Env variable GAS_MAX_FEE is not set");
+    }
   }
 
   // if (!process.env.GAS_LIMIT) {
