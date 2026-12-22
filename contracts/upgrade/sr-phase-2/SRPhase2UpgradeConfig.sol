@@ -76,6 +76,8 @@ contract SRPhase2UpgradeConfig {
     address public immutable NEW_STAKING_ROUTER_IMPL;
     address public immutable WITHDRAWAL_VAULT;
     address public immutable NEW_WITHDRAWAL_VAULT_IMPL;
+    address public immutable WITHDRAWAL_QUEUE;
+    address public immutable NEW_WITHDRAWAL_QUEUE_IMPL;
 
     address public immutable OLD_TRIGGERABLE_WITHDRAWALS_GATEWAY;
     address public immutable NEW_TRIGGERABLE_WITHDRAWALS_GATEWAY;
@@ -165,6 +167,8 @@ contract SRPhase2UpgradeConfig {
         NEW_STAKING_ROUTER_IMPL = _nonZero(params.newStakingRouterImpl, "newStakingRouterImpl");
         WITHDRAWAL_VAULT = _nonZero(params.withdrawalVault, "withdrawalVault");
         NEW_WITHDRAWAL_VAULT_IMPL = _nonZero(params.newWithdrawalVaultImpl, "newWithdrawalVaultImpl");
+        WITHDRAWAL_QUEUE = _nonZero(params.withdrawalQueue, "withdrawalQueue");
+        NEW_WITHDRAWAL_QUEUE_IMPL = _nonZero(params.newWithdrawalQueueImpl, "newWithdrawalQueueImpl");
 
         OLD_TRIGGERABLE_WITHDRAWALS_GATEWAY =
             _nonZero(params.oldTriggerableWithdrawalsGateway, "oldTriggerableWithdrawalsGateway");

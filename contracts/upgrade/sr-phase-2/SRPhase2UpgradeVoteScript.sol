@@ -40,7 +40,8 @@ import {
 /// @notice Omnibus for the SR phase 2 (LIP-38) upgrade: replaces the TriggerableWithdrawalsGateway,
 ///         plugs in the TriggerableWithdrawalsBus, moves the WithdrawalsOracle onto it and removes
 ///         the exit delay penalties. It also switches to the DepositSecurityModule with optimistic top-ups,
-///         retires the TopUpGateway, and switches to the replacement OracleReportSanityChecker of LIP-39.
+///         retires the TopUpGateway, switches to the replacement OracleReportSanityChecker of LIP-39, and upgrades
+///         the WithdrawalQueueERC721 to the implementation of LIP-45.
 /// @dev The Dual Governance proposal has five calls. The first runs the upgrade through the Agent, starting
 ///      with `startUpgrade`. The next two replace the gateway among the tiebreaker sealable withdrawal blockers:
 ///      only the Dual Governance admin executor may change them, so they cannot go through the Agent.
@@ -63,7 +64,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     uint256 public constant DG_ITEMS_COUNT = 5;
     uint256 public constant VOTING_ITEMS_COUNT = 2;
     /// @notice Agent actions of the first Dual Governance call
-    uint256 public constant RAW_ACTIONS_COUNT = 43;
+    uint256 public constant RAW_ACTIONS_COUNT = 44;
 
     bytes32 internal constant PAUSE_ROLE = keccak256("PAUSE_ROLE");
     bytes32 internal constant RESUME_ROLE = keccak256("RESUME_ROLE");
@@ -515,6 +516,14 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             "1.1.43. Grant DISALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
             consolidationController,
             abi.encodeCall(IAccessControl.grantRole, (DISALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
+        );
+
+        // --- WithdrawalQueueERC721 (LIP-45): one finalization batch per report period, priced exactly ---
+        // Plain upgradeTo: the storage layout and the contract version stay the same, nothing to finalize.
+        items[i++] = _item(
+            "1.1.44. Upgrade WithdrawalQueueERC721 implementation",
+            config.WITHDRAWAL_QUEUE(),
+            abi.encodeCall(IOssifiableProxy.proxy__upgradeTo, (config.NEW_WITHDRAWAL_QUEUE_IMPL()))
         );
 
         if (i != RAW_ACTIONS_COUNT) revert InvalidItemsCount(i, RAW_ACTIONS_COUNT);

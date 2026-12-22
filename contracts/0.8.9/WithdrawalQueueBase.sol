@@ -104,6 +104,7 @@ abstract contract WithdrawalQueueBase {
     error InvalidRequestIdRange(uint256 startId, uint256 endId);
     error InvalidState();
     error BatchesAreNotSorted();
+    error BatchSpansReportPeriods();
     error EmptyBatches();
     error RequestNotFoundOrNotFinalized(uint256 _requestId);
     error NotEnoughEther();
@@ -164,8 +165,8 @@ abstract contract WithdrawalQueueBase {
     // So, we came to this solution:
     // Off-chain
     // 1. Oracle iterates over the queue off-chain and calculate the id of the latest finalizable request
-    // in the queue. Then it splits all the requests that will be finalized into batches the way,
-    // that requests in a batch are all nominal or all discounted.
+    // in the queue. Then it splits all the requests that will be finalized into batches, one batch per report period.
+    // The contract prices a batch as a whole, so `prefinalize()` rejects a batch that spans several report periods.
     // And passes them in the report as the array of the ending ids of these batches. So it can be reconstructed like
     // `[lastFinalizedRequestId+1, batches[0]], [batches[0]+1, batches[1]] ... [batches[n-2], batches[n-1]]`
     // 2. Contract checks the validity of the batches on-chain and calculate the amount of eth required to
@@ -297,6 +298,7 @@ abstract contract WithdrawalQueueBase {
     }
 
     /// @notice Checks finalization batches, calculates required ether and the amount of shares to burn
+    /// @dev Reverts with `BatchSpansReportPeriods()` if a batch contains requests of more than one report period
     /// @param _batches finalization batches calculated offchain using `calculateFinalizationBatches()`
     /// @param _maxShareRate max share rate that will be used for request finalization (1e27 precision)
     /// @return ethToLock amount of ether that should be sent with `finalize()` method
@@ -320,6 +322,11 @@ abstract contract WithdrawalQueueBase {
             if (batchEndRequestId <= prevBatchEndRequestId) revert BatchesAreNotSorted();
 
             WithdrawalRequest memory batchEnd = _getQueue()[batchEndRequestId];
+
+            // report timestamps never decrease, so equal ends mean that the whole batch is in one report period
+            if (_getQueue()[prevBatchEndRequestId + 1].reportTimestamp != batchEnd.reportTimestamp) {
+                revert BatchSpansReportPeriods();
+            }
 
             (uint256 eth, uint256 shares) = _calcBatchToFinalize(prevBatchEnd, batchEnd, _maxShareRate);
 
@@ -549,10 +556,10 @@ abstract contract WithdrawalQueueBase {
         WithdrawalRequest memory _endRequest,
         uint256 _maxShareRate
     ) internal pure returns (uint256 eth, uint256 shares) {
-        uint256 batchShareRate;
-        (batchShareRate, eth, shares) = _calcBatch(_preStartRequest, _endRequest);
+        (, eth, shares) = _calcBatch(_preStartRequest, _endRequest);
 
-        if (batchShareRate > _maxShareRate) {
+        // compare the exact products: the share rate of a batch is rounded down, so it can look nominal by mistake
+        if (eth * E27_PRECISION_BASE > shares * _maxShareRate) {
             // discounted
             eth = shares * _maxShareRate / E27_PRECISION_BASE;
         }

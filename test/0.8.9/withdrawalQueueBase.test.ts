@@ -415,6 +415,27 @@ describe("WithdrawalQueueBase.sol", () => {
       expect(calc.remainingEthBudget).to.equal(ether("100.00") - ether("1.00") * BigInt(MAX_BATCHES));
     });
 
+    for (const maxRequestsPerCall of [1000, 1]) {
+      it(`Extends the last available batch up to the next report, ${maxRequestsPerCall} requests per call`, async () => {
+        for (let i = 0; i < MAX_BATCHES; i++) {
+          await queue.harness__setLastReportTimestamp(i + 1);
+          await queue.harness__enqueue(ether("1.00"), shares(1n), owner);
+        }
+        // two more requests in the last period fit its batch, a request of the next period has no batch left
+        await queue.harness__enqueue(ether("1.00"), shares(1n), owner);
+        await queue.harness__enqueue(ether("1.00"), shares(1n), owner);
+        await queue.harness__setLastReportTimestamp(MAX_BATCHES + 1);
+        await queue.harness__enqueue(ether("1.00"), shares(1n), owner);
+
+        const calc = await calculateBatches(shareRate(1n), ether("100.00"), maxRequestsPerCall);
+
+        expect(calc.batchesLength).to.equal(MAX_BATCHES);
+        expect(calc.batches[MAX_BATCHES - 1]).to.equal(MAX_BATCHES + 2);
+        expect(calc.finished).to.equal(true);
+        expect(calc.remainingEthBudget).to.equal(ether("100.00") - ether("1.00") * BigInt(MAX_BATCHES + 2));
+      });
+    }
+
     context("Budget matches prefinalize", () => {
       // share rate of 1.2738 with which the requests are placed
       const placeRequest = (stETH: bigint) => queue.harness__enqueue(stETH, (stETH * 10000n) / 12738n, owner);
@@ -489,6 +510,23 @@ describe("WithdrawalQueueBase.sol", () => {
           await expectBudgetToMatchPrefinalize(maxShareRate, budget);
         }
       });
+    });
+
+    it("Discounts a request that is above the max share rate only by the rounding of its own rate", async () => {
+      // 4 / 3 has no exact 1e27 representation: the rounded share rate of the request equals the max share rate
+      await queue.harness__enqueue(ether("4.00"), ether("3.00"), owner);
+      const maxShareRate = (4n * 10n ** 27n) / 3n;
+      const discounted = ether("4.00") - 1n;
+
+      const calc = await calculateBatches(maxShareRate, discounted, 1000);
+      expect(calc.batches).to.deep.equal([1n]);
+      expect(calc.remainingEthBudget).to.equal(0n);
+
+      const { ethToLock } = await queue.prefinalize([1], maxShareRate);
+      expect(ethToLock).to.equal(discounted);
+
+      await queue.harness__finalize(1, ethToLock, maxShareRate);
+      expect(await queue.harness__calculateClaimableEther(1, 1)).to.equal(discounted);
     });
 
     context("Batches of report periods", () => {
@@ -584,6 +622,54 @@ describe("WithdrawalQueueBase.sol", () => {
         queue,
         "BatchesAreNotSorted",
       );
+    });
+
+    context("Batches of several report periods", () => {
+      // requests 1 and 2 are placed in the first period, requests 3 and 4 in the second one
+      beforeEach(async () => {
+        await queue.harness__enqueue(ether("1.00"), shares(1n), owner);
+        await queue.harness__enqueue(ether("2.00"), shares(2n), owner);
+        await queue.harness__setLastReportTimestamp(1);
+        await queue.harness__enqueue(ether("3.00"), shares(3n), owner);
+        await queue.harness__enqueue(ether("4.00"), shares(4n), owner);
+      });
+
+      for (const batches of [[3], [4], [1, 3], [1, 4]]) {
+        it(`Reverts if a batch crosses the report: [${batches.join(", ")}]`, async () => {
+          await expect(queue.prefinalize(batches, shareRate(1n))).to.be.revertedWithCustomError(
+            queue,
+            "BatchSpansReportPeriods",
+          );
+        });
+      }
+
+      for (const batches of [
+        [2, 4],
+        [1, 2, 3, 4],
+      ]) {
+        it(`Accepts batches within one report period: [${batches.join(", ")}]`, async () => {
+          const { ethToLock, sharesToBurn } = await queue.prefinalize(batches, shareRate(1n));
+
+          expect(ethToLock).to.equal(ether("10.00"));
+          expect(sharesToBurn).to.equal(shares(10n));
+        });
+      }
+
+      it("Accepts a batch when only the last finalized request is from another report period", async () => {
+        await queue.harness__finalize(2, ether("3.00"), shareRate(1n));
+
+        const { ethToLock } = await queue.prefinalize([4], shareRate(1n));
+        expect(ethToLock).to.equal(ether("7.00"));
+      });
+
+      it("Reverts for the requests left from an earlier report period after a partial finalization", async () => {
+        await queue.harness__finalize(1, ether("1.00"), shareRate(1n));
+
+        await expect(queue.prefinalize([4], shareRate(1n))).to.be.revertedWithCustomError(
+          queue,
+          "BatchSpansReportPeriods",
+        );
+      });
     });
 
     it("Returns ethToLock and sharesToBurn", async () => {

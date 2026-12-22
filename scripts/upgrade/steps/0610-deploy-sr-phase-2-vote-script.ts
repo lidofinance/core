@@ -211,6 +211,17 @@ export async function main() {
     throw new Error("The new Accounting implementation does not read the live locator and Lido");
   }
 
+  // A vote that sets the live queue implementation again would change nothing, and the upgrade checks would still pass
+  const withdrawalQueue = getAddress(Sk.withdrawalQueueERC721, state);
+  const newWithdrawalQueueImpl = state[Sk.withdrawalQueueERC721].implementation.address;
+  const liveWithdrawalQueueImpl = await OssifiableProxy__factory.connect(
+    withdrawalQueue,
+    await getDeployerSigner(),
+  ).proxy__getImplementation();
+  if (newWithdrawalQueueImpl.toLowerCase() === liveWithdrawalQueueImpl.toLowerCase()) {
+    throw new Error("The state file holds the live WithdrawalQueueERC721 implementation; run 0600 first");
+  }
+
   const upgradeParams: SRPhase2UpgradeParametersStruct = {
     chainId,
 
@@ -247,6 +258,8 @@ export async function main() {
     newStakingRouterImpl: state[Sk.stakingRouter].implementation.address,
     withdrawalVault: getAddress(Sk.withdrawalVault, state),
     newWithdrawalVaultImpl: state[Sk.withdrawalVault].implementation.address,
+    withdrawalQueue,
+    newWithdrawalQueueImpl,
 
     oldTriggerableWithdrawalsGateway: await locator.triggerableWithdrawalsGateway(),
     newTriggerableWithdrawalsGateway: getAddress(Sk.triggerableWithdrawalsGateway, state),

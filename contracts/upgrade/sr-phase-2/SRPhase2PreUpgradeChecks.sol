@@ -22,6 +22,7 @@ import {
     ITriggerableWithdrawalsBus,
     ITriggerableWithdrawalsGateway,
     IWithdrawalsOracle,
+    IWithdrawalQueueERC721,
     IWithdrawalVault
 } from "./SRPhase2UpgradeTypes.sol";
 
@@ -89,6 +90,13 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
             "new-wv-impl-cons-gateway",
             IWithdrawalVault(config.NEW_WITHDRAWAL_VAULT_IMPL()).CONSOLIDATION_GATEWAY(),
             locator.consolidationGateway()
+        );
+
+        // The queue holds the wstETH token in an immutable and reads stETH from it
+        _assertAddress(
+            "new-wq-impl-wsteth",
+            IWithdrawalQueueERC721(config.NEW_WITHDRAWAL_QUEUE_IMPL()).WSTETH(),
+            locator.wstETH()
         );
 
         // The WithdrawalsOracle candidate keeps the chain spec of the live oracle, carries the configured record cap

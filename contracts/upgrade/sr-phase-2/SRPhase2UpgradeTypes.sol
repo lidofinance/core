@@ -59,6 +59,8 @@ struct SRPhase2UpgradeParameters {
     address newStakingRouterImpl;
     address withdrawalVault;
     address newWithdrawalVaultImpl;
+    address withdrawalQueue;
+    address newWithdrawalQueueImpl;
     // triggerable withdrawals
     address oldTriggerableWithdrawalsGateway;
     address newTriggerableWithdrawalsGateway;
@@ -161,6 +163,10 @@ interface IDepositSecurityModule {
 interface IWithdrawalVault {
     function TRIGGERABLE_WITHDRAWALS_GATEWAY() external view returns (address);
     function CONSOLIDATION_GATEWAY() external view returns (address);
+}
+
+interface IWithdrawalQueueERC721 {
+    function WSTETH() external view returns (address);
 }
 
 interface ITriggerableWithdrawalsGateway {

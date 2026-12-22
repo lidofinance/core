@@ -14,6 +14,8 @@ import {
   TriggerableWithdrawalsBus,
   TriggerableWithdrawalsBus__factory,
   TriggerableWithdrawalsGateway__factory,
+  WithdrawalQueueERC721,
+  WithdrawalQueueERC721__factory,
   WithdrawalsOracle,
   WithdrawalsOracle__factory,
   WithdrawalVault__factory,
@@ -69,6 +71,9 @@ const LIVE_LIMITS = [
  * `ActiveRebalancingConfigManager` is new: the vote makes it the CMC's only path to the ACTIVE_REBALANCING_*
  * keys of the OracleDaemonConfig. `ConsolidationController` is new too (LIP-42): the vote makes it a publisher
  * on the ConsolidationBus and grants its operator roles to the CMC.
+ *
+ * `WithdrawalQueueERC721` gets the implementation of LIP-45: one finalization batch per report period, priced
+ * exactly. It keeps the token and the NFT metadata of the live queue.
  *
  * `OracleReportSanityChecker` is not upgradeable: the replacement of LIP-39 carries the LIP-38 names, gets a new
  * `SecondOpinionOracle` and the new `Accounting` implementation that calls it. The Agent is the admin of both.
@@ -286,6 +291,31 @@ export async function main() {
   await logConfirmReview();
 
   await deployImplementation(Sk.withdrawalsOracle, "WithdrawalsOracle", deployer, withdrawalsOracleConstructorArgs);
+
+  //
+  // WithdrawalQueueERC721 of LIP-45: the token and the NFT metadata of the live queue in immutables
+  //
+  const liveWithdrawalQueue = await loadContract<WithdrawalQueueERC721>(
+    "WithdrawalQueueERC721",
+    await locator.withdrawalQueue(),
+  );
+  // `loadContract` keeps the artifact name in the `name` field, which hides the getter of the token name
+  const withdrawalQueueConstructorArgs: ConstructorArgs<WithdrawalQueueERC721__factory> = [
+    await liveWithdrawalQueue.WSTETH(),
+    await liveWithdrawalQueue.getFunction("name")(),
+    await liveWithdrawalQueue.getFunction("symbol")(),
+  ];
+
+  logStartReview();
+  await logArgs("WithdrawalQueueERC721", withdrawalQueueConstructorArgs);
+  await logConfirmReview();
+
+  await deployImplementation(
+    Sk.withdrawalQueueERC721,
+    "WithdrawalQueueERC721",
+    deployer,
+    withdrawalQueueConstructorArgs,
+  );
 
   //
   // OracleReportSanityChecker of LIP-39 with the LIP-38 names, its SecondOpinionOracle, and the Accounting
