@@ -138,8 +138,9 @@ ACTIVE_REBALANCING_RATE_LIMIT = 0                     # Max stake to rebalance p
 ACTIVE_REBALANCING_OPERATOR_EXCESS_BP = 0             # Operator-level rebalancing trigger (BP) (LIP-38)
 ACTIVE_REBALANCING_MODULE_EXCESS_BP = 0               # Module-level rebalancing trigger (BP) (LIP-38)
 ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = 0            # New operator grace period in epochs (LIP-38)
+ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT = 0             # Max ETH in transit for rebalancing to add withdrawals (LIP-38)
 
-# Holds CONFIG_MANAGER_ROLE on the OracleDaemonConfig: the manager updates the five ACTIVE_REBALANCING_* keys
+# Holds CONFIG_MANAGER_ROLE on the OracleDaemonConfig: the manager updates the six ACTIVE_REBALANCING_* keys
 # through it, each numeric value within the bounds below (LIP-38). The manager is immutable: set `committee` to
 # make it the manager; a scratch deploy has no CMC, so by default the Agent is the manager.
 [activeRebalancingConfigManager]
@@ -150,6 +151,7 @@ rateLimit = { min = 32, max = 6400 }                  # ETH per report: one iter
 operatorExcessBP = { min = 100, max = 5000 }          # BP
 moduleExcessBP = { min = 100, max = 5000 }            # BP
 gracePeriodEpochs = { min = 225, max = 6750 }         # epochs: 1 day .. 30 days
+maxEthInTransit = { min = 1500, max = 64000 }         # ETH: the deposits reserve target .. 10 reports at the max rate
 
 # Node operators registry configuration
 [nodeOperatorsRegistry]

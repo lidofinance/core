@@ -17,6 +17,7 @@ import {SRPhase2UpgradeTemplate} from "./SRPhase2UpgradeTemplate.sol";
 import {
     ACTIVE_REBALANCING_ENABLED,
     ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS,
+    ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT,
     ACTIVE_REBALANCING_MODULE_EXCESS_BP,
     ACTIVE_REBALANCING_OPERATOR_EXCESS_BP,
     ACTIVE_REBALANCING_RATE_LIMIT,
@@ -62,7 +63,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     uint256 public constant DG_ITEMS_COUNT = 5;
     uint256 public constant VOTING_ITEMS_COUNT = 2;
     /// @notice Agent actions of the first Dual Governance call
-    uint256 public constant RAW_ACTIONS_COUNT = 42;
+    uint256 public constant RAW_ACTIONS_COUNT = 43;
 
     bytes32 internal constant PAUSE_ROLE = keccak256("PAUSE_ROLE");
     bytes32 internal constant RESUME_ROLE = keccak256("RESUME_ROLE");
@@ -476,7 +477,15 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             )
         );
         items[i++] = _item(
-            "1.1.38. Revoke CONFIG_MANAGER_ROLE on the OracleDaemonConfig from the Agent",
+            "1.1.38. Set ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT on the OracleDaemonConfig",
+            daemonConfig,
+            abi.encodeCall(
+                IOracleDaemonConfig.set,
+                (ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT, daemonConfigValues.activeRebalancingMaxEthInTransit)
+            )
+        );
+        items[i++] = _item(
+            "1.1.39. Revoke CONFIG_MANAGER_ROLE on the OracleDaemonConfig from the Agent",
             daemonConfig,
             abi.encodeCall(IAccessControl.revokeRole, (CONFIG_MANAGER_ROLE, AGENT))
         );
@@ -484,7 +493,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
         // bounds (LIP-38). The CMC is its immutable manager, so the vote grants no role on it. The Easy Track
         // EVMScriptExecutor gets no role here.
         items[i++] = _item(
-            "1.1.39. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the ActiveRebalancingConfigManager",
+            "1.1.40. Grant CONFIG_MANAGER_ROLE on the OracleDaemonConfig to the ActiveRebalancingConfigManager",
             daemonConfig,
             abi.encodeCall(IAccessControl.grantRole, (CONFIG_MANAGER_ROLE, config.ACTIVE_REBALANCING_CONFIG_MANAGER()))
         );
@@ -493,17 +502,17 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
         // The CMC already holds REMOVE_ROLE on the bus, so it removes pending batches of the controller there.
         address consolidationController = config.CONSOLIDATION_CONTROLLER();
         items[i++] = _item(
-            "1.1.40. Grant PUBLISH_ROLE on the ConsolidationBus to the ConsolidationController",
+            "1.1.41. Grant PUBLISH_ROLE on the ConsolidationBus to the ConsolidationController",
             config.CONSOLIDATION_BUS(),
             abi.encodeCall(IAccessControl.grantRole, (PUBLISH_ROLE, consolidationController))
         );
         items[i++] = _item(
-            "1.1.41. Grant ALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
+            "1.1.42. Grant ALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
             consolidationController,
             abi.encodeCall(IAccessControl.grantRole, (ALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
         );
         items[i++] = _item(
-            "1.1.42. Grant DISALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
+            "1.1.43. Grant DISALLOW_OPERATOR_ROLE on the ConsolidationController to the Curated Module Committee",
             consolidationController,
             abi.encodeCall(IAccessControl.grantRole, (DISALLOW_OPERATOR_ROLE, config.CURATED_MODULE_COMMITTEE()))
         );

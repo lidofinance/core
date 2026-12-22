@@ -142,7 +142,8 @@
       "ACTIVE_REBALANCING_RATE_LIMIT": 0,
       "ACTIVE_REBALANCING_OPERATOR_EXCESS_BP": 0,
       "ACTIVE_REBALANCING_MODULE_EXCESS_BP": 0,
-      "ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS": 0
+      "ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS": 0,
+      "ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT": 0
     }
   },
   "activeRebalancingConfigManager": {
@@ -163,6 +164,10 @@
         "gracePeriodEpochs": {
           "min": 225,
           "max": 6750
+        },
+        "maxEthInTransit": {
+          "min": 1500,
+          "max": 64000
         }
       }
     }

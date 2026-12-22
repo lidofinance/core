@@ -148,32 +148,31 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
         expect(totalExitBalanceEth).to.equal(16n);
       });
 
-      it("should round a 1 gwei PWR up to 1 ETH", async () => {
-        const { totalExitBalanceEth } = await process([pwr(MAXEB_MODULE_ID_1, 1, 10, 1n)]);
-        expect(totalExitBalanceEth).to.equal(1n);
+      it("should revert when PWR amounts add up to whole ETH but are not whole themselves", async () => {
+        const oneAndHalfEth = GWEI_PER_ETH + GWEI_PER_ETH / 2n;
+        await expect(
+          process([pwr(MAXEB_MODULE_ID_1, 1, 10, oneAndHalfEth), pwr(MAXEB_MODULE_ID_1, 1, 11, oneAndHalfEth)]),
+        )
+          .to.be.revertedWithCustomError(oracle, "WithdrawalAmountNotWholeEth")
+          .withArgs(0, oneAndHalfEth);
       });
 
-      it("should round a PWR amount up to whole ETH", async () => {
-        const { totalExitBalanceEth } = await process([pwr(MAXEB_MODULE_ID_1, 1, 10, 16n * GWEI_PER_ETH + 1n)]);
-        expect(totalExitBalanceEth).to.equal(17n);
-      });
-
-      it("should sum PWR amounts in gwei and round once per report", async () => {
-        const halfEth = GWEI_PER_ETH / 2n;
+      it("should sum PWR amounts of all records and modules", async () => {
         const { totalExitBalanceEth } = await process([
-          pwr(MAXEB_MODULE_ID_1, 1, 10, halfEth),
-          pwr(MAXEB_MODULE_ID_1, 1, 11, halfEth),
+          pwr(MAXEB_MODULE_ID_1, 1, 10, GWEI_PER_ETH),
+          pwr(MAXEB_MODULE_ID_1, 1, 11, 2n * GWEI_PER_ETH),
+          pwr(MAXEB_MODULE_ID_2, 2, 20, 2016n * GWEI_PER_ETH),
         ]);
-        expect(totalExitBalanceEth).to.equal(1n);
+        expect(totalExitBalanceEth).to.equal(2019n);
       });
 
       it("should sum PWR and FWR weights in a mixed report", async () => {
         const { totalExitBalanceEth } = await process([
           fwr(LEGACY_MODULE_ID, 1, 10),
           fwr(MAXEB_MODULE_ID_1, 2, 20),
-          pwr(MAXEB_MODULE_ID_2, 3, 30, 10n * GWEI_PER_ETH + GWEI_PER_ETH / 2n),
+          pwr(MAXEB_MODULE_ID_2, 3, 30, 10n * GWEI_PER_ETH),
         ]);
-        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH + MAXEB_MODULE_MAX_BALANCE_ETH + 11n);
+        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH + MAXEB_MODULE_MAX_BALANCE_ETH + 10n);
       });
 
       it("should not apply the module weight to a PWR", async () => {

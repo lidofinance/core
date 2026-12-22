@@ -267,6 +267,7 @@ const LIP38OracleDaemonConfigSchema = z.object({
   ACTIVE_REBALANCING_OPERATOR_EXCESS_BP: NonNegativeIntSchema,
   ACTIVE_REBALANCING_MODULE_EXCESS_BP: NonNegativeIntSchema,
   ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS: NonNegativeIntSchema,
+  ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT: NonNegativeIntSchema,
 });
 
 // Inclusive bounds of one ACTIVE_REBALANCING_* key
@@ -280,6 +281,7 @@ const ActiveRebalancingConfigManagerBoundsSchema = z.object({
   operatorExcessBP: ActiveRebalancingBoundsSchema,
   moduleExcessBP: ActiveRebalancingBoundsSchema,
   gracePeriodEpochs: ActiveRebalancingBoundsSchema,
+  maxEthInTransit: ActiveRebalancingBoundsSchema,
 });
 
 // Scratch: no CMC exists, so the Agent is the immutable manager unless a committee is given

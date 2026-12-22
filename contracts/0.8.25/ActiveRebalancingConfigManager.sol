@@ -11,7 +11,7 @@ interface IOracleDaemonConfig {
 /**
  * @title ActiveRebalancingConfigManager
  * @author Lido
- * @notice Lets the manager update the five `ACTIVE_REBALANCING_*` keys of the OracleDaemonConfig (LIP-38),
+ * @notice Lets the manager update the six `ACTIVE_REBALANCING_*` keys of the OracleDaemonConfig (LIP-38),
  *         each numeric value within bounds fixed at deployment.
  * @dev The OracleDaemonConfig gates every key behind one `CONFIG_MANAGER_ROLE`. This contract holds that role,
  *      so its key list and its bounds are the only limits on the manager. It never adds or removes a key: the
@@ -29,6 +29,7 @@ contract ActiveRebalancingConfigManager {
         Bounds operatorExcessBP;
         Bounds moduleExcessBP;
         Bounds gracePeriodEpochs;
+        Bounds maxEthInTransit; // ETH
     }
 
     string internal constant ACTIVE_REBALANCING_ENABLED = "ACTIVE_REBALANCING_ENABLED";
@@ -36,6 +37,7 @@ contract ActiveRebalancingConfigManager {
     string internal constant ACTIVE_REBALANCING_OPERATOR_EXCESS_BP = "ACTIVE_REBALANCING_OPERATOR_EXCESS_BP";
     string internal constant ACTIVE_REBALANCING_MODULE_EXCESS_BP = "ACTIVE_REBALANCING_MODULE_EXCESS_BP";
     string internal constant ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = "ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS";
+    string internal constant ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT = "ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT";
 
     /// @notice The only caller of the setters
     address public immutable MANAGER;
@@ -49,6 +51,8 @@ contract ActiveRebalancingConfigManager {
     uint256 internal immutable MODULE_EXCESS_BP_MAX;
     uint256 internal immutable GRACE_PERIOD_EPOCHS_MIN;
     uint256 internal immutable GRACE_PERIOD_EPOCHS_MAX;
+    uint256 internal immutable MAX_ETH_IN_TRANSIT_MIN;
+    uint256 internal immutable MAX_ETH_IN_TRANSIT_MAX;
 
     error ZeroArgument(string name);
     error SenderNotManager(address sender);
@@ -67,6 +71,7 @@ contract ActiveRebalancingConfigManager {
         _checkBounds(ACTIVE_REBALANCING_OPERATOR_EXCESS_BP, bounds.operatorExcessBP);
         _checkBounds(ACTIVE_REBALANCING_MODULE_EXCESS_BP, bounds.moduleExcessBP);
         _checkBounds(ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS, bounds.gracePeriodEpochs);
+        _checkBounds(ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT, bounds.maxEthInTransit);
 
         MANAGER = manager;
         ORACLE_DAEMON_CONFIG = IOracleDaemonConfig(oracleDaemonConfig);
@@ -78,6 +83,8 @@ contract ActiveRebalancingConfigManager {
         MODULE_EXCESS_BP_MAX = bounds.moduleExcessBP.max;
         GRACE_PERIOD_EPOCHS_MIN = bounds.gracePeriodEpochs.min;
         GRACE_PERIOD_EPOCHS_MAX = bounds.gracePeriodEpochs.max;
+        MAX_ETH_IN_TRANSIT_MIN = bounds.maxEthInTransit.min;
+        MAX_ETH_IN_TRANSIT_MAX = bounds.maxEthInTransit.max;
     }
 
     modifier onlyManager() {
@@ -114,13 +121,22 @@ contract ActiveRebalancingConfigManager {
         _update(ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS, epochs);
     }
 
+    /// @notice Sets the max ETH in transit across the protocol up to which rebalancing may add withdrawals, in ETH
+    function setMaxEthInTransit(uint256 maxEthInTransit) external onlyManager {
+        _checkValue(
+            ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT, maxEthInTransit, MAX_ETH_IN_TRANSIT_MIN, MAX_ETH_IN_TRANSIT_MAX
+        );
+        _update(ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT, maxEthInTransit);
+    }
+
     function getBounds() external view returns (KeyBounds memory) {
         return
             KeyBounds({
                 rateLimit: Bounds(RATE_LIMIT_MIN, RATE_LIMIT_MAX),
                 operatorExcessBP: Bounds(OPERATOR_EXCESS_BP_MIN, OPERATOR_EXCESS_BP_MAX),
                 moduleExcessBP: Bounds(MODULE_EXCESS_BP_MIN, MODULE_EXCESS_BP_MAX),
-                gracePeriodEpochs: Bounds(GRACE_PERIOD_EPOCHS_MIN, GRACE_PERIOD_EPOCHS_MAX)
+                gracePeriodEpochs: Bounds(GRACE_PERIOD_EPOCHS_MIN, GRACE_PERIOD_EPOCHS_MAX),
+                maxEthInTransit: Bounds(MAX_ETH_IN_TRANSIT_MIN, MAX_ETH_IN_TRANSIT_MAX)
             });
     }
 
