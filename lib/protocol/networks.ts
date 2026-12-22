@@ -107,7 +107,7 @@ async function getLocalNetworkConfig(network: string, source: "fork" | "scratch"
     validatorConsolidationRequests: config[Sk.validatorConsolidationRequests].address,
     consolidationBus: config[Sk.consolidationBus].proxy.address,
     consolidationMigrator: config[Sk.consolidationMigrator].proxy.address,
-    consolidationController: config[Sk.consolidationController]?.proxy.address,
+    consolidationController: config[Sk.consolidationController]?.address,
   };
   return new ProtocolNetworkConfig(getPrefixedEnv(network.toUpperCase(), defaultEnv), defaults, `${network}-${source}`);
 }
@@ -144,7 +144,7 @@ async function getForkingNetworkConfig(): Promise<ProtocolNetworkConfig> {
     validatorConsolidationRequests: state[Sk.validatorConsolidationRequests]?.address,
     consolidationBus: state[Sk.consolidationBus]?.proxy.address,
     consolidationMigrator: state[Sk.consolidationMigrator]?.proxy.address,
-    consolidationController: state[Sk.consolidationController]?.proxy.address,
+    consolidationController: state[Sk.consolidationController]?.address,
   };
 
   const chainId = state[Sk.chainId];

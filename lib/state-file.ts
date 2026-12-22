@@ -184,7 +184,6 @@ export function getAddress(contractKey: Sk, state: DeploymentState): string {
     case Sk.consolidationBus:
     case Sk.consolidationMigrator:
     case Sk.consolidationMigratorCMv2:
-    case Sk.consolidationController:
     case Sk.topUpGateway:
     case Sk.triggerableWithdrawalsBus:
     case Sk.sm_CSM:
@@ -224,6 +223,7 @@ export function getAddress(contractKey: Sk, state: DeploymentState): string {
     case Sk.validatorExitDelayVerifier:
     case Sk.triggerableWithdrawalsGateway:
     case Sk.consolidationGateway:
+    case Sk.consolidationController:
     case Sk.stakingVaultFactory:
     case Sk.minFirstAllocationStrategy:
     case Sk.validatorConsolidationRequests:

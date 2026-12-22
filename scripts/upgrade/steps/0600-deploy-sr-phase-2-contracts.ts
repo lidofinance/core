@@ -3,7 +3,6 @@ import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
   ActiveRebalancingConfigManager__factory,
-  ConsolidationController,
   ConsolidationController__factory,
   DepositSecurityModule,
   DepositSecurityModule__factory,
@@ -202,10 +201,11 @@ export async function main() {
   );
 
   //
-  // ConsolidationController: intra-module consolidations for CMv2 (LIP-42), owned by the Agent from birth.
+  // ConsolidationController: intra-module consolidations for CMv2 (LIP-42), not upgradable, the Agent is its admin.
   // The vote grants it PUBLISH_ROLE on the bus and its operator roles to the CMC.
   //
   const consolidationControllerArgs: ConstructorArgs<ConsolidationController__factory> = [
+    agentAddress,
     await locator.stakingRouter(),
     getAddress(Sk.consolidationBus, state),
     parameters.srPhase2UpgradeVoteScript.cmv2StakingModuleId,
@@ -213,21 +213,13 @@ export async function main() {
 
   logStartReview();
   await logArgs("ConsolidationController", consolidationControllerArgs);
-  log("ConsolidationController proxy admin and DEFAULT_ADMIN_ROLE holder:", agentAddress);
   await logConfirmReview();
 
-  await deployBehindOssifiableProxy(
+  await deployWithoutProxy(
     Sk.consolidationController,
     "ConsolidationController",
-    agentAddress,
     deployer,
     consolidationControllerArgs,
-    null,
-    true,
-    undefined,
-    await encodeFunctionCall<InitializeArgs<ConsolidationController>>("ConsolidationController", "initialize", [
-      agentAddress,
-    ]),
   );
 
   //

@@ -166,15 +166,14 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertConsolidationController(config);
     }
 
-    /// @dev The controller is initialized behind a proxy owned by the Agent, bound to the CMv2 module and the bus,
-    ///      and has no operator role granted yet. The Agent can grant it PUBLISH_ROLE on the bus, and the CMC
+    /// @dev The controller has the Agent as its only admin, is bound to the CMv2 module and the bus, and has no
+    ///      operator role granted yet. The Agent can grant it PUBLISH_ROLE on the bus, and the CMC
     ///      removes pending batches of the controller through its own REMOVE_ROLE there.
     function _assertConsolidationController(SRPhase2UpgradeConfig config) private view {
         address agent = config.AGENT();
         address controller = config.CONSOLIDATION_CONTROLLER();
         address consolidationBus = config.CONSOLIDATION_BUS();
 
-        _assertAddress("cons-controller-proxy-admin", IOssifiableProxy(controller).proxy__getAdmin(), agent);
         _assertAddress(
             "cons-controller-staking-router", IConsolidationController(controller).getStakingRouter(), config.STAKING_ROUTER()
         );

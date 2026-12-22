@@ -4,9 +4,7 @@
 /* See contracts/COMPILERS.md */
 pragma solidity 0.8.25;
 
-import {
-    AccessControlEnumerableUpgradeable
-} from "contracts/openzeppelin/5.2/upgradeable/access/extensions/AccessControlEnumerableUpgradeable.sol";
+import {AccessControlEnumerable} from "@openzeppelin/contracts-v5.2/access/extensions/AccessControlEnumerable.sol";
 import {StakingModule} from "contracts/0.8.25/sr/SRTypes.sol";
 
 /**
@@ -57,7 +55,7 @@ interface IConsolidationBus {
  *    with source keys of this operator and target keys of any CMv2 operator
  * 3. Contract validates keys and forwards to ConsolidationBus
  */
-contract ConsolidationController is AccessControlEnumerableUpgradeable {
+contract ConsolidationController is AccessControlEnumerable {
     // ==========
     //  Errors
     // ==========
@@ -124,7 +122,9 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
     //  Constructor
     // ==========
 
-    constructor(address stakingRouter, address consolidationBus, uint256 _moduleId) {
+    /// @param admin Lido DAO Aragon agent contract address
+    constructor(address admin, address stakingRouter, address consolidationBus, uint256 _moduleId) {
+        if (admin == address(0)) revert AdminCannotBeZero();
         if (stakingRouter == address(0)) revert ZeroArgument("stakingRouter");
         if (consolidationBus == address(0)) revert ZeroArgument("consolidationBus");
         if (_moduleId == 0) revert ZeroArgument("moduleId");
@@ -132,15 +132,6 @@ contract ConsolidationController is AccessControlEnumerableUpgradeable {
         STAKING_ROUTER = IStakingRouter(stakingRouter);
         CONSOLIDATION_BUS = IConsolidationBus(consolidationBus);
         MODULE_ID = _moduleId;
-
-        _disableInitializers();
-    }
-
-    /// @notice Initializes the contract.
-    /// @param admin Lido DAO Aragon agent contract address.
-    /// @dev Proxy initialization method.
-    function initialize(address admin) external initializer {
-        if (admin == address(0)) revert AdminCannotBeZero();
 
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
     }

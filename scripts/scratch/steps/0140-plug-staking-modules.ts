@@ -400,7 +400,7 @@ export async function main() {
     // ConsolidationController is deployed in 0083 with an immutable module id as well
     const consolidationController = await loadContract<ConsolidationController>(
       "ConsolidationController",
-      state[Sk.consolidationController].proxy.address,
+      state[Sk.consolidationController].address,
     );
     const controllerModuleId = await consolidationController.moduleId();
     if (cmv2ModuleId !== controllerModuleId) {
