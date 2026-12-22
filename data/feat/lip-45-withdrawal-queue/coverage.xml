@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage lines-valid="5597"  lines-covered="5393"  line-rate="0.9636"  branches-valid="2630"  branches-covered="2436"  branch-rate="0.9262"  timestamp="1797953867435" complexity="0" version="0.1">
+<coverage lines-valid="5596"  lines-covered="5392"  line-rate="0.9634999999999999"  branches-valid="2628"  branches-covered="2434"  branch-rate="0.9262"  timestamp="1797955461376" complexity="0" version="0.1">
 <sources>
 	<source>/home/runner/work/core/core</source>
 </sources>
@@ -2352,118 +2352,114 @@
 		</class>
 		<class name="ConsolidationController.sol"  filename="contracts/0.8.25/consolidation/ConsolidationController.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="constructor"  hits="8"  signature="()V" >
-				<lines><line number="127"  hits="8" /></lines>
-			</method>
-			<method name="initialize"  hits="5"  signature="()V" >
-				<lines><line number="142"  hits="5" /></lines>
+			<method name="constructor"  hits="7"  signature="()V" >
+				<lines><line number="126"  hits="7" /></lines>
 			</method>
 			<method name="allowOperator"  hits="15"  signature="()V" >
-				<lines><line number="157"  hits="15" /></lines>
+				<lines><line number="148"  hits="15" /></lines>
 			</method>
 			<method name="disallowOperator"  hits="6"  signature="()V" >
-				<lines><line number="172"  hits="6" /></lines>
+				<lines><line number="163"  hits="6" /></lines>
 			</method>
 			<method name="setSubmitter"  hits="8"  signature="()V" >
-				<lines><line number="192"  hits="8" /></lines>
+				<lines><line number="183"  hits="8" /></lines>
 			</method>
 			<method name="isOperatorAllowed"  hits="4"  signature="()V" >
-				<lines><line number="211"  hits="4" /></lines>
+				<lines><line number="202"  hits="4" /></lines>
 			</method>
 			<method name="getSubmitter"  hits="4"  signature="()V" >
-				<lines><line number="220"  hits="4" /></lines>
+				<lines><line number="211"  hits="4" /></lines>
 			</method>
 			<method name="canSubmit"  hits="9"  signature="()V" >
-				<lines><line number="230"  hits="9" /></lines>
+				<lines><line number="221"  hits="9" /></lines>
 			</method>
 			<method name="getStakingRouter"  hits="1"  signature="()V" >
-				<lines><line number="238"  hits="1" /></lines>
+				<lines><line number="229"  hits="1" /></lines>
 			</method>
 			<method name="getConsolidationBus"  hits="1"  signature="()V" >
-				<lines><line number="246"  hits="1" /></lines>
+				<lines><line number="237"  hits="1" /></lines>
 			</method>
 			<method name="moduleId"  hits="1"  signature="()V" >
-				<lines><line number="254"  hits="1" /></lines>
+				<lines><line number="245"  hits="1" /></lines>
 			</method>
 			<method name="submitConsolidationBatch"  hits="7"  signature="()V" >
-				<lines><line number="270"  hits="7" /></lines>
+				<lines><line number="261"  hits="7" /></lines>
 			</method>
 			<method name="_isAuthorized"  hits="13"  signature="()V" >
-				<lines><line number="294"  hits="13" /></lines>
+				<lines><line number="285"  hits="13" /></lines>
 			</method>
 			<method name="_getValidSubmitter"  hits="4"  signature="()V" >
-				<lines><line number="302"  hits="4" /></lines>
+				<lines><line number="293"  hits="4" /></lines>
 			</method>
 			<method name="_getValidatedConsolidationPubkeys"  hits="4"  signature="()V" >
-				<lines><line number="312"  hits="4" /></lines>
+				<lines><line number="303"  hits="4" /></lines>
 			</method>
 			<method name="_validateAndExtractSourceKeys"  hits="5"  signature="()V" >
-				<lines><line number="337"  hits="5" /></lines>
+				<lines><line number="328"  hits="5" /></lines>
 			</method>
 			<method name="_validateAndExtractKey"  hits="10"  signature="()V" >
-				<lines><line number="351"  hits="10" /></lines>
+				<lines><line number="342"  hits="10" /></lines>
 			</method>
 			<method name="_getModule"  hits="25"  signature="()V" >
-				<lines><line number="365"  hits="25" /></lines>
+				<lines><line number="356"  hits="25" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="128"  hits="8"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="129"  hits="7"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="130"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="132"  hits="5"  branch="false" />
-			<line number="133"  hits="5"  branch="false" />
-			<line number="134"  hits="5"  branch="false" />
-			<line number="136"  hits="5"  branch="false" />
-			<line number="143"  hits="5"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="145"  hits="4"  branch="false" />
-			<line number="158"  hits="15"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="160"  hits="14"  branch="false" />
-			<line number="162"  hits="14"  branch="false" />
-			<line number="173"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="175"  hits="5"  branch="false" />
-			<line number="176"  hits="5"  branch="false" />
-			<line number="178"  hits="5"  branch="false" />
-			<line number="193"  hits="8"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="194"  hits="1"  branch="false" />
-			<line number="197"  hits="7"  branch="false" />
-			<line number="199"  hits="7"  branch="false" />
+			<line number="127"  hits="7"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="128"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="129"  hits="5"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="130"  hits="4"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="132"  hits="3"  branch="false" />
+			<line number="133"  hits="3"  branch="false" />
+			<line number="134"  hits="3"  branch="false" />
+			<line number="136"  hits="3"  branch="false" />
+			<line number="149"  hits="15"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="151"  hits="14"  branch="false" />
+			<line number="153"  hits="14"  branch="false" />
+			<line number="164"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="166"  hits="5"  branch="false" />
+			<line number="167"  hits="5"  branch="false" />
+			<line number="169"  hits="5"  branch="false" />
+			<line number="184"  hits="8"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="185"  hits="1"  branch="false" />
+			<line number="188"  hits="7"  branch="false" />
+			<line number="190"  hits="7"  branch="false" />
+			<line number="203"  hits="4"  branch="false" />
 			<line number="212"  hits="4"  branch="false" />
-			<line number="221"  hits="4"  branch="false" />
-			<line number="231"  hits="9"  branch="false" />
-			<line number="239"  hits="1"  branch="false" />
-			<line number="247"  hits="1"  branch="false" />
-			<line number="255"  hits="1"  branch="false" />
-			<line number="271"  hits="7"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="273"  hits="6"  branch="false" />
-			<line number="275"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="222"  hits="9"  branch="false" />
+			<line number="230"  hits="1"  branch="false" />
+			<line number="238"  hits="1"  branch="false" />
+			<line number="246"  hits="1"  branch="false" />
+			<line number="262"  hits="7"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="264"  hits="6"  branch="false" />
+			<line number="266"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="267"  hits="2"  branch="false" />
+			<line number="270"  hits="4"  branch="false" />
 			<line number="276"  hits="2"  branch="false" />
-			<line number="279"  hits="4"  branch="false" />
-			<line number="285"  hits="2"  branch="false" />
-			<line number="287"  hits="2"  branch="false" />
-			<line number="295"  hits="13"  branch="false" />
-			<line number="296"  hits="13"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="298"  hits="8"  branch="false" />
-			<line number="299"  hits="8"  branch="false" />
-			<line number="303"  hits="4"  branch="false" />
-			<line number="304"  hits="4"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="305"  hits="2"  branch="false" />
-			<line number="317"  hits="4"  branch="false" />
-			<line number="318"  hits="4"  branch="false" />
-			<line number="320"  hits="4"  branch="false" />
-			<line number="321"  hits="4"  branch="false" />
-			<line number="322"  hits="5"  branch="false" />
-			<line number="328"  hits="4"  branch="false" />
-			<line number="343"  hits="5"  branch="false" />
-			<line number="344"  hits="5"  branch="false" />
-			<line number="346"  hits="5"  branch="false" />
-			<line number="347"  hits="6"  branch="false" />
-			<line number="357"  hits="10"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="358"  hits="2"  branch="false" />
-			<line number="361"  hits="8"  branch="false" />
-			<line number="362"  hits="8"  branch="false" />
-			<line number="366"  hits="25"  branch="false" />
-			<line number="367"  hits="25"  branch="false" />
+			<line number="278"  hits="2"  branch="false" />
+			<line number="286"  hits="13"  branch="false" />
+			<line number="287"  hits="13"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="289"  hits="8"  branch="false" />
+			<line number="290"  hits="8"  branch="false" />
+			<line number="294"  hits="4"  branch="false" />
+			<line number="295"  hits="4"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="296"  hits="2"  branch="false" />
+			<line number="308"  hits="4"  branch="false" />
+			<line number="309"  hits="4"  branch="false" />
+			<line number="311"  hits="4"  branch="false" />
+			<line number="312"  hits="4"  branch="false" />
+			<line number="313"  hits="5"  branch="false" />
+			<line number="319"  hits="4"  branch="false" />
+			<line number="334"  hits="5"  branch="false" />
+			<line number="335"  hits="5"  branch="false" />
+			<line number="337"  hits="5"  branch="false" />
+			<line number="338"  hits="6"  branch="false" />
+			<line number="348"  hits="10"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="349"  hits="2"  branch="false" />
+			<line number="352"  hits="8"  branch="false" />
+			<line number="353"  hits="8"  branch="false" />
+			<line number="357"  hits="25"  branch="false" />
+			<line number="358"  hits="25"  branch="false" />
 		</lines>
 		</class>
 		<class name="ConsolidationGateway.sol"  filename="contracts/0.8.25/consolidation/ConsolidationGateway.sol"  line-rate="1"  branch-rate="0.9762000000000001" >
@@ -4704,10 +4700,10 @@
 			<line number="168"  hits="1"  branch="false" />
 			<line number="169"  hits="1"  branch="false" />
 			<line number="171"  hits="1"  branch="false" />
-			<line number="172"  hits="39"  branch="false" />
-			<line number="173"  hits="39"  branch="false" />
-			<line number="175"  hits="39"  branch="false" />
-			<line number="176"  hits="39"  branch="false" />
+			<line number="172"  hits="41"  branch="false" />
+			<line number="173"  hits="41"  branch="false" />
+			<line number="175"  hits="41"  branch="false" />
+			<line number="176"  hits="41"  branch="false" />
 			<line number="182"  hits="3"  branch="true"  condition-coverage="50% (1/2)" />
 			<line number="183"  hits="0"  branch="false" />
 			<line number="185"  hits="3"  branch="false" />
@@ -9294,8 +9290,8 @@
 	<classes>
 		<class name="OssifiableProxy.sol"  filename="contracts/0.8.9/proxy/OssifiableProxy.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="constructor"  hits="397"  signature="()V" >
-				<lines><line number="23"  hits="397" /></lines>
+			<method name="constructor"  hits="392"  signature="()V" >
+				<lines><line number="23"  hits="392" /></lines>
 			</method>
 			<method name="proxy__getAdmin"  hits="3"  signature="()V" >
 				<lines><line number="28"  hits="3" /></lines>
@@ -9323,7 +9319,7 @@
 			</method>
 		</methods>
 		<lines>
-			<line number="24"  hits="397"  branch="false" />
+			<line number="24"  hits="392"  branch="false" />
 			<line number="29"  hits="3"  branch="false" />
 			<line number="34"  hits="4"  branch="false" />
 			<line number="39"  hits="5"  branch="false" />
