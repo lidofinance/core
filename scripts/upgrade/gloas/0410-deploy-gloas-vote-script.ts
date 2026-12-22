@@ -1,5 +1,4 @@
 import { ethers } from "hardhat";
-import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
   LidoLocatorGloas,
@@ -53,7 +52,6 @@ export async function skip(): Promise<boolean> {
 
 export async function main() {
   const state = readNetworkState();
-  const parameters = readUpgradeParameters();
   const deployer = (await getDeployerSigner()).address;
 
   await logScriptHeader("Gloas — Deploy UpgradeTemplate and vote script", deployer);
@@ -99,10 +97,7 @@ export async function main() {
     newConsolidationGateway: getAddress(Sk.consolidationGateway, state),
   };
 
-  const templateConstructorArgs: ConstructorArgs<UpgradeTemplate__factory> = [
-    upgradeParams,
-    parameters.upgradeVoteScript.expiryTimestamp,
-  ];
+  const templateConstructorArgs: ConstructorArgs<UpgradeTemplate__factory> = [upgradeParams];
 
   logStartReview();
   await logArgs("UpgradeTemplate", templateConstructorArgs);

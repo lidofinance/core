@@ -254,7 +254,6 @@ const CuratedModuleConfigSchema = z.object({
 });
 
 const UpgradeVoteScriptSchema = z.object({
-  expiryTimestamp: NonNegativeIntSchema,
   timeConstraintsContract: EthereumAddressSchema.optional(),
   enabledDaySpanStart: NonNegativeIntSchema.optional(),
   enabledDaySpanEnd: NonNegativeIntSchema.optional(),
@@ -296,6 +295,8 @@ const ActiveRebalancingConfigManagerUpgradeSchema = ActiveRebalancingConfigManag
 
 // SR phase 2 (LIP-38) vote script params: also removes the Easy Track factories of the exit request hash delivery
 const SRPhase2UpgradeVoteScriptSchema = UpgradeVoteScriptSchema.extend({
+  // Unix time from which the SR phase 2 upgrade template reverts
+  expiryTimestamp: NonNegativeIntSchema,
   // The daily UTC window of the Dual Governance proposal execution, checked by the TimeConstraints contract
   timeConstraintsContract: NonZeroEthereumAddressSchema,
   enabledDaySpanStart: NonNegativeIntSchema,

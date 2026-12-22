@@ -87,14 +87,14 @@ fastLaneLengthSlots = 100    # Unchanged (live: 100)
 
 [validatorExitDelayVerifier]
 firstSupportedSlot = 11_649_024
-gloasSlot = "18446744073709551615" # Disabled until the Gloas fork slot is known
+gloasSlot = "16179200" # GLOAS_FORK_EPOCH 505600 * 32, @see https://github.com/eth-clients/mainnet/blob/main/metadata/config.yaml#L62
 capellaSlot = 6_209_536
 slotsPerHistoricalRoot = 8192
 shardCommitteePeriodInSeconds = 98304
 
 [predepositGuarantee]
 genesisForkVersion = "0x00000000"
-gloasSlot = "18446744073709551615" # Disabled until the Gloas fork slot is known
+gloasSlot = "16179200" # GLOAS_FORK_EPOCH 505600 * 32, @see https://github.com/eth-clients/mainnet/blob/main/metadata/config.yaml#L62
 
 [depositSecurityModule]
 maxOperatorsPerUnvetting = 200          # Maximum operators per unveiling
@@ -106,7 +106,7 @@ topUpDepositor = "0x6Aa249bA53A3abcaC52F91146583B3eE2Ee4C7F5"
 maxConsolidationRequestsLimit = 2900  # Maximum number of consolidations requests that can be processed
 consolidationsPerFrame = 1            # Number of consolidations processed per frame
 frameDurationInSec = 30               # Duration of each processing frame in seconds
-gloasSlot = "18446744073709551615"    # Disabled until the Gloas fork slot is known
+gloasSlot = "16179200"                # GLOAS_FORK_EPOCH 505600 * 32, @see https://github.com/eth-clients/mainnet/blob/main/metadata/config.yaml#L62
 
 [consolidationBus]
 initialBatchSize = 200                # Max number of requests in a batch
@@ -125,7 +125,7 @@ minBlockDistance = 75 # Minimum block distance between topUp calls
 maxRootAge = 600 # Maximum age (seconds) of the beacon root used to prove validator state
 targetBalanceGwei = 2046750000000 # (2046.75 ETH) Validator target balance ceiling after top-up (leaves 1.25 ETH safety margin below MaxEB)
 minTopUpGwei = 2000000000 # (2 ETH) Minimum top-up amount; smaller calculated top-ups are skipped
-gloasSlot = "18446744073709551615" # Disabled until the Gloas fork slot is known
+gloasSlot = "16179200" # GLOAS_FORK_EPOCH 505600 * 32, @see https://github.com/eth-clients/mainnet/blob/main/metadata/config.yaml#L62
 depositor = "0xF82aC5937A20dC862F9bc0668779031E06000f17"
 
 [stakingRouter]
@@ -177,11 +177,6 @@ feeOracleConsensusVersion = 4
 hashConsensusInitialEpoch = 467564
 
 [upgradeVoteScript]
-# Expiry timestamp after which the upgrade transaction will revert
-# Format: Unix timestamp (seconds since epoch)
-# The upgrade transaction must be executed before this deadline
-# TODO: placeholder, set the real deadline once the Gloas vote is scheduled.
-expiryTimestamp = 1798761599 # December 31, 2026 at 23:59:59 UTC
 
 [srPhase2UpgradeVoteScript]
 # Expiry timestamp after which the SR phase 2 (LIP-38) upgrade transaction will revert
