@@ -144,7 +144,8 @@ describe("Integration: ConsolidationController (Real CMv2 -> Real CMv2)", () => 
       committee.address,
     ]);
     // The only other publisher is the CMv1 to CMv2 migrator: on a fork the vote retired the CMv2 to CMv2 one
-    expect(await consolidationBus.getRoleMembers(await consolidationBus.PUBLISH_ROLE())).to.have.members([
+    const publishers = await consolidationBus.getRoleMembers(await consolidationBus.PUBLISH_ROLE());
+    expect([...publishers]).to.have.members([
       await ctx.contracts.consolidationMigrator.getAddress(),
       await controller.getAddress(),
     ]);
