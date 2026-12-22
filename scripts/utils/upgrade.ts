@@ -15,7 +15,7 @@ import {
   ether,
   findEventsWithInterfaces,
   getCurrentBlockTimestamp,
-  getExecutionGasUsed,
+  getGasUsage,
   getSignerOrImpersonate,
   impersonate,
   isContractDeployed,
@@ -36,7 +36,7 @@ import {
   updateObjectInState,
 } from "lib/state-file";
 
-import { FUSAKA_TX_GAS_LIMIT, ONE_HOUR } from "test/suite";
+import { FUSAKA_TX_GAS_LIMIT, MAX_EXECUTION_GAS, ONE_HOUR } from "test/suite";
 
 import { encodeCallScript, VoteItem } from "./omnibus";
 
@@ -369,19 +369,10 @@ async function mockEnactDGProposal(state: DeploymentState, proposalId: bigint, e
       try {
         execTx = await timelock.connect(executor).execute(proposalId);
         revertedDueToTimeConstraints = false;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } catch (e: any) {
-        // const data = e?.data ?? e?.error?.data ?? e?.revert?.data;
-        // if (data) {
-        //   try {
-        //     const { name, args } = template.interface.parseError(data)!;
-        //     log.error("Error name:", name);
-        //     log.error("Error args:", args);
-        //   } catch {
-        //     log.error("Can't parse error:", data);
-        //   }
-        // }
-
+      } catch (e: unknown) {
+        if (!isContractRevert(e)) throw e;
+        const reason = (e instanceof Error ? e.message : String(e)).split("\n")[0].slice(0, 200);
+        log(`Proposal ${proposalId} execution reverted, retrying one hour later: ${reason}`);
         await advanceChainTime(ONE_HOUR);
         attempts++;
         lastError = e;
@@ -440,6 +431,7 @@ export async function mockDGAragonVoting(state: DeploymentState) {
     const submitReceipt = (await submitTx.wait())!;
     log.success("Proposal submitted ID:", proposalId);
     log.success("Proposal submit gas used", submitReceipt.gasUsed);
+    await checkExecutionGas(submitReceipt);
   }
 
   const receipt = await mockEnactDGProposal(state, proposalId, agent);
@@ -518,11 +510,38 @@ export const upgCtx = (state: DeploymentState): Promise<Ctx> => {
 
 // The EIP-7825 cap bounds execution gas only; from Amsterdam the receipt also counts state gas (EIP-8037).
 async function checkExecutionGas(receipt: ContractTransactionReceipt) {
-  const executionGas = await getExecutionGasUsed(receipt);
-  log.info("Execution gas", { ExecutionGasUsed: executionGas });
-  if (executionGas > FUSAKA_TX_GAS_LIMIT) {
-    throw new Error(`Execution gas ${executionGas} exceeds FUSAKA_TX_GAS_LIMIT`);
+  const { total, execution, state } = await getGasUsage(receipt);
+  log.info("Gas usage", { Execution: execution, State: state ?? "not reported", Total: total });
+  if (execution > MAX_EXECUTION_GAS) {
+    throw new Error(
+      `Execution gas ${execution} of ${receipt.hash} is above ${MAX_EXECUTION_GAS}, ` +
+        `the margin below the EIP-7825 cap of ${FUSAKA_TX_GAS_LIMIT}`,
+    );
   }
+}
+
+function errorText(error: unknown): string {
+  const texts: string[] = [];
+  const collect = (value: unknown, depth: number) => {
+    if (depth > 4 || value === null || value === undefined) return;
+    if (typeof value === "string") {
+      texts.push(value);
+    } else if (typeof value === "object") {
+      for (const key of Object.getOwnPropertyNames(value)) {
+        collect((value as Record<string, unknown>)[key], depth + 1);
+      }
+    }
+  };
+  collect(error, 0);
+  return texts.join("\n");
+}
+
+// A contract revert can depend on the chain time: the Dual Governance TimeConstraints, or a post-upgrade check of an
+// oracle frame. Running out of gas or a node error does not, so it is not worth a retry.
+function isContractRevert(error: unknown): boolean {
+  const text = errorText(error);
+  if (/out of gas|gas required exceeds|gas cap|gas limit/i.test(text)) return false;
+  return /revert/i.test(text);
 }
 
 export async function txWaitAndLog(tx: ContractTransactionResponse): Promise<ContractTransactionReceipt> {
@@ -604,8 +623,12 @@ export async function mockEnactOmnibus(
       .connect(proposer)
       .getFunction("submitProposal")
       .staticCall(proposalCalls, PROPOSAL_METADATA)) as bigint;
-    await txWaitAndLog(await dg.connect(proposer).submitProposal(proposalCalls, PROPOSAL_METADATA));
+    const submitReceipt = await txWaitAndLog(
+      await dg.connect(proposer).submitProposal(proposalCalls, PROPOSAL_METADATA),
+    );
     log.success("Proposal submitted ID:", proposalId);
+    // In the real vote this submit runs inside `executeVote`, which the mock does not send
+    await checkExecutionGas(submitReceipt);
   }
 
   await mockEnactDGProposal(state, proposalId, proposer);

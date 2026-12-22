@@ -12,7 +12,7 @@ import {
   WithdrawalVault,
 } from "typechain-types";
 
-import { ether, impersonate, readWithdrawalRequests } from "lib";
+import { ether, getGasUsage, impersonate, readWithdrawalRequests } from "lib";
 import { randomValidatorPubkey } from "lib/pdg";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
@@ -35,7 +35,7 @@ import { LoadedContract } from "lib/protocol/types";
 
 import { encodeEIP7002Payload } from "test/0.8.9/withdrawalVault/eip7002Mock";
 import { calcWithdrawalsOracleReportDataHash, encodeWithdrawalRequests, WithdrawalRequest } from "test/deploy";
-import { Snapshot } from "test/suite";
+import { MAX_EXECUTION_GAS, Snapshot } from "test/suite";
 
 const GWEI_PER_ETH = 10n ** 9n;
 const MAX_PWR_AMOUNT_GWEI = 2016n * GWEI_PER_ETH;
@@ -407,11 +407,15 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
         pubkeys.map((pubkey) => ({ amount: GWEI_PER_ETH, pubkey })),
       );
 
-      // The node runs Prague gas rules: every intent writes new bus slots at 22,100 gas each, and the
-      // EIP-7825 cap of 16,777,216 does not apply. The numbers are for comparison with other gas rules.
+      // From Amsterdam every new bus slot costs state gas on top of execution gas (EIP-8037), and the EIP-7825 cap
+      // bounds execution gas only. The report sender must give the transaction the whole total as its gas limit.
+      const { total, execution, state } = await getGasUsage(receipt!);
+      expect(execution).to.be.lessThan(MAX_EXECUTION_GAS);
       console.log(`\n  WithdrawalsOracle submitReportData with ${maxRequests} CMv2 partial withdrawals:`);
-      console.log(`    Total gas:  ${Number(receipt!.gasUsed).toLocaleString()}`);
-      console.log(`    Per record: ${Number(receipt!.gasUsed / maxRequests).toLocaleString()}`);
+      console.log(`    Total gas:     ${Number(total).toLocaleString()}`);
+      console.log(`    Execution gas: ${Number(execution).toLocaleString()}`);
+      console.log(`    State gas:     ${state === undefined ? "not reported" : Number(state).toLocaleString()}`);
+      console.log(`    Per record:    ${Number(total / maxRequests).toLocaleString()}`);
     });
   });
 });

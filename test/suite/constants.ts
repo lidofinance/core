@@ -17,3 +17,7 @@ export const ZERO_BYTES32 = "0x" + Buffer.from(ZERO_HASH).toString("hex");
 export const VAULTS_MAX_RELATIVE_SHARE_LIMIT_BP = 10_00n;
 
 export const FUSAKA_TX_GAS_LIMIT = 2n ** 24n; // 16M =  16_777_216
+
+// Execution gas that upgrade and gas tests accept: a margin below the EIP-7825 cap. From Amsterdam the node stops a
+// transaction at the cap, so a check against the cap itself never fails.
+export const MAX_EXECUTION_GAS = 16_000_000n;
