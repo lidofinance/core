@@ -326,6 +326,8 @@ describe("Scenario: Staking Vaults Happy Path", () => {
     await reportWithoutClActivation(ctx, {
       effectiveClDiff: elapsedProtocolReward,
       reportElVault: false,
+      // Shares waiting in Burner on a live fork would raise the share rate above the simulated APR
+      reportBurner: false,
     });
 
     expect(await vaultHub.liabilityShares(stakingVaultAddress)).to.be.equal(stakingVaultMaxMintingShares);
