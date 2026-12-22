@@ -189,6 +189,9 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(consolidationBus);
         if (!busAcl.hasRole(DEFAULT_ADMIN_ROLE, agent)) revert InvalidFlag("cons-bus-admin", agent);
         if (busAcl.hasRole(PUBLISH_ROLE, controller)) revert InvalidFlag("cons-bus-controller-publisher", controller);
+        // Revoking a role that the account does not hold changes nothing, so a wrong address must fail here
+        address cmv2Migrator = config.CONSOLIDATION_MIGRATOR_CMV2();
+        if (!busAcl.hasRole(PUBLISH_ROLE, cmv2Migrator)) revert InvalidFlag("cons-bus-cmv2-migrator", cmv2Migrator);
         if (!busAcl.hasRole(REMOVE_ROLE, config.CURATED_MODULE_COMMITTEE())) {
             revert InvalidFlag("cons-bus-remover", config.CURATED_MODULE_COMMITTEE());
         }

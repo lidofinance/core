@@ -2,6 +2,7 @@ import { ethers } from "hardhat";
 import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
+  ConsolidationMigrator__factory,
   LidoLocator,
   OssifiableProxy__factory,
   SRPhase2UpgradeTemplate__factory,
@@ -222,6 +223,16 @@ export async function main() {
     throw new Error("The state file holds the live WithdrawalQueueERC721 implementation; run 0600 first");
   }
 
+  // Two migrators publish to the bus: the vote retires the CMv2 to CMv2 one and must not touch the CMv1 to CMv2 one
+  const consolidationMigratorCMv2 = getAddress(Sk.consolidationMigratorCMv2, state);
+  const migratorSourceModuleId = await ConsolidationMigrator__factory.connect(
+    consolidationMigratorCMv2,
+    ethers.provider,
+  ).sourceModuleId();
+  if (migratorSourceModuleId !== BigInt(parameters.srPhase2UpgradeVoteScript.cmv2StakingModuleId)) {
+    throw new Error(`${consolidationMigratorCMv2} moves stake from module ${migratorSourceModuleId}, not from CMv2`);
+  }
+
   const upgradeParams: SRPhase2UpgradeParametersStruct = {
     chainId,
 
@@ -299,6 +310,7 @@ export async function main() {
 
     consolidationBus: getAddress(Sk.consolidationBus, state),
     consolidationController: getAddress(Sk.consolidationController, state),
+    consolidationMigratorCMv2,
   };
 
   const preUpgradeChecks = await deployWithoutProxy(

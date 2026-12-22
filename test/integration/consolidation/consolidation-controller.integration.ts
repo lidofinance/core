@@ -136,15 +136,18 @@ describe("Integration: ConsolidationController (Real CMv2 -> Real CMv2)", () => 
       .executeConsolidation([{ sourcePubkeys: [source.pubkeys[0]], targetWitness }], { value: fee });
   };
 
-  it("is a ConsolidationBus publisher and gives both operator roles to one committee", async () => {
+  it("publishes to the ConsolidationBus and gives both operator roles to one committee", async () => {
     expect(await controller.moduleId()).to.equal(ctx.modules.cmv2!.id);
     expect(await controller.getConsolidationBus()).to.equal(await consolidationBus.getAddress());
     expect(await controller.getRoleMembers(await controller.ALLOW_OPERATOR_ROLE())).to.deep.equal([committee.address]);
     expect(await controller.getRoleMembers(await controller.DISALLOW_OPERATOR_ROLE())).to.deep.equal([
       committee.address,
     ]);
-    expect(await consolidationBus.hasRole(await consolidationBus.PUBLISH_ROLE(), await controller.getAddress())).to.be
-      .true;
+    // The only other publisher is the CMv1 to CMv2 migrator: on a fork the vote retired the CMv2 to CMv2 one
+    expect(await consolidationBus.getRoleMembers(await consolidationBus.PUBLISH_ROLE())).to.have.members([
+      await ctx.contracts.consolidationMigrator.getAddress(),
+      await controller.getAddress(),
+    ]);
   });
 
   it("moves a validator of one operator into a validator of another operator", async function () {

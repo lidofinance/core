@@ -114,6 +114,8 @@ contract SRPhase2UpgradeConfig {
     address public immutable CONSOLIDATION_BUS;
     /// @notice Intra-module consolidations for CMv2 (LIP-42); the vote grants its operator roles to the CMC
     address public immutable CONSOLIDATION_CONTROLLER;
+    /// @notice The CMv2 to CMv2 ConsolidationMigrator the controller replaces; the CMv1 to CMv2 one stays
+    address public immutable CONSOLIDATION_MIGRATOR_CMV2;
 
     GatewayConsumerLimits[] internal _gatewayConsumers;
     OracleDaemonConfigValues internal _oracleDaemonConfigValues;
@@ -207,6 +209,7 @@ contract SRPhase2UpgradeConfig {
         _activeRebalancingBounds = params.activeRebalancingBounds;
         CONSOLIDATION_BUS = _nonZero(params.consolidationBus, "consolidationBus");
         CONSOLIDATION_CONTROLLER = _nonZero(params.consolidationController, "consolidationController");
+        CONSOLIDATION_MIGRATOR_CMV2 = _nonZero(params.consolidationMigratorCMv2, "consolidationMigratorCMv2");
 
         // A parameters file that repeats an address on both sides would make the vote a no-op
         // and the template's pre/post checks contradictory, so reject it here.

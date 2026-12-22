@@ -97,6 +97,8 @@ struct SRPhase2UpgradeParameters {
     // and grants the CMC its operator roles
     address consolidationBus;
     address consolidationController;
+    // the CMv2 to CMv2 migrator the controller replaces: the vote revokes its publisher role on the bus
+    address consolidationMigratorCMv2;
 }
 
 /// @notice Encoded values of the new OracleDaemonConfig keys, one field per key.

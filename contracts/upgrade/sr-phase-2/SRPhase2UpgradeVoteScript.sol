@@ -64,7 +64,7 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
     uint256 public constant DG_ITEMS_COUNT = 5;
     uint256 public constant VOTING_ITEMS_COUNT = 2;
     /// @notice Agent actions of the first Dual Governance call
-    uint256 public constant RAW_ACTIONS_COUNT = 44;
+    uint256 public constant RAW_ACTIONS_COUNT = 45;
 
     bytes32 internal constant PAUSE_ROLE = keccak256("PAUSE_ROLE");
     bytes32 internal constant RESUME_ROLE = keccak256("RESUME_ROLE");
@@ -524,6 +524,14 @@ contract SRPhase2UpgradeVoteScript is OmnibusBase {
             "1.1.44. Upgrade WithdrawalQueueERC721 implementation",
             config.WITHDRAWAL_QUEUE(),
             abi.encodeCall(IOssifiableProxy.proxy__upgradeTo, (config.NEW_WITHDRAWAL_QUEUE_IMPL()))
+        );
+
+        // --- CMv2 to CMv2 ConsolidationMigrator: the ConsolidationController of 1.1.41 replaces it (LIP-42) ---
+        // The CMv1 to CMv2 migrator stays a publisher. Batches already in the bus stay executable.
+        items[i++] = _item(
+            "1.1.45. Revoke PUBLISH_ROLE on the ConsolidationBus from the CMv2 to CMv2 ConsolidationMigrator",
+            config.CONSOLIDATION_BUS(),
+            abi.encodeCall(IAccessControl.revokeRole, (PUBLISH_ROLE, config.CONSOLIDATION_MIGRATOR_CMV2()))
         );
 
         if (i != RAW_ACTIONS_COUNT) revert InvalidItemsCount(i, RAW_ACTIONS_COUNT);
