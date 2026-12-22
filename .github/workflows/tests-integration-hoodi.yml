@@ -15,9 +15,11 @@ jobs:
 
     services:
       hardhat-node:
-        image: ghcr.io/lidofinance/hardhat-node:2.28.0-hoodi
+        image: ghcr.io/lidofinance/hardhat-node:2.30.0-hoodi
         env:
           ETH_RPC_URL: ${{ secrets.HOODI_RPC_URL }}
+          HARDFORK: amsterdam
+          BLOCK_GAS_LIMIT: "60000000"
         ports:
           - 8565:8545
 
@@ -31,7 +33,7 @@ jobs:
       - name: Install foundry
         uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
         with:
-          version: v1.7.1
+          version: v1.9.0
 
       - name: Install just
         run: cargo install just
