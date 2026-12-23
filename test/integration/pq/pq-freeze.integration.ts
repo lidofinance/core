@@ -45,7 +45,7 @@ describe("Integration: PQ registration freeze", () => {
       ]);
 
     const pauseUntil = (await ethers.provider.getBlock("latest"))!.timestamp + 3600;
-    const pause = async (contract: typeof gateway | (typeof adapters)[number] | typeof pqConsolidationAdapter) => {
+    const pause = async (contract: typeof gateway | (typeof adapters)[number]) => {
       const pauser = await getRoleSigner(contract, await contract.PAUSE_ROLE());
       await contract.connect(pauser).pauseUntil(pauseUntil);
     };
