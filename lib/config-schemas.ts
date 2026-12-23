@@ -70,6 +70,7 @@ const BurnerSchema = z.object({
 const WithdrawalVaultSchema = z.object({
   withdrawalRequestContract: EthereumAddressSchema,
   consolidationRequestContract: EthereumAddressSchema,
+  pqRegistrationRequestContract: EthereumAddressSchema,
 });
 
 // Triggerable withdrawals gateway schema (used in scratch configs)

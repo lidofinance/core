@@ -94,6 +94,10 @@ contract StakingModule__MockForTriggerableWithdrawals is IStakingModule {
         return (0, 0, 0, 0, 0, 0, 0, 0);
     }
 
+    function getSigningKeys(uint256, uint256, uint256) external pure override returns (bytes memory) {
+        return "";
+    }
+
     function getNodeOperatorsCount() external pure override returns (uint256) {
         return 1;
     }

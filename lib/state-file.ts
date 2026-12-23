@@ -104,6 +104,11 @@ export enum Sk {
   consolidationBus = "consolidationBus",
   consolidationMigrator = "consolidationMigrator",
   consolidationMigratorCMv2 = "consolidationMigratorCMv2",
+  pqRequestGateway = "pqRequestGateway",
+  pqRegistrationAdapterCSM = "pqRegistrationAdapterCSM",
+  pqRegistrationAdapterCSM0x02 = "pqRegistrationAdapterCSM0x02",
+  pqRegistrationAdapterCM = "pqRegistrationAdapterCM",
+  pqConsolidationAdapter = "pqConsolidationAdapter",
   // Vaults
   predepositGuarantee = "predepositGuarantee",
   stakingVaultImplementation = "stakingVaultImplementation",
@@ -211,6 +216,11 @@ export function getAddress(contractKey: Sk, state: DeploymentState): string {
     case Sk.validatorExitDelayVerifier:
     case Sk.triggerableWithdrawalsGateway:
     case Sk.consolidationGateway:
+    case Sk.pqRequestGateway:
+    case Sk.pqRegistrationAdapterCSM:
+    case Sk.pqRegistrationAdapterCSM0x02:
+    case Sk.pqRegistrationAdapterCM:
+    case Sk.pqConsolidationAdapter:
     case Sk.stakingVaultFactory:
     case Sk.minFirstAllocationStrategy:
     case Sk.validatorConsolidationRequests:

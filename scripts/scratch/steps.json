@@ -20,6 +20,7 @@
     "scratch/steps/0130-grant-roles",
     "scratch/steps/0135-deploy-staking-modules",
     "scratch/steps/0140-plug-staking-modules",
+    "scratch/steps/0145-deploy-pq-adapters",
     "scratch/steps/0150-transfer-roles"
   ]
 }

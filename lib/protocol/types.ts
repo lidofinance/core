@@ -22,6 +22,9 @@ import {
   OperatorGrid,
   OracleDaemonConfig,
   OracleReportSanityChecker,
+  PQConsolidationAdapter,
+  PQRegistrationAdapter,
+  PQRequestGateway,
   PredepositGuarantee,
   StakingRouter,
   TopUpGateway,
@@ -86,6 +89,12 @@ export type ProtocolNetworkItems = {
   operatorGrid: string;
   validatorConsolidationRequests: string;
   lazyOracle: string;
+  // PQ registration
+  pqRequestGateway: string;
+  pqRegistrationAdapterCSM: string;
+  pqRegistrationAdapterCSM0x02: string;
+  pqRegistrationAdapterCM: string;
+  pqConsolidationAdapter: string;
 };
 
 export interface ContractTypes {
@@ -121,6 +130,9 @@ export interface ContractTypes {
   IStakingModule: IStakingModule;
   ValidatorConsolidationRequests: ValidatorConsolidationRequests;
   LazyOracle: LazyOracle;
+  PQRequestGateway: PQRequestGateway;
+  PQRegistrationAdapter: PQRegistrationAdapter;
+  PQConsolidationAdapter: PQConsolidationAdapter;
 }
 
 export type ContractName = keyof ContractTypes;
@@ -199,12 +211,22 @@ export type VaultsContracts = {
   lazyOracle: LoadedContract<LazyOracle>;
 };
 
+// Absent where LIP-46 is not enacted; an adapter is also absent without its staking module
+export type PQRegistrationContracts = {
+  pqRequestGateway?: LoadedContract<PQRequestGateway>;
+  pqRegistrationAdapterCSM?: LoadedContract<PQRegistrationAdapter>;
+  pqRegistrationAdapterCSM0x02?: LoadedContract<PQRegistrationAdapter>;
+  pqRegistrationAdapterCM?: LoadedContract<PQRegistrationAdapter>;
+  pqConsolidationAdapter?: LoadedContract<PQConsolidationAdapter>;
+};
+
 export type ProtocolContracts = { locator: LoadedContract<LidoLocator> } & CoreContracts &
   AragonContracts &
   StakingModuleContracts &
   HashConsensusContracts &
   WstETHContracts &
-  VaultsContracts;
+  VaultsContracts &
+  PQRegistrationContracts;
 
 export type ProtocolSigners = {
   agent: string;

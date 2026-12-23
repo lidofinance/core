@@ -20,6 +20,7 @@ import {
   CoreContracts,
   HashConsensusContracts,
   LoadedContract,
+  PQRegistrationContracts,
   ProtocolContracts,
   ProtocolSigners,
   StakingModuleContracts,
@@ -232,6 +233,26 @@ const getVaultsContracts = async (config: ProtocolNetworkConfig, locator: Loaded
   })) as VaultsContracts;
 };
 
+const PQ_REGISTRATION_CONTRACTS = {
+  pqRequestGateway: "PQRequestGateway",
+  pqRegistrationAdapterCSM: "PQRegistrationAdapter",
+  pqRegistrationAdapterCSM0x02: "PQRegistrationAdapter",
+  pqRegistrationAdapterCM: "PQRegistrationAdapter",
+  pqConsolidationAdapter: "PQConsolidationAdapter",
+} as const satisfies Record<keyof PQRegistrationContracts, ContractName>;
+
+/**
+ * Load the PQ registration contracts that have a configured address.
+ */
+const getPQRegistrationContracts = async (config: ProtocolNetworkConfig) => {
+  const promises: { [key: string]: Promise<LoadedContract> } = {};
+  for (const [key, name] of Object.entries(PQ_REGISTRATION_CONTRACTS)) {
+    const address = config.get(key as keyof PQRegistrationContracts);
+    if (address) promises[key] = loadContract(name, address);
+  }
+  return (await batch(promises)) as PQRegistrationContracts;
+};
+
 export async function discover(skipV3Contracts: boolean) {
   const networkConfig = await getDiscoveryConfig();
   const locator = await loadContract("LidoLocator", networkConfig.get("locator"));
@@ -249,6 +270,7 @@ export async function discover(skipV3Contracts: boolean) {
     ...(await getHashConsensusContract(foundationContracts.accountingOracle, networkConfig)),
     ...(await getWstEthContract(foundationContracts.withdrawalQueue, networkConfig)),
     ...(skipV3Contracts ? {} : await getVaultsContracts(networkConfig, locator)),
+    ...(await getPQRegistrationContracts(networkConfig)),
   } as ProtocolContracts;
 
   log.debug("Contracts discovered", {
@@ -284,6 +306,12 @@ export async function discover(skipV3Contracts: boolean) {
     "Operator Grid": contracts.operatorGrid?.address,
     "Lazy Oracle": contracts.lazyOracle?.address,
     "Validator Consolidation Requests": contracts.validatorConsolidationRequests?.address,
+    // PQ registration
+    "PQ Request Gateway": contracts.pqRequestGateway?.address ?? "",
+    "PQ Registration Adapter CSM": contracts.pqRegistrationAdapterCSM?.address ?? "",
+    "PQ Registration Adapter CSM 0x02": contracts.pqRegistrationAdapterCSM0x02?.address ?? "",
+    "PQ Registration Adapter CMv2": contracts.pqRegistrationAdapterCM?.address ?? "",
+    "PQ Consolidation Adapter": contracts.pqConsolidationAdapter?.address ?? "",
   });
 
   const signers = {

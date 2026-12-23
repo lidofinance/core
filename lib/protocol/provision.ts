@@ -5,6 +5,7 @@ import {
   ensureEIP4788BeaconBlockRootContractPresent,
   ensureEIP7002WithdrawalRequestContractPresent,
   ensureEIP7251MaxEffectiveBalanceRequestContractPresent,
+  ensureEIP8483PQRegistrationRequestContractPresent,
 } from "lib/eips";
 
 import {
@@ -59,6 +60,7 @@ export const provision = async (ctx: ProtocolContext) => {
   await ensureEIP7002WithdrawalRequestContractPresent();
   await ensureEIP4788BeaconBlockRootContractPresent();
   await ensureEIP7251MaxEffectiveBalanceRequestContractPresent();
+  await ensureEIP8483PQRegistrationRequestContractPresent();
 
   // Ensure protocol is fully operational
   await ensureHashConsensusInitialEpoch(ctx);
