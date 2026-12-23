@@ -52,11 +52,9 @@ export async function main() {
   // The new WithdrawalVault takes this gateway as an immutable, so it must be the Gloas one
   const consolidationGateway = await loadContract<ConsolidationGateway>(
     "ConsolidationGateway",
-    await locator.consolidationGateway(),
+    getAddress(Sk.consolidationGateway, state),
   );
-  const gatewayGloasSlot = await consolidationGateway.GLOAS_SLOT().catch((error) => {
-    throw new Error(`Gloas is not enacted: GLOAS_SLOT() of ConsolidationGateway failed (${error})`);
-  });
+  const gatewayGloasSlot = await consolidationGateway.GLOAS_SLOT();
   const { gloasSlot } = parameters.consolidationGateway;
   if (gatewayGloasSlot !== BigInt(gloasSlot)) {
     throw new Error(
