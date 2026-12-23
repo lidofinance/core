@@ -29,7 +29,7 @@ describe("Integration: PQ registration freeze", () => {
     const adapters = PQ_ADAPTERS.flatMap(({ contract }) => ctx.contracts[contract] ?? []);
     expect(adapters).to.not.be.empty;
 
-    const { moduleId, operatorId, keyIndices, pubkeys: blsPubkeys } = await cmv2EnsureDepositedOperatorKeys(ctx, 2n);
+    const { operatorId, keyIndices, pubkeys: blsPubkeys } = await cmv2EnsureDepositedOperatorKeys(ctx, 2n);
     const submitter = await getRoleSigner(
       pqConsolidationAdapter,
       await pqConsolidationAdapter.REGISTER_PQ_CONSOLIDATION_ROLE(),
@@ -37,7 +37,6 @@ describe("Integration: PQ registration freeze", () => {
     const consolidate = () =>
       pqConsolidationAdapter.connect(submitter).registerPQConsolidations([
         {
-          sourceModuleId: moduleId,
           sourceNodeOperatorId: operatorId,
           sourceKeyIndex: keyIndices[0],
           targetNodeOperatorId: operatorId,

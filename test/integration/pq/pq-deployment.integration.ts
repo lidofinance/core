@@ -72,16 +72,13 @@ describe("Integration: PQ registration deployment", () => {
     }
   });
 
-  it("deploys the PQConsolidationAdapter only with CMv2, bound to CMv2 and Simple DVT", async () => {
+  it("deploys the PQConsolidationAdapter only with CMv2, bound to CMv2", async () => {
     const { pqConsolidationAdapter } = ctx.contracts;
     expect(!!pqConsolidationAdapter).to.equal(!!ctx.modules.cmv2);
     if (!pqConsolidationAdapter) return;
 
     expect(await pqConsolidationAdapter.PQ_REQUEST_GATEWAY()).to.equal(ctx.contracts.pqRequestGateway!.address);
-    expect(await pqConsolidationAdapter.TARGET_MODULE_ID()).to.equal(ctx.modules.cmv2!.id);
-    expect(await pqConsolidationAdapter.SECOND_SOURCE_MODULE_ID()).to.equal(ctx.modules.sdvt.id);
-    expect(await pqConsolidationAdapter.TARGET_MODULE()).to.equal(ctx.modules.cmv2!.stakingModuleAddress);
-    expect(await pqConsolidationAdapter.SECOND_SOURCE_MODULE()).to.equal(ctx.modules.sdvt.stakingModuleAddress);
+    expect(await pqConsolidationAdapter.STAKING_MODULE()).to.equal(ctx.modules.cmv2!.stakingModuleAddress);
   });
 
   it("gives every role to exactly its holders and none to the deployer", async () => {

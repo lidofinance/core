@@ -175,17 +175,27 @@ describe("PQRegistrationAdapter.sol", () => {
 
   context("sort order", () => {
     it("Reverts on a key index equal to the previous one", async () => {
-      await expect(register([0n, 2n, 2n].map(unsigned))).to.be.revertedWithCustomError(
-        adapter,
-        "InvalidKeyIndicesSortOrder",
-      );
+      for (const keyIndices of [
+        [0n, 2n, 2n],
+        [2n, 2n],
+      ]) {
+        await expect(register(keyIndices.map(unsigned))).to.be.revertedWithCustomError(
+          adapter,
+          "InvalidKeyIndicesSortOrder",
+        );
+      }
     });
 
     it("Reverts on a key index lower than the previous one", async () => {
-      await expect(register([0n, 3n, 2n].map(unsigned))).to.be.revertedWithCustomError(
-        adapter,
-        "InvalidKeyIndicesSortOrder",
-      );
+      for (const keyIndices of [
+        [0n, 3n, 2n],
+        [3n, 2n],
+      ]) {
+        await expect(register(keyIndices.map(unsigned))).to.be.revertedWithCustomError(
+          adapter,
+          "InvalidKeyIndicesSortOrder",
+        );
+      }
     });
   });
 

@@ -9,7 +9,6 @@ import {
   PQRegistrationAdapter__factory,
   PQRequestGateway,
   PQRequestGateway__factory,
-  StakingRouter,
   WithdrawalVault__factory,
 } from "typechain-types";
 
@@ -65,21 +64,12 @@ export async function main() {
     );
   }
 
-  const stakingRouter = await loadContract<StakingRouter>("StakingRouter", await locator.stakingRouter());
-  const modules = await stakingRouter.getStakingModules();
-  const getModuleId = (moduleAddress: string) => {
-    const stakingModule = modules.find((m) => m.stakingModuleAddress.toLowerCase() === moduleAddress.toLowerCase());
-    if (!stakingModule) throw new Error(`Staking module ${moduleAddress} is not registered in StakingRouter`);
-    return stakingModule.id;
-  };
-
   const registrationAdapters = PQ_REGISTRATION_ADAPTERS.map(({ adapterKey, moduleKey, sweepThreshold }) => ({
     adapterKey,
     moduleAddress: getAddress(moduleKey, state),
     sweepThreshold,
   }));
-  const targetModuleId = getModuleId(getAddress(Sk.sm_CM, state));
-  const secondSourceModuleId = getModuleId(getAddress(Sk.appSimpleDvt, state));
+  const curatedModule = getAddress(Sk.sm_CM, state);
 
   const gatewayConstructorArgs: ConstructorArgs<PQRequestGateway__factory> = [deployer, locator.address];
 
@@ -107,10 +97,8 @@ export async function main() {
 
   const pqConsolidationAdapterConstructorArgs: ConstructorArgs<PQConsolidationAdapter__factory> = [
     deployer,
-    stakingRouter.address,
     gatewayAddress,
-    targetModuleId,
-    secondSourceModuleId,
+    curatedModule,
   ];
 
   logStartReview();
@@ -158,7 +146,7 @@ export async function main() {
     await locator.lido(),
     await locator.treasury(),
     await locator.triggerableWithdrawalsGateway(),
-    await locator.consolidationGateway(),
+    consolidationGateway.address,
     parameters.withdrawalVault.withdrawalRequestContract,
     parameters.withdrawalVault.consolidationRequestContract,
     gatewayAddress,
