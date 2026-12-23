@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage lines-valid="5596"  lines-covered="5392"  line-rate="0.9634999999999999"  branches-valid="2628"  branches-covered="2434"  branch-rate="0.9262"  timestamp="1798031191738" complexity="0" version="0.1">
+<coverage lines-valid="5596"  lines-covered="5392"  line-rate="0.9634999999999999"  branches-valid="2628"  branches-covered="2434"  branch-rate="0.9262"  timestamp="1798047322734" complexity="0" version="0.1">
 <sources>
 	<source>/home/runner/work/core/core</source>
 </sources>
@@ -4700,10 +4700,10 @@
 			<line number="168"  hits="1"  branch="false" />
 			<line number="169"  hits="1"  branch="false" />
 			<line number="171"  hits="1"  branch="false" />
-			<line number="172"  hits="37"  branch="false" />
-			<line number="173"  hits="37"  branch="false" />
-			<line number="175"  hits="37"  branch="false" />
-			<line number="176"  hits="37"  branch="false" />
+			<line number="172"  hits="25"  branch="false" />
+			<line number="173"  hits="25"  branch="false" />
+			<line number="175"  hits="25"  branch="false" />
+			<line number="176"  hits="25"  branch="false" />
 			<line number="182"  hits="3"  branch="true"  condition-coverage="50% (1/2)" />
 			<line number="183"  hits="0"  branch="false" />
 			<line number="185"  hits="3"  branch="false" />
@@ -9971,29 +9971,29 @@
 			<method name="whenResumed"  hits="83"  signature="()V" >
 				<lines><line number="33"  hits="83" /></lines>
 			</method>
-			<method name="_checkPaused"  hits="118"  signature="()V" >
-				<lines><line number="38"  hits="118" /></lines>
+			<method name="_checkPaused"  hits="120"  signature="()V" >
+				<lines><line number="38"  hits="120" /></lines>
 			</method>
-			<method name="_checkResumed"  hits="277"  signature="()V" >
-				<lines><line number="44"  hits="277" /></lines>
+			<method name="_checkResumed"  hits="279"  signature="()V" >
+				<lines><line number="44"  hits="279" /></lines>
 			</method>
-			<method name="isPaused"  hits="412"  signature="()V" >
-				<lines><line number="51"  hits="412" /></lines>
+			<method name="isPaused"  hits="425"  signature="()V" >
+				<lines><line number="51"  hits="425" /></lines>
 			</method>
 			<method name="getResumeSinceTimestamp"  hits="2"  signature="()V" >
 				<lines><line number="59"  hits="2" /></lines>
 			</method>
-			<method name="_resume"  hits="116"  signature="()V" >
-				<lines><line number="63"  hits="116" /></lines>
+			<method name="_resume"  hits="118"  signature="()V" >
+				<lines><line number="63"  hits="118" /></lines>
 			</method>
-			<method name="_pauseFor"  hits="117"  signature="()V" >
-				<lines><line number="69"  hits="117" /></lines>
+			<method name="_pauseFor"  hits="119"  signature="()V" >
+				<lines><line number="69"  hits="119" /></lines>
 			</method>
 			<method name="_pauseUntil"  hits="5"  signature="()V" >
 				<lines><line number="82"  hits="5" /></lines>
 			</method>
-			<method name="_setPausedState"  hits="119"  signature="()V" >
-				<lines><line number="95"  hits="119" /></lines>
+			<method name="_setPausedState"  hits="121"  signature="()V" >
+				<lines><line number="95"  hits="121" /></lines>
 			</method>
 		</methods>
 		<lines>
@@ -10001,22 +10001,22 @@
 			<line number="29"  hits="1"  branch="false" />
 			<line number="34"  hits="83"  branch="false" />
 			<line number="35"  hits="79"  branch="false" />
-			<line number="39"  hits="118"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="39"  hits="120"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="40"  hits="4"  branch="false" />
-			<line number="45"  hits="277"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="45"  hits="279"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="46"  hits="12"  branch="false" />
-			<line number="52"  hits="412"  branch="false" />
+			<line number="52"  hits="425"  branch="false" />
 			<line number="60"  hits="2"  branch="false" />
-			<line number="64"  hits="116"  branch="false" />
-			<line number="65"  hits="113"  branch="false" />
-			<line number="66"  hits="113"  branch="false" />
-			<line number="70"  hits="117"  branch="false" />
-			<line number="71"  hits="114"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="73"  hits="112"  branch="false" />
-			<line number="74"  hits="112"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="64"  hits="118"  branch="false" />
+			<line number="65"  hits="115"  branch="false" />
+			<line number="66"  hits="115"  branch="false" />
+			<line number="70"  hits="119"  branch="false" />
+			<line number="71"  hits="116"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="73"  hits="114"  branch="false" />
+			<line number="74"  hits="114"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="75"  hits="92"  branch="false" />
-			<line number="77"  hits="20"  branch="false" />
-			<line number="79"  hits="112"  branch="false" />
+			<line number="77"  hits="22"  branch="false" />
+			<line number="79"  hits="114"  branch="false" />
 			<line number="83"  hits="5"  branch="false" />
 			<line number="84"  hits="5"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="86"  hits="4"  branch="false" />
@@ -10024,10 +10024,10 @@
 			<line number="88"  hits="3"  branch="false" />
 			<line number="90"  hits="1"  branch="false" />
 			<line number="92"  hits="4"  branch="false" />
-			<line number="96"  hits="119"  branch="false" />
-			<line number="97"  hits="119"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="96"  hits="121"  branch="false" />
+			<line number="97"  hits="121"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="98"  hits="94"  branch="false" />
-			<line number="100"  hits="25"  branch="false" />
+			<line number="100"  hits="27"  branch="false" />
 		</lines>
 		</class>
 		<class name="Versioned.sol"  filename="contracts/0.8.9/utils/Versioned.sol"  line-rate="1"  branch-rate="1" >
