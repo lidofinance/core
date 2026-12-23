@@ -10,4 +10,8 @@ contract SRPhase2PreUpgradeChecks__Harness is SRPhase2PreUpgradeChecks {
     function harness__assertDepositSecurityModules(SRPhase2UpgradeConfig config) external view {
         _assertDepositSecurityModules(config);
     }
+
+    function harness__assertReplacedRoutesNotPaused(SRPhase2UpgradeConfig config) external view {
+        _assertReplacedRoutesNotPaused(config);
+    }
 }

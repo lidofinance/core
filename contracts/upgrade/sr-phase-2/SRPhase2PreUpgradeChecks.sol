@@ -8,6 +8,7 @@ import {IAccessControlEnumerable} from "@openzeppelin/contracts-v5.2/access/exte
 import {ICircuitBreaker} from "contracts/common/interfaces/ICircuitBreaker.sol";
 import {ILidoLocator} from "contracts/common/interfaces/ILidoLocator.sol";
 import {IOssifiableProxy} from "contracts/common/interfaces/IOssifiableProxy.sol";
+import {IPausableUntil} from "contracts/common/interfaces/IPausableUntil.sol";
 
 import {SRPhase2UpgradeChecksBase} from "./SRPhase2UpgradeChecksBase.sol";
 import {SRPhase2UpgradeConfig} from "./SRPhase2UpgradeConfig.sol";
@@ -129,6 +130,9 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         // --- Deposit security module: the new one is a copy of the old one ---
         _assertDepositSecurityModules(config);
 
+        // --- Replaced routes: the switch must not lift a pause ---
+        _assertReplacedRoutesNotPaused(config);
+
         // --- Old gateway: the limit manager and the CircuitBreaker pauser move to the new one ---
         _assertSingleRoleHolder(
             "old-gateway-limit-manager", IAccessControlEnumerable(oldGateway), TW_EXIT_LIMIT_MANAGER_ROLE, agent
@@ -243,6 +247,17 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
                 revert InvalidFlag("old-dsm-deposit-distance", address(oldDsm));
             }
         }
+    }
+
+    /// @dev The vote moves triggerable withdrawals from the old gateway to the new one, and top-ups from the
+    ///      TopUpGateway to the new DSM. Both new routes start unpaused, so the switch would lift an active pause
+    ///      of the old ones. The vote reverts while either of them is paused, as it does while the old DSM is paused.
+    function _assertReplacedRoutesNotPaused(SRPhase2UpgradeConfig config) internal view {
+        address oldGateway = config.OLD_TRIGGERABLE_WITHDRAWALS_GATEWAY();
+        if (IPausableUntil(oldGateway).isPaused()) revert InvalidFlag("old-gateway-paused", oldGateway);
+
+        address topUpGateway = config.TOP_UP_GATEWAY();
+        if (IPausableUntil(topUpGateway).isPaused()) revert InvalidFlag("top-up-gateway-paused", topUpGateway);
     }
 
     /// @dev Every locator member except the gateway, the bus, the verifier, the DSM and the sanity checker this
