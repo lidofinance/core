@@ -26,9 +26,9 @@ import { Snapshot } from "test/suite";
 /**
  * Integration test for the ConsolidationController on Curated Module v2.
  *
- * The deployment leaves the controller with PUBLISH_ROLE on the ConsolidationBus and its operator roles with one
- * committee: the Curated Module Committee after the vote on a fork, the deployer on scratch. The suite moves stake
- * from a validator of one CMv2 operator to a validator of another one through the controller and the bus.
+ * The deployment leaves the controller with PUBLISH_ROLE on the ConsolidationBus. On a fork the vote gives its operator
+ * roles to the Curated Module Committee; scratch grants them to no one, so the suite uses a stand-in. The suite moves
+ * stake from a validator of one CMv2 operator to a validator of another one through the controller and the bus.
  */
 describe("Integration: ConsolidationController (Real CMv2 -> Real CMv2)", () => {
   let ctx: ProtocolContext;

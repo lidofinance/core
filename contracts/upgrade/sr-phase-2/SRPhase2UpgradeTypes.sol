@@ -355,7 +355,6 @@ interface IActiveRebalancingConfigManager {
     function getBounds() external view returns (KeyBounds memory);
 }
 
-/// @dev Factory changes are gated by the Easy Track admin role, which the Aragon Voting holds, not the Agent.
 /// @dev ConsolidationController getters the pre-upgrade checks read.
 interface IConsolidationController {
     function getStakingRouter() external view returns (address);
@@ -370,6 +369,7 @@ interface ITimeConstraints {
     function checkTimeWithinDayTimeAndEmit(uint32 startDayTime, uint32 endDayTime) external;
 }
 
+/// @dev Factory changes are gated by the Easy Track admin role, which the Aragon Voting holds, not the Agent.
 interface IEasyTrack {
     function isEVMScriptFactory(address maybeEVMScriptFactory) external view returns (bool);
 

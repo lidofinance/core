@@ -68,6 +68,8 @@ export async function main() {
     state.lazyOracle.proxy.address,
     state.burner.proxy.address,
     state.triggerableWithdrawalsBus.proxy.address,
+    state.consolidationBus.proxy.address,
+    state.consolidationMigrator.proxy.address,
   ];
 
   for (const proxyAddress of ossifiableProxyAdminChanges) {

@@ -16,7 +16,8 @@ describe("ConsolidationController.sol: deployment", () => {
   let factory: ConsolidationController__factory;
 
   before(async () => {
-    [admin] = await ethers.getSigners();
+    // not the deployer, so the test sees who gets the admin role
+    [, admin] = await ethers.getSigners();
     stakingRouter = await ethers.deployContract("StakingRouter__MockForConsolidationMigrator");
     consolidationBus = await ethers.deployContract("ConsolidationBus__MockForConsolidationMigrator");
     factory = await ethers.getContractFactory("ConsolidationController");
