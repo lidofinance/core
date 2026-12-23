@@ -100,6 +100,8 @@ describe("SRPhase2PreUpgradeChecks.sol: DepositSecurityModule switch", () => {
       await newDsm.getAddress(),
       topUpDepositor.address,
       await topUpGateway.getAddress(),
+      // the old gateway: the DSM checks do not read it
+      ZeroAddress,
     ]);
     checks = await ethers.deployContract("SRPhase2PreUpgradeChecks__Harness");
 
