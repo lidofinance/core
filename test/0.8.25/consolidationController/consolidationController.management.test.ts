@@ -10,8 +10,6 @@ import {
   StakingRouter__MockForConsolidationMigrator,
 } from "typechain-types";
 
-import { proxify } from "lib/proxy";
-
 import { Snapshot } from "test/suite";
 
 describe("ConsolidationController.sol: management", () => {
@@ -45,13 +43,12 @@ describe("ConsolidationController.sol: management", () => {
     await stakingRouter.mock__setStakingModule(MODULE_ID, await curatedModule.getAddress());
     await curatedModule.mock__setOwner(OPERATOR_ID, owner.address);
 
-    const impl = await ethers.deployContract("ConsolidationController", [
+    controller = await ethers.deployContract("ConsolidationController", [
+      admin.address,
       await stakingRouter.getAddress(),
       await consolidationBus.getAddress(),
       MODULE_ID,
     ]);
-    [controller] = await proxify({ impl, admin });
-    await controller.initialize(admin.address);
 
     ALLOW_OPERATOR_ROLE = await controller.ALLOW_OPERATOR_ROLE();
     DISALLOW_OPERATOR_ROLE = await controller.DISALLOW_OPERATOR_ROLE();

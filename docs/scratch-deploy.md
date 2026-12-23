@@ -181,6 +181,7 @@ deployment flow.
 > the scratch deploy params, by default `1` for NodeOperatorsRegistry and `4` for CMv2). When the modules are added
 > separately, keep the order NodeOperatorsRegistry, SimpleDVT, CSM, CMv2, or set
 > `CONSOLIDATION_MIGRATOR_SOURCE_MODULE_ID` and `CONSOLIDATION_MIGRATOR_TARGET_MODULE_ID` before the deployment.
+> The target id also sets the immutable CMv2 module id of the `ConsolidationController`.
 > Without step 0135 nothing checks the actual CMv2 id.
 
 ### Deployment With Dual Governance

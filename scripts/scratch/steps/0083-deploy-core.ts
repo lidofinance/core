@@ -462,20 +462,17 @@ export async function main() {
   //
   const consolidationControllerParams = state[Sk.consolidationController].deployParameters;
 
-  const consolidationController_ = await deployBehindOssifiableProxy(
+  const consolidationController_ = await deployWithoutProxy(
     Sk.consolidationController,
     "ConsolidationController",
-    proxyContractsOwner,
     deployer,
-    [stakingRouter_.address, consolidationBus_.address, consolidationControllerParams.moduleId],
+    [admin, stakingRouter_.address, consolidationBus_.address, consolidationControllerParams.moduleId],
   );
 
   const consolidationController = await loadContract<ConsolidationController>(
     "ConsolidationController",
     consolidationController_.address,
   );
-
-  await makeTx(consolidationController, "initialize", [admin], { from: deployer });
 
   // A scratch deploy has no CMC: the operator roles are granted only when a committee is configured.
   // The deployer keeps no operational role on the consolidation contracts: on mainnet only the CMC

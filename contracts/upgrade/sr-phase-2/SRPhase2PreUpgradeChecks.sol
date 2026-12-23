@@ -22,6 +22,7 @@ import {
     ITriggerableWithdrawalsBus,
     ITriggerableWithdrawalsGateway,
     IWithdrawalsOracle,
+    IWithdrawalQueueERC721,
     IWithdrawalVault
 } from "./SRPhase2UpgradeTypes.sol";
 
@@ -91,6 +92,13 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
             locator.consolidationGateway()
         );
 
+        // The queue holds the wstETH token in an immutable and reads stETH from it
+        _assertAddress(
+            "new-wq-impl-wsteth",
+            IWithdrawalQueueERC721(config.NEW_WITHDRAWAL_QUEUE_IMPL()).WSTETH(),
+            locator.wstETH()
+        );
+
         // The WithdrawalsOracle candidate keeps the chain spec of the live oracle, carries the configured record cap
         // and reads the live locator
         IWithdrawalsOracle withdrawalsOracle = IWithdrawalsOracle(config.WITHDRAWALS_ORACLE());
@@ -158,15 +166,14 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertConsolidationController(config);
     }
 
-    /// @dev The controller is initialized behind a proxy owned by the Agent, bound to the CMv2 module and the bus,
-    ///      and has no operator role granted yet. The Agent can grant it PUBLISH_ROLE on the bus, and the CMC
+    /// @dev The controller has the Agent as its only admin, is bound to the CMv2 module and the bus, and has no
+    ///      operator role granted yet. The Agent can grant it PUBLISH_ROLE on the bus, and the CMC
     ///      removes pending batches of the controller through its own REMOVE_ROLE there.
     function _assertConsolidationController(SRPhase2UpgradeConfig config) private view {
         address agent = config.AGENT();
         address controller = config.CONSOLIDATION_CONTROLLER();
         address consolidationBus = config.CONSOLIDATION_BUS();
 
-        _assertAddress("cons-controller-proxy-admin", IOssifiableProxy(controller).proxy__getAdmin(), agent);
         _assertAddress(
             "cons-controller-staking-router", IConsolidationController(controller).getStakingRouter(), config.STAKING_ROUTER()
         );
@@ -181,6 +188,9 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(consolidationBus);
         if (!busAcl.hasRole(DEFAULT_ADMIN_ROLE, agent)) revert InvalidFlag("cons-bus-admin", agent);
         if (busAcl.hasRole(PUBLISH_ROLE, controller)) revert InvalidFlag("cons-bus-controller-publisher", controller);
+        // Revoking a role that the account does not hold changes nothing, so a wrong address must fail here
+        address cmv2Migrator = config.CONSOLIDATION_MIGRATOR_CMV2();
+        if (!busAcl.hasRole(PUBLISH_ROLE, cmv2Migrator)) revert InvalidFlag("cons-bus-cmv2-migrator", cmv2Migrator);
         if (!busAcl.hasRole(REMOVE_ROLE, config.CURATED_MODULE_COMMITTEE())) {
             revert InvalidFlag("cons-bus-remover", config.CURATED_MODULE_COMMITTEE());
         }

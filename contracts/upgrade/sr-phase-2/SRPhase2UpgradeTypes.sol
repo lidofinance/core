@@ -59,6 +59,8 @@ struct SRPhase2UpgradeParameters {
     address newStakingRouterImpl;
     address withdrawalVault;
     address newWithdrawalVaultImpl;
+    address withdrawalQueue;
+    address newWithdrawalQueueImpl;
     // triggerable withdrawals
     address oldTriggerableWithdrawalsGateway;
     address newTriggerableWithdrawalsGateway;
@@ -95,6 +97,8 @@ struct SRPhase2UpgradeParameters {
     // and grants the CMC its operator roles
     address consolidationBus;
     address consolidationController;
+    // the CMv2 to CMv2 migrator the controller replaces: the vote revokes its publisher role on the bus
+    address consolidationMigratorCMv2;
 }
 
 /// @notice Encoded values of the new OracleDaemonConfig keys, one field per key.
@@ -161,6 +165,10 @@ interface IDepositSecurityModule {
 interface IWithdrawalVault {
     function TRIGGERABLE_WITHDRAWALS_GATEWAY() external view returns (address);
     function CONSOLIDATION_GATEWAY() external view returns (address);
+}
+
+interface IWithdrawalQueueERC721 {
+    function WSTETH() external view returns (address);
 }
 
 interface ITriggerableWithdrawalsGateway {
@@ -347,7 +355,6 @@ interface IActiveRebalancingConfigManager {
     function getBounds() external view returns (KeyBounds memory);
 }
 
-/// @dev Factory changes are gated by the Easy Track admin role, which the Aragon Voting holds, not the Agent.
 /// @dev ConsolidationController getters the pre-upgrade checks read.
 interface IConsolidationController {
     function getStakingRouter() external view returns (address);
@@ -362,6 +369,7 @@ interface ITimeConstraints {
     function checkTimeWithinDayTimeAndEmit(uint32 startDayTime, uint32 endDayTime) external;
 }
 
+/// @dev Factory changes are gated by the Easy Track admin role, which the Aragon Voting holds, not the Agent.
 interface IEasyTrack {
     function isEVMScriptFactory(address maybeEVMScriptFactory) external view returns (bool);
 

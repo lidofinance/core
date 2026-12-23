@@ -31,7 +31,7 @@ export async function main() {
     { name: "ConsolidationGateway", address: state[Sk.consolidationGateway].address },
     { name: "ConsolidationBus", address: state[Sk.consolidationBus].proxy.address },
     { name: "ConsolidationMigrator", address: state[Sk.consolidationMigrator].proxy.address },
-    { name: "ConsolidationController", address: state[Sk.consolidationController].proxy.address },
+    { name: "ConsolidationController", address: state[Sk.consolidationController].address },
     { name: "VaultHub", address: state[Sk.vaultHub].proxy.address },
     { name: "PredepositGuarantee", address: state[Sk.predepositGuarantee].proxy.address },
     { name: "OperatorGrid", address: state[Sk.operatorGrid].proxy.address },
@@ -68,7 +68,8 @@ export async function main() {
     state.lazyOracle.proxy.address,
     state.burner.proxy.address,
     state.triggerableWithdrawalsBus.proxy.address,
-    state[Sk.consolidationController].proxy.address,
+    state.consolidationBus.proxy.address,
+    state.consolidationMigrator.proxy.address,
   ];
 
   for (const proxyAddress of ossifiableProxyAdminChanges) {

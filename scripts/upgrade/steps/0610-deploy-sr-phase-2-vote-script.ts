@@ -2,6 +2,7 @@ import { ethers } from "hardhat";
 import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
+  ConsolidationMigrator__factory,
   LidoLocator,
   OssifiableProxy__factory,
   SRPhase2UpgradeTemplate__factory,
@@ -211,6 +212,27 @@ export async function main() {
     throw new Error("The new Accounting implementation does not read the live locator and Lido");
   }
 
+  // A vote that sets the live queue implementation again would change nothing, and the upgrade checks would still pass
+  const withdrawalQueue = getAddress(Sk.withdrawalQueueERC721, state);
+  const newWithdrawalQueueImpl = state[Sk.withdrawalQueueERC721].implementation.address;
+  const liveWithdrawalQueueImpl = await OssifiableProxy__factory.connect(
+    withdrawalQueue,
+    await getDeployerSigner(),
+  ).proxy__getImplementation();
+  if (newWithdrawalQueueImpl.toLowerCase() === liveWithdrawalQueueImpl.toLowerCase()) {
+    throw new Error("The state file holds the live WithdrawalQueueERC721 implementation; run 0600 first");
+  }
+
+  // Two migrators publish to the bus: the vote retires the CMv2 to CMv2 one and must not touch the CMv1 to CMv2 one
+  const consolidationMigratorCMv2 = getAddress(Sk.consolidationMigratorCMv2, state);
+  const migratorSourceModuleId = await ConsolidationMigrator__factory.connect(
+    consolidationMigratorCMv2,
+    ethers.provider,
+  ).sourceModuleId();
+  if (migratorSourceModuleId !== BigInt(parameters.srPhase2UpgradeVoteScript.cmv2StakingModuleId)) {
+    throw new Error(`${consolidationMigratorCMv2} moves stake from module ${migratorSourceModuleId}, not from CMv2`);
+  }
+
   const upgradeParams: SRPhase2UpgradeParametersStruct = {
     chainId,
 
@@ -247,6 +269,8 @@ export async function main() {
     newStakingRouterImpl: state[Sk.stakingRouter].implementation.address,
     withdrawalVault: getAddress(Sk.withdrawalVault, state),
     newWithdrawalVaultImpl: state[Sk.withdrawalVault].implementation.address,
+    withdrawalQueue,
+    newWithdrawalQueueImpl,
 
     oldTriggerableWithdrawalsGateway: await locator.triggerableWithdrawalsGateway(),
     newTriggerableWithdrawalsGateway: getAddress(Sk.triggerableWithdrawalsGateway, state),
@@ -286,6 +310,7 @@ export async function main() {
 
     consolidationBus: getAddress(Sk.consolidationBus, state),
     consolidationController: getAddress(Sk.consolidationController, state),
+    consolidationMigratorCMv2,
   };
 
   const preUpgradeChecks = await deployWithoutProxy(

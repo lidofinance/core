@@ -77,6 +77,11 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
             config.NEW_WITHDRAWAL_VAULT_IMPL()
         );
         _assertAddress(
+            "withdrawal-queue-implementation",
+            IOssifiableProxy(config.WITHDRAWAL_QUEUE()).proxy__getImplementation(),
+            config.NEW_WITHDRAWAL_QUEUE_IMPL()
+        );
+        _assertAddress(
             "wo-implementation",
             IOssifiableProxy(withdrawalsOracle).proxy__getImplementation(),
             config.NEW_WITHDRAWALS_ORACLE_IMPL()

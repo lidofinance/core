@@ -21,7 +21,7 @@ import {
 } from "lib/protocol";
 import { adjustReportModuleBalances, toReportedCLGwei } from "lib/protocol/helpers/accounting";
 
-import { Snapshot } from "test/suite";
+import { SHARE_RATE_PRECISION, Snapshot } from "test/suite";
 
 describe("Integration: Withdrawal edge cases", () => {
   let ctx: ProtocolContext;
@@ -262,6 +262,34 @@ describe("Integration: Withdrawal edge cases", () => {
       // Verify claimed amount matches requested amount
       const claimEvents = findEventsWithInterfaces(claimReceipt!, "WithdrawalClaimed", [wq.interface]);
       expect(claimEvents![0].args.amountOfETH).to.equal(amount);
+    });
+  });
+
+  context("Finalization batches", () => {
+    beforeEach(async () => (originalState = await Snapshot.take()));
+
+    afterEach(async () => await Snapshot.restore(originalState));
+
+    // On a fork this also shows that the vote upgraded the queue: the implementation before LIP-45 accepts the batch
+    it("should reject a batch that spans report periods", async () => {
+      const amount = ether("10");
+      await lido.connect(holder).submit(ZeroAddress, { value: ether("100") });
+      await lido.connect(holder).approve(wq.target, ether("100"));
+
+      // The report between the requests finalizes nothing, but it starts a new report period
+      await wq.connect(holder).requestWithdrawals([amount], holder.address);
+      const firstId = await wq.getLastRequestId();
+      await reportWithoutClActivationUsingCurrentModuleBalances(0n, true);
+      await wq.connect(holder).requestWithdrawals([amount], holder.address);
+      const secondId = await wq.getLastRequestId();
+      expect(await wq.getLastFinalizedRequestId()).to.equal(firstId - 1n);
+
+      const shareRate = await lido.getPooledEthByShares(SHARE_RATE_PRECISION);
+      await expect(wq.prefinalize([secondId], shareRate)).to.be.revertedWithCustomError(wq, "BatchSpansReportPeriods");
+
+      const { sharesToBurn } = await wq.prefinalize([firstId, secondId], shareRate);
+      const [first, second] = await wq.getWithdrawalStatus([firstId, secondId]);
+      expect(sharesToBurn).to.equal(first.amountOfShares + second.amountOfShares);
     });
   });
 

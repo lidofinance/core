@@ -76,6 +76,8 @@ contract SRPhase2UpgradeConfig {
     address public immutable NEW_STAKING_ROUTER_IMPL;
     address public immutable WITHDRAWAL_VAULT;
     address public immutable NEW_WITHDRAWAL_VAULT_IMPL;
+    address public immutable WITHDRAWAL_QUEUE;
+    address public immutable NEW_WITHDRAWAL_QUEUE_IMPL;
 
     address public immutable OLD_TRIGGERABLE_WITHDRAWALS_GATEWAY;
     address public immutable NEW_TRIGGERABLE_WITHDRAWALS_GATEWAY;
@@ -112,6 +114,8 @@ contract SRPhase2UpgradeConfig {
     address public immutable CONSOLIDATION_BUS;
     /// @notice Intra-module consolidations for CMv2 (LIP-42); the vote grants its operator roles to the CMC
     address public immutable CONSOLIDATION_CONTROLLER;
+    /// @notice The CMv2 to CMv2 ConsolidationMigrator the controller replaces; the CMv1 to CMv2 one stays
+    address public immutable CONSOLIDATION_MIGRATOR_CMV2;
 
     GatewayConsumerLimits[] internal _gatewayConsumers;
     OracleDaemonConfigValues internal _oracleDaemonConfigValues;
@@ -165,6 +169,8 @@ contract SRPhase2UpgradeConfig {
         NEW_STAKING_ROUTER_IMPL = _nonZero(params.newStakingRouterImpl, "newStakingRouterImpl");
         WITHDRAWAL_VAULT = _nonZero(params.withdrawalVault, "withdrawalVault");
         NEW_WITHDRAWAL_VAULT_IMPL = _nonZero(params.newWithdrawalVaultImpl, "newWithdrawalVaultImpl");
+        WITHDRAWAL_QUEUE = _nonZero(params.withdrawalQueue, "withdrawalQueue");
+        NEW_WITHDRAWAL_QUEUE_IMPL = _nonZero(params.newWithdrawalQueueImpl, "newWithdrawalQueueImpl");
 
         OLD_TRIGGERABLE_WITHDRAWALS_GATEWAY =
             _nonZero(params.oldTriggerableWithdrawalsGateway, "oldTriggerableWithdrawalsGateway");
@@ -203,6 +209,7 @@ contract SRPhase2UpgradeConfig {
         _activeRebalancingBounds = params.activeRebalancingBounds;
         CONSOLIDATION_BUS = _nonZero(params.consolidationBus, "consolidationBus");
         CONSOLIDATION_CONTROLLER = _nonZero(params.consolidationController, "consolidationController");
+        CONSOLIDATION_MIGRATOR_CMV2 = _nonZero(params.consolidationMigratorCMv2, "consolidationMigratorCMv2");
 
         // A parameters file that repeats an address on both sides would make the vote a no-op
         // and the template's pre/post checks contradictory, so reject it here.

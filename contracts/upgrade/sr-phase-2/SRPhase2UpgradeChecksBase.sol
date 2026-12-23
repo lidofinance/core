@@ -65,6 +65,7 @@ abstract contract SRPhase2UpgradeChecksBase {
     function _assertUnchangedLocatorMembers(SRPhase2UpgradeConfig config, ILidoLocator locator) internal view {
         _assertAddress("locator-staking-router", locator.stakingRouter(), config.STAKING_ROUTER());
         _assertAddress("locator-withdrawal-vault", locator.withdrawalVault(), config.WITHDRAWAL_VAULT());
+        _assertAddress("locator-withdrawal-queue", locator.withdrawalQueue(), config.WITHDRAWAL_QUEUE());
         _assertAddress("locator-wo", locator.validatorsExitBusOracle(), config.WITHDRAWALS_ORACLE());
         _assertAddress("locator-daemon-config", locator.oracleDaemonConfig(), config.ORACLE_DAEMON_CONFIG());
     }
