@@ -89,16 +89,9 @@ describe("PQRegistrationAdapter.sol", () => {
       await expect(ethers.deployContract("PQRegistrationAdapter", [admin, gateway, ZeroAddress, 32]))
         .to.be.revertedWithCustomError(adapter, "ZeroArgument")
         .withArgs("stakingModule");
-    });
-
-    it("Rejects a sweep threshold outside 32 to 8192 ETH", async () => {
-      for (const sweepThreshold of [31, 8193]) {
-        await expect(ethers.deployContract("PQRegistrationAdapter", [admin, gateway, stakingModule, sweepThreshold]))
-          .to.be.revertedWithCustomError(adapter, "InvalidSweepThreshold")
-          .withArgs(sweepThreshold);
-      }
-      const deployed = await ethers.deployContract("PQRegistrationAdapter", [admin, gateway, stakingModule, 8192]);
-      expect(await deployed.SWEEP_THRESHOLD()).to.equal(8192);
+      await expect(ethers.deployContract("PQRegistrationAdapter", [admin, gateway, stakingModule, 0]))
+        .to.be.revertedWithCustomError(adapter, "ZeroArgument")
+        .withArgs("sweepThreshold");
     });
 
     it("Gives the admin role to the given address", async () => {

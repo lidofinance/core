@@ -16,10 +16,6 @@ interface IBaseModule is IStakingModule {
 /// @title PQRegistrationAdapter
 /// @notice Entry point for node operators of a staking module to register PQ material for their validators
 contract PQRegistrationAdapter is IPQRegistrationAdapter, PausableUntilWithRoles {
-    // The migration fork ignores a sweep threshold outside this range, in ETH
-    uint256 internal constant MIN_SWEEP_THRESHOLD = 32;
-    uint256 internal constant MAX_SWEEP_THRESHOLD = 8192;
-
     IPQRequestGateway public immutable PQ_REQUEST_GATEWAY;
     IBaseModule public immutable STAKING_MODULE;
     /// @inheritdoc IPQRegistrationAdapter
@@ -31,9 +27,7 @@ contract PQRegistrationAdapter is IPQRegistrationAdapter, PausableUntilWithRoles
         if (admin == address(0)) revert AdminCannotBeZero();
         if (pqRequestGateway == address(0)) revert ZeroArgument("pqRequestGateway");
         if (stakingModule == address(0)) revert ZeroArgument("stakingModule");
-        if (sweepThreshold < MIN_SWEEP_THRESHOLD || sweepThreshold > MAX_SWEEP_THRESHOLD) {
-            revert InvalidSweepThreshold(sweepThreshold);
-        }
+        if (sweepThreshold == 0) revert ZeroArgument("sweepThreshold");
 
         PQ_REQUEST_GATEWAY = IPQRequestGateway(pqRequestGateway);
         STAKING_MODULE = IBaseModule(stakingModule);

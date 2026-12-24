@@ -25,7 +25,6 @@ interface IPQRegistrationAdapter {
 
     error ZeroArgument(string name);
     error AdminCannotBeZero();
-    error InvalidSweepThreshold(uint16 sweepThreshold);
     error NodeOperatorDoesNotExist();
     error SenderIsNotEligible();
     error SameAddress();
