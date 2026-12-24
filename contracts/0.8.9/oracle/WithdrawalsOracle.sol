@@ -64,7 +64,7 @@ interface ILidoLocator {
 }
 
 interface IOracleReportSanityChecker {
-    function checkWithdrawalsOracleReport(uint256 _maxBalanceWithdrawalRequestedPerReportInEth) external view;
+    function checkWithdrawalsOracleReport(uint256 _totalExitBalanceGwei) external view;
     function getMaxEffectiveBalanceWeightWCType01() external view returns (uint256);
     function getMaxEffectiveBalanceWeightWCType02() external view returns (uint256);
 }
@@ -130,13 +130,6 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      * @param amount Requested amount in gwei
      */
     error WithdrawalAmountTooSmall(uint256 index, uint256 amount);
-
-    /**
-     * @notice Thrown when a partial withdrawal amount is not a whole number of ETH
-     * @param index Index of the record in the report
-     * @param amount Requested amount in gwei
-     */
-    error WithdrawalAmountNotWholeEth(uint256 index, uint256 amount);
 
     /**
      * @notice Thrown when a partial withdrawal amount exceeds MAX_PWR_AMOUNT_GWEI
@@ -343,7 +336,7 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     /// |  moduleId  |  nodeOpId  |  keyIndex  |  amount (gwei)  |
     ///
     ///  `amount == 0` is a full withdrawal request (FWR), `amount > 0` is a partial
-    /// withdrawal request (PWR): a whole number of ETH from MIN_PWR_AMOUNT_GWEI to MAX_PWR_AMOUNT_GWEI.
+    /// withdrawal request (PWR) from MIN_PWR_AMOUNT_GWEI to MAX_PWR_AMOUNT_GWEI.
     /// The validator pubkey is read from the staking module by `keyIndex`;
     /// the key must be deposited: its `used` flag is set in a legacy module (NOR, SDVT), and `keyIndex`
     /// is below `getNodeOperatorTotalDepositedKeys` in a new module (CSM, CuratedV2).
@@ -370,7 +363,6 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
     /// - A record targets a key that is not deposited.
     /// - A partial withdrawal targets a module without `partialWithdrawalsAllowed`.
     /// - A partial withdrawal amount is below MIN_PWR_AMOUNT_GWEI.
-    /// - A partial withdrawal amount is not a whole number of ETH.
     /// - A partial withdrawal amount exceeds MAX_PWR_AMOUNT_GWEI.
     /// - The report's total exit balance exceeds the OracleReportSanityChecker limit.
     ///
@@ -463,10 +455,10 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
             revert TooManyRequestsInReport(data.requestsCount, MAX_REQUESTS_PER_REPORT);
         }
 
-        (WithdrawalIntent[] memory intents, uint256 totalExitBalanceEth) = _processWithdrawalRequests(data.data);
+        (WithdrawalIntent[] memory intents, uint256 totalExitBalanceGwei) = _processWithdrawalRequests(data.data);
 
         IOracleReportSanityChecker(LOCATOR.oracleReportSanityChecker()).checkWithdrawalsOracleReport(
-            totalExitBalanceEth
+            totalExitBalanceGwei
         );
 
         if (data.requestsCount == 0) {
@@ -487,12 +479,12 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
      *      Every record must target a deposited key. Emits `WithdrawalRequested` for every record.
      * @param data Packed report records, see the data format above
      * @return intents Withdrawal request intents to append to the TriggerableWithdrawalsBus queue, in report order
-     * @return totalExitBalanceEth Total exit balance in ETH: a PWR is weighed at its amount, always a whole number
-     *         of ETH, an FWR at the max effective balance for the module's WC type
+     * @return totalExitBalanceGwei Total exit balance in gwei: a PWR is weighed at its amount, an FWR at the max
+     *         effective balance for the module's WC type
      */
     function _processWithdrawalRequests(bytes calldata data)
         internal
-        returns (WithdrawalIntent[] memory intents, uint256 totalExitBalanceEth)
+        returns (WithdrawalIntent[] memory intents, uint256 totalExitBalanceGwei)
     {
         uint256 requestsCount = data.length / PACKED_REQUEST_LENGTH;
         intents = new WithdrawalIntent[](requestsCount);
@@ -517,11 +509,10 @@ contract WithdrawalsOracle is BaseOracle, PausableUntil {
             if (amount > 0) {
                 if (!module.partialWithdrawalsAllowed) revert PartialWithdrawalsNotAllowed(moduleId);
                 if (amount < MIN_PWR_AMOUNT_GWEI) revert WithdrawalAmountTooSmall(i, amount);
-                if (amount % GWEI_PER_ETH != 0) revert WithdrawalAmountNotWholeEth(i, amount);
                 if (amount > MAX_PWR_AMOUNT_GWEI) revert WithdrawalAmountTooLarge(i, amount);
-                totalExitBalanceEth += amount / GWEI_PER_ETH;
+                totalExitBalanceGwei += amount;
             } else {
-                totalExitBalanceEth += module.fwrWeightEth;
+                totalExitBalanceGwei += module.fwrWeightEth * GWEI_PER_ETH;
             }
 
             intents[i] = WithdrawalIntent({amount: uint64(amount), pubkey: pubkey});
