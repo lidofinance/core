@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage lines-valid="6111"  lines-covered="5900"  line-rate="0.9655"  branches-valid="2876"  branches-covered="2658"  branch-rate="0.9242"  timestamp="1798120970392" complexity="0" version="0.1">
+<coverage lines-valid="6110"  lines-covered="5899"  line-rate="0.9655"  branches-valid="2874"  branches-covered="2656"  branch-rate="0.9240999999999999"  timestamp="1798122393303" complexity="0" version="0.1">
 <sources>
 	<source>/home/runner/work/core/core</source>
 </sources>
@@ -2806,58 +2806,57 @@
 		</class>
 		<class name="PQRegistrationAdapter.sol"  filename="contracts/0.8.25/pq/PQRegistrationAdapter.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="constructor"  hits="8"  signature="()V" >
-				<lines><line number="30"  hits="8" /></lines>
+			<method name="constructor"  hits="6"  signature="()V" >
+				<lines><line number="26"  hits="6" /></lines>
 			</method>
 			<method name="registerPQMaterial"  hits="21"  signature="()V" >
-				<lines><line number="46"  hits="21" /></lines>
+				<lines><line number="40"  hits="21" /></lines>
 			</method>
 			<method name="setRegistrant"  hits="16"  signature="()V" >
-				<lines><line number="84"  hits="16" /></lines>
+				<lines><line number="78"  hits="16" /></lines>
 			</method>
 			<method name="getRegistrant"  hits="7"  signature="()V" >
-				<lines><line number="93"  hits="7" /></lines>
+				<lines><line number="87"  hits="7" /></lines>
 			</method>
 			<method name="_getNodeOperatorOwner"  hits="37"  signature="()V" >
-				<lines><line number="97"  hits="37" /></lines>
+				<lines><line number="91"  hits="37" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="31"  hits="8"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="32"  hits="7"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="33"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="34"  hits="5"  branch="true"  condition-coverage="100% (4/4)" />
-			<line number="35"  hits="2"  branch="false" />
-			<line number="38"  hits="3"  branch="false" />
-			<line number="39"  hits="3"  branch="false" />
-			<line number="40"  hits="3"  branch="false" />
-			<line number="42"  hits="3"  branch="false" />
-			<line number="47"  hits="21"  branch="false" />
-			<line number="48"  hits="20"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="50"  hits="14"  branch="false" />
-			<line number="51"  hits="14"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="53"  hits="13"  branch="false" />
-			<line number="55"  hits="13"  branch="false" />
-			<line number="56"  hits="13"  branch="false" />
-			<line number="57"  hits="13"  branch="false" />
-			<line number="58"  hits="13"  branch="false" />
-			<line number="60"  hits="13"  branch="false" />
-			<line number="61"  hits="20"  branch="false" />
-			<line number="62"  hits="20"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="65"  hits="17"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="67"  hits="15"  branch="false" />
-			<line number="68"  hits="15"  branch="false" />
-			<line number="69"  hits="15"  branch="false" />
-			<line number="70"  hits="15"  branch="false" />
-			<line number="72"  hits="15"  branch="false" />
-			<line number="75"  hits="8"  branch="false" />
-			<line number="85"  hits="16"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="86"  hits="11"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="88"  hits="8"  branch="false" />
-			<line number="89"  hits="8"  branch="false" />
-			<line number="94"  hits="7"  branch="false" />
-			<line number="98"  hits="37"  branch="false" />
-			<line number="99"  hits="37"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="27"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="28"  hits="5"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="29"  hits="4"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="30"  hits="3"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="32"  hits="2"  branch="false" />
+			<line number="33"  hits="2"  branch="false" />
+			<line number="34"  hits="2"  branch="false" />
+			<line number="36"  hits="2"  branch="false" />
+			<line number="41"  hits="21"  branch="false" />
+			<line number="42"  hits="20"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="44"  hits="14"  branch="false" />
+			<line number="45"  hits="14"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="47"  hits="13"  branch="false" />
+			<line number="49"  hits="13"  branch="false" />
+			<line number="50"  hits="13"  branch="false" />
+			<line number="51"  hits="13"  branch="false" />
+			<line number="52"  hits="13"  branch="false" />
+			<line number="54"  hits="13"  branch="false" />
+			<line number="55"  hits="20"  branch="false" />
+			<line number="56"  hits="20"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="59"  hits="17"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="61"  hits="15"  branch="false" />
+			<line number="62"  hits="15"  branch="false" />
+			<line number="63"  hits="15"  branch="false" />
+			<line number="64"  hits="15"  branch="false" />
+			<line number="66"  hits="15"  branch="false" />
+			<line number="69"  hits="8"  branch="false" />
+			<line number="79"  hits="16"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="80"  hits="11"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="82"  hits="8"  branch="false" />
+			<line number="83"  hits="8"  branch="false" />
+			<line number="88"  hits="7"  branch="false" />
+			<line number="92"  hits="37"  branch="false" />
+			<line number="93"  hits="37"  branch="true"  condition-coverage="100% (2/2)" />
 		</lines>
 		</class>
 		<class name="PQRequestGateway.sol"  filename="contracts/0.8.25/pq/PQRequestGateway.sol"  line-rate="1"  branch-rate="1" >
@@ -4882,10 +4881,10 @@
 			<line number="168"  hits="1"  branch="false" />
 			<line number="169"  hits="1"  branch="false" />
 			<line number="171"  hits="1"  branch="false" />
-			<line number="172"  hits="18"  branch="false" />
-			<line number="173"  hits="18"  branch="false" />
-			<line number="175"  hits="18"  branch="false" />
-			<line number="176"  hits="18"  branch="false" />
+			<line number="172"  hits="4"  branch="false" />
+			<line number="173"  hits="4"  branch="false" />
+			<line number="175"  hits="4"  branch="false" />
+			<line number="176"  hits="4"  branch="false" />
 			<line number="182"  hits="3"  branch="true"  condition-coverage="50% (1/2)" />
 			<line number="183"  hits="0"  branch="false" />
 			<line number="185"  hits="3"  branch="false" />
