@@ -2,7 +2,6 @@ import { ethers } from "hardhat";
 import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
-  ActiveRebalancingConfigManager__factory,
   ConsolidationController__factory,
   DepositSecurityModule,
   DepositSecurityModule__factory,
@@ -67,9 +66,8 @@ const LIVE_LIMITS = [
  * `TriggerableWithdrawalsBus` is deployed behind a proxy. `WithdrawalVault` holds the gateway in an
  * immutable and `LidoLocator` lists it, so both get a new implementation; `StakingRouter` gets one
  * without the exit hooks, and `WithdrawalsOracle` one that publishes its reports to the bus.
- * `ActiveRebalancingConfigManager` is new: the vote makes it the CMC's only path to the ACTIVE_REBALANCING_*
- * keys of the OracleDaemonConfig. `ConsolidationController` is new too (LIP-42): the vote makes it a publisher
- * on the ConsolidationBus and grants its operator roles to the CMC.
+ * `ConsolidationController` is new (LIP-42): the vote makes it a publisher on the ConsolidationBus and grants
+ * its operator roles to the CMC.
  *
  * `WithdrawalQueueERC721` gets the implementation of LIP-45: one finalization batch per report period, priced
  * exactly. It keeps the token and the NFT metadata of the live queue.
@@ -178,26 +176,6 @@ export async function main() {
     await encodeFunctionCall<InitializeArgs<TriggerableWithdrawalsBus>>("TriggerableWithdrawalsBus", "initialize", [
       agentAddress,
     ]),
-  );
-
-  //
-  // ActiveRebalancingConfigManager: the CMC is its immutable manager, and the vote grants it CONFIG_MANAGER_ROLE
-  //
-  const activeRebalancingConfigManagerArgs: ConstructorArgs<ActiveRebalancingConfigManager__factory> = [
-    parameters.activeRebalancingConfigManager.committee,
-    await locator.oracleDaemonConfig(),
-    parameters.activeRebalancingConfigManager.bounds,
-  ];
-
-  logStartReview();
-  await logArgs("ActiveRebalancingConfigManager", activeRebalancingConfigManagerArgs);
-  await logConfirmReview();
-
-  await deployWithoutProxy(
-    Sk.activeRebalancingConfigManager,
-    "ActiveRebalancingConfigManager",
-    deployer,
-    activeRebalancingConfigManagerArgs,
   );
 
   //

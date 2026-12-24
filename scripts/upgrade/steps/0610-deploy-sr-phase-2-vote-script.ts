@@ -106,8 +106,6 @@ export async function main() {
     }
   }
 
-  const daemonConfigValues = parameters.srPhase2UpgradeVoteScript.oracleDaemonConfig;
-
   // The vote sets the frame of the HashConsensus the live oracle reports through
   const withdrawalsOracleHashConsensus = await new ethers.Contract(
     withdrawalsOracle,
@@ -292,21 +290,11 @@ export async function main() {
     cmv2StakingModuleId: parameters.srPhase2UpgradeVoteScript.cmv2StakingModuleId,
     maxBalanceWithdrawalRequestedPerReportInEth:
       parameters.oracleReportSanityChecker.maxBalanceWithdrawalRequestedPerReportInEth,
-    oracleDaemonConfigValues: {
-      exitIterationChunk: en0x(daemonConfigValues.EXIT_ITERATION_CHUNK),
-      activeRebalancingEnabled: en0x(daemonConfigValues.ACTIVE_REBALANCING_ENABLED),
-      activeRebalancingRateLimit: en0x(daemonConfigValues.ACTIVE_REBALANCING_RATE_LIMIT),
-      activeRebalancingOperatorExcessBp: en0x(daemonConfigValues.ACTIVE_REBALANCING_OPERATOR_EXCESS_BP),
-      activeRebalancingModuleExcessBp: en0x(daemonConfigValues.ACTIVE_REBALANCING_MODULE_EXCESS_BP),
-      activeRebalancingGracePeriodEpochs: en0x(daemonConfigValues.ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS),
-      activeRebalancingMaxEthInTransit: en0x(daemonConfigValues.ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT),
-    },
-    activeRebalancingConfigManager: getAddress(Sk.activeRebalancingConfigManager, state),
+    exitIterationChunk: en0x(parameters.srPhase2UpgradeVoteScript.oracleDaemonConfig.EXIT_ITERATION_CHUNK),
     curatedModuleCommittee: nonZeroAddress(
       parameters.consolidationMigrator.consolidationCommittee,
       "consolidationMigrator.consolidationCommittee",
     ),
-    activeRebalancingBounds: parameters.activeRebalancingConfigManager.bounds,
 
     consolidationBus: getAddress(Sk.consolidationBus, state),
     consolidationController: getAddress(Sk.consolidationController, state),

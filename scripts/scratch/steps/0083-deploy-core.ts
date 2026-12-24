@@ -1,7 +1,6 @@
 import { ethers } from "hardhat";
 
 import {
-  ActiveRebalancingConfigManager__factory,
   ConsolidationBus,
   ConsolidationController,
   ConsolidationGateway,
@@ -11,7 +10,7 @@ import {
   TriggerableWithdrawalsGateway,
 } from "typechain-types";
 
-import { ConstructorArgs, encodeFunctionCall, getContractPath, InitializeArgs, loadContract } from "lib/contract";
+import { encodeFunctionCall, getContractPath, InitializeArgs, loadContract } from "lib/contract";
 import {
   deployBehindOssifiableProxy,
   deployContract,
@@ -90,27 +89,6 @@ export async function main() {
     await makeTx(oracleDaemonConfig, "set", [key, en0x(value as number)], { from: deployer });
   }
   await makeTx(oracleDaemonConfig, "renounceRole", [CONFIG_MANAGER_ROLE, deployer], { from: deployer });
-
-  //
-  // Deploy ActiveRebalancingConfigManager: the only path to the ACTIVE_REBALANCING_* keys (LIP-38)
-  //
-
-  // The manager is immutable. A scratch deploy has no CMC, so the Agent is the manager unless a committee is configured.
-  const activeRebalancingParams = state[Sk.activeRebalancingConfigManager].deployParameters;
-  const activeRebalancingConfigManagerArgs: ConstructorArgs<ActiveRebalancingConfigManager__factory> = [
-    activeRebalancingParams.committee ?? agentAddress,
-    oracleDaemonConfig_.address,
-    activeRebalancingParams.bounds,
-  ];
-  const activeRebalancingConfigManager_ = await deployWithoutProxy(
-    Sk.activeRebalancingConfigManager,
-    "ActiveRebalancingConfigManager",
-    deployer,
-    activeRebalancingConfigManagerArgs,
-  );
-  await makeTx(oracleDaemonConfig, "grantRole", [CONFIG_MANAGER_ROLE, activeRebalancingConfigManager_.address], {
-    from: deployer,
-  });
 
   //
   // Deploy WstETH
