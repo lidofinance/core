@@ -315,7 +315,8 @@ library SRLib {
     ///
     ///      A module that is not Active has no room.
     ///
-    /// @dev Modules 0x01 can't be topped up, so the caller ignores what the top-up allocation gives them.
+    /// @dev The priority between modules must be the same for seed deposits and top-ups.
+    ///      Modules 0x01 can't be topped up, so the caller ignores what the top-up allocation gives them.
     ///      They still take part in it with the room they have for seed deposits: without them the whole
     ///      amount would be split between modules 0x02 only, which would raise the priority of modules 0x02
     ///      over modules 0x01 compared to the seed deposits allocation.
