@@ -212,7 +212,7 @@ export type VaultsContracts = {
 };
 
 // Absent where LIP-46 is not enacted; an adapter is also absent without its staking module
-export type PQRegistrationContracts = {
+export type PQContracts = {
   pqRequestGateway?: LoadedContract<PQRequestGateway>;
   pqRegistrationAdapterCSM?: LoadedContract<PQRegistrationAdapter>;
   pqRegistrationAdapterCSM0x02?: LoadedContract<PQRegistrationAdapter>;
@@ -226,7 +226,7 @@ export type ProtocolContracts = { locator: LoadedContract<LidoLocator> } & CoreC
   HashConsensusContracts &
   WstETHContracts &
   VaultsContracts &
-  PQRegistrationContracts;
+  PQContracts;
 
 export type ProtocolSigners = {
   agent: string;

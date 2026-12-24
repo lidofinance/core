@@ -526,9 +526,9 @@ export async function main() {
     treasuryAddress,
     triggerableWithdrawalsGateway.address,
     consolidationGateway.address,
+    pqRequestGateway.address,
     EIP7002_ADDRESS,
     EIP7251_ADDRESS,
-    pqRequestGateway.address,
     EIP8483_ADDRESS,
   ]);
 

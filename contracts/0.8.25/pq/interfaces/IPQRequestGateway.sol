@@ -34,6 +34,6 @@ interface IPQRequestGateway {
     ///         through `WithdrawalVault`
     /// @dev Can be called only by a holder of `ADD_PQ_CONSOLIDATION_REQUEST_ROLE`
     /// @param sourceBLSPubkeys BLS public keys of the validators to consolidate, 48 bytes each
-    /// @param targetBLSPubkeys BLS public keys of the targets, one for each source
+    /// @param targetBLSPubkeys BLS public keys of the targets, 48 bytes each, one for each source
     function addPQConsolidationRequests(bytes[] calldata sourceBLSPubkeys, bytes[] calldata targetBLSPubkeys) external;
 }

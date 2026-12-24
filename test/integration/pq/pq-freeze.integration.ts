@@ -8,7 +8,7 @@ import { cmv2EnsureDepositedOperatorKeys } from "lib/protocol/helpers";
 
 import { Snapshot } from "test/suite";
 
-import { getRoleSigner, PQ_ADAPTERS } from "./setup";
+import { getRoleSigner, PQ_REGISTRATION_ADAPTERS } from "./setup";
 
 describe("Integration: PQ registration freeze", () => {
   let ctx: ProtocolContext;
@@ -26,16 +26,16 @@ describe("Integration: PQ registration freeze", () => {
   it("stops the registrations first and the fork-consolidations with the gateway", async () => {
     const gateway = ctx.contracts.pqRequestGateway!;
     const pqConsolidationAdapter = ctx.contracts.pqConsolidationAdapter!;
-    const adapters = PQ_ADAPTERS.flatMap(({ contract }) => ctx.contracts[contract] ?? []);
+    const adapters = PQ_REGISTRATION_ADAPTERS.flatMap(({ contract }) => ctx.contracts[contract] ?? []);
     expect(adapters).to.not.be.empty;
 
     const { operatorId, keyIndices, pubkeys: blsPubkeys } = await cmv2EnsureDepositedOperatorKeys(ctx, 2n);
-    const submitter = await getRoleSigner(
+    const consolidator = await getRoleSigner(
       pqConsolidationAdapter,
       await pqConsolidationAdapter.REGISTER_PQ_CONSOLIDATION_ROLE(),
     );
     const consolidate = () =>
-      pqConsolidationAdapter.connect(submitter).registerPQConsolidations([
+      pqConsolidationAdapter.connect(consolidator).registerPQConsolidations([
         {
           sourceNodeOperatorId: operatorId,
           sourceKeyIndex: keyIndices[0],

@@ -22,6 +22,9 @@ abstract contract WithdrawalVaultEIP7685 {
     uint256 internal constant PUBLIC_KEY_LENGTH = 48;
     uint256 internal constant PQ_DATA_LENGTH = 80;
     uint256 internal constant PQ_SIGNATURE_LENGTH = 2264;
+    // The migration fork ignores a sweep threshold outside this range, in ETH
+    uint256 internal constant MIN_SWEEP_THRESHOLD = 32;
+    uint256 internal constant MAX_SWEEP_THRESHOLD = 8192;
 
     event WithdrawalRequestAdded(bytes request);
     event ConsolidationRequestAdded(bytes request);
@@ -36,8 +39,10 @@ abstract contract WithdrawalVaultEIP7685 {
     error IncorrectFee(uint256 requiredFee, uint256 providedFee);
     error RequestAdditionFailed(bytes callData);
     error InvalidPublicKeyLength(bytes pubkey);
+    error SourceEqualsTarget(bytes pubkey);
     error InvalidPQDataLength(bytes pqData);
-    error InvalidSignatureLength(bytes signature);
+    error InvalidPQSignatureLength(bytes signature);
+    error InvalidSweepThreshold(uint16 sweepThreshold);
 
     constructor(address _withdrawalRequest, address _consolidationRequest, address _pqRegistrationRequest) {
         _onlyNonZeroAddress(_withdrawalRequest);
@@ -96,6 +101,11 @@ abstract contract WithdrawalVaultEIP7685 {
 
         for (uint256 i = 0; i < requestsCount; ++i) {
             _validatePublicKey(blsPubkeys[i]);
+            if (pqData[i].length != PQ_DATA_LENGTH) revert InvalidPQDataLength(pqData[i]);
+            if (sweepThresholds[i] < MIN_SWEEP_THRESHOLD || sweepThresholds[i] > MAX_SWEEP_THRESHOLD) {
+                revert InvalidSweepThreshold(sweepThresholds[i]);
+            }
+            if (signatures[i].length != PQ_SIGNATURE_LENGTH) revert InvalidPQSignatureLength(signatures[i]);
             _callAddPQRegistrationRequest(blsPubkeys[i], pqData[i], sweepThresholds[i], signatures[i]);
         }
     }
@@ -112,6 +122,7 @@ abstract contract WithdrawalVaultEIP7685 {
         for (uint256 i = 0; i < requestsCount; ++i) {
             _validatePublicKey(sourceBLSPubkeys[i]);
             _validatePublicKey(targetBLSPubkeys[i]);
+            if (keccak256(sourceBLSPubkeys[i]) == keccak256(targetBLSPubkeys[i])) revert SourceEqualsTarget(sourceBLSPubkeys[i]);
             _callAddPQConsolidationRequest(sourceBLSPubkeys[i], targetBLSPubkeys[i]);
         }
     }
@@ -170,9 +181,6 @@ abstract contract WithdrawalVaultEIP7685 {
         uint16 sweepThreshold,
         bytes calldata signature
     ) internal {
-        if (pqData.length != PQ_DATA_LENGTH) revert InvalidPQDataLength(pqData);
-        if (signature.length != PQ_SIGNATURE_LENGTH) revert InvalidSignatureLength(signature);
-
         bytes memory request = abi.encodePacked(blsPubkey, pqData, sweepThreshold, signature);
         _callPQRequest(request);
 

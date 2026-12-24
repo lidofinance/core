@@ -47,8 +47,8 @@ contract TargetModule__MockForConsolidationMigrator {
     {
         NodeOperatorData storage op = _operators[_nodeOperatorId];
         totalDepositedValidators = op.totalDepositedValidators;
-        // Other values are zero by default
-        return (0, 0, 0, 0, 0, 0, totalDepositedValidators, 0);
+        // Other values are zero by default, except one exited validator
+        return (0, 0, 0, 0, 0, 1, totalDepositedValidators, 0);
     }
 
     // CMv2 interface

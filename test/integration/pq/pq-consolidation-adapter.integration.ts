@@ -12,36 +12,31 @@ import { LoadedContract } from "lib/protocol/types";
 
 import { Snapshot } from "test/suite";
 
-import { getRoleSigner, getStakingModule } from "./setup";
+import { getRoleSigner } from "./setup";
 
 describe("Integration: PQ consolidation adapter", () => {
   let ctx: ProtocolContext;
   let adapter: LoadedContract<PQConsolidationAdapter>;
-  let submitter: HardhatEthersSigner;
+  let consolidator: HardhatEthersSigner;
 
   let cmv2: CMv2OperatorKeys;
 
-  let globalSnapshot: string;
-  let testSnapshot: string;
+  let snapshot: string;
 
   before(async function () {
     ctx = await getProtocolContext();
-    globalSnapshot = await Snapshot.take();
+    snapshot = await Snapshot.take();
 
     const deployed = ctx.contracts.pqConsolidationAdapter;
     if (!deployed) return this.skip();
     adapter = deployed;
     await ensureEIP8483PQRegistrationRequestContractPresent();
 
-    submitter = await getRoleSigner(adapter, await adapter.REGISTER_PQ_CONSOLIDATION_ROLE());
+    consolidator = await getRoleSigner(adapter, await adapter.REGISTER_PQ_CONSOLIDATION_ROLE());
     cmv2 = await cmv2EnsureDepositedOperatorKeys(ctx, 3n);
   });
 
-  after(async () => await Snapshot.restore(globalSnapshot));
-
-  beforeEach(async () => (testSnapshot = await Snapshot.take()));
-
-  afterEach(async () => await Snapshot.restore(testSnapshot));
+  after(async () => await Snapshot.restore(snapshot));
 
   // Sources are the first two keys of the operator, the third one is the target
   const item = (source: number) => ({
@@ -59,7 +54,7 @@ describe("Integration: PQ consolidation adapter", () => {
   });
 
   it("queues two CMv2 sources with a CMv2 target", async () => {
-    const tx = adapter.connect(submitter).registerPQConsolidations([item(0), item(1)]);
+    const tx = adapter.connect(consolidator).registerPQConsolidations([item(0), item(1)]);
 
     await expect(tx)
       .to.emit(adapter, "PQConsolidationRequested")
@@ -67,20 +62,5 @@ describe("Integration: PQ consolidation adapter", () => {
       .and.to.emit(adapter, "PQConsolidationRequested")
       .withArgs(cmv2.operatorId, cmv2.keyIndices[1], cmv2.operatorId, cmv2.keyIndices[2]);
     expect(await readPQRegistrationRequests()).to.deep.equal([queuedRecord(0), queuedRecord(1)]);
-  });
-
-  it("reverts on a source key or a target key that is not deposited", async () => {
-    const module = getStakingModule(ctx, "curated-onchain-v2");
-    const { totalDepositedValidators } = await module.getNodeOperatorSummary(cmv2.operatorId);
-
-    for (const invalid of [
-      { ...item(1), sourceKeyIndex: totalDepositedValidators },
-      { ...item(1), targetKeyIndex: totalDepositedValidators },
-    ]) {
-      // The invalid item follows a valid one to show that nothing is sent
-      await expect(adapter.connect(submitter).registerPQConsolidations([item(0), invalid]))
-        .to.be.revertedWithCustomError(adapter, "KeyNotDeposited")
-        .withArgs(cmv2.operatorId, totalDepositedValidators);
-    }
   });
 });

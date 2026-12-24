@@ -73,7 +73,7 @@ const csmEnsureDepositedKey = async (ctx: ProtocolContext): Promise<DepositedKey
   return { operatorId: operatorsCount, keyIndex: 0n };
 };
 
-export const PQ_ADAPTERS = [
+export const PQ_REGISTRATION_ADAPTERS = [
   {
     contract: "pqRegistrationAdapterCSM",
     moduleName: "Community Staking",

@@ -41,7 +41,7 @@ interface IPQConsolidationAdapter {
 
     /// @notice Sends one fork-consolidation request for each item
     /// @dev Can be called only by a holder of `REGISTER_PQ_CONSOLIDATION_ROLE`
-    /// @param pqConsolidations Source key and target key for each request, in strictly increasing order of source
-    ///      node operator ID and key index
+    /// @param pqConsolidations Source key and target key for each request, in strictly increasing order by source
+    ///      node operator ID, then by source key index
     function registerPQConsolidations(PQConsolidation[] calldata pqConsolidations) external;
 }

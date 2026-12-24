@@ -36,6 +36,6 @@ contract BaseModule__MockForPQRegistrationAdapter {
     function getNodeOperatorSummary(
         uint256 _nodeOperatorId
     ) external view returns (uint256, uint256, uint256, uint256, uint256, uint256, uint256, uint256) {
-        return (0, 0, 0, 0, 0, 0, depositedKeysCounts[_nodeOperatorId], 0);
+        return (0, 0, 0, 0, 0, 1, depositedKeysCounts[_nodeOperatorId], 0);
     }
 }

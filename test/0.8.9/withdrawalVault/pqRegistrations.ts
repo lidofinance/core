@@ -1,7 +1,7 @@
 import { concat, id, toBeHex, ZeroHash } from "ethers";
 import { ethers } from "hardhat";
 
-import { signPQRegistration } from "lib";
+import { certainAddress, EIP7002_ADDRESS, EIP7251_ADDRESS, EIP8483_ADDRESS, proxify, signPQRegistration } from "lib";
 
 export type SignedPQRegistration = { blsPubkey: string; pqData: string; signature: string };
 
@@ -30,3 +30,19 @@ export const registrationPayload = ({ blsPubkey, pqData, signature }: SignedPQRe
   concat([blsPubkey, pqData, toBeHex(sweepThreshold, 2), signature]);
 
 export const consolidationPayload = (source: string, target: string) => concat([source, ZeroHash, target]);
+
+export const deployPQVault = async (pqRequestGateway: string, pqRegistrationRequest = EIP8483_ADDRESS) => {
+  const [admin] = await ethers.getSigners();
+  const impl = await ethers.deployContract("WithdrawalVault", [
+    certainAddress("lido"),
+    certainAddress("treasury"),
+    certainAddress("triggerableWithdrawalsGateway"),
+    certainAddress("consolidationGateway"),
+    pqRequestGateway,
+    EIP7002_ADDRESS,
+    EIP7251_ADDRESS,
+    pqRegistrationRequest,
+  ]);
+  const [vault] = await proxify({ impl, admin });
+  return vault;
+};

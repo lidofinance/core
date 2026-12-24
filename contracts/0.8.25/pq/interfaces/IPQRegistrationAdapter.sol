@@ -18,17 +18,18 @@ interface IPQRegistrationAdapter {
     /// @param keyIndex Index of the key in the key list of the node operator
     event PQRegistrationRequested(uint256 indexed nodeOperatorId, uint256 keyIndex);
 
-    /// @notice Emitted when an owner address sets or removes its registrant
+    /// @notice Emitted when the registrant of a node operator is set or removed
     /// @param nodeOperatorId ID of the node operator
-    /// @param owner Owner address that made the call
     /// @param registrant New registrant, or the zero address
-    event RegistrantSet(uint256 indexed nodeOperatorId, address indexed owner, address registrant);
+    event RegistrantSet(uint256 indexed nodeOperatorId, address registrant);
 
     error ZeroArgument(string name);
     error AdminCannotBeZero();
+    error InvalidSweepThreshold(uint16 sweepThreshold);
     error NodeOperatorDoesNotExist();
     error SenderIsNotEligible();
-    error EmptyRegistrations();
+    error SameAddress();
+    error EmptyPQRegistrations();
     error KeyNotDeposited(uint256 nodeOperatorId, uint256 keyIndex);
     error InvalidKeyIndicesSortOrder();
 
@@ -45,14 +46,14 @@ interface IPQRegistrationAdapter {
     function registerPQMaterial(uint256 nodeOperatorId, PQRegistration[] calldata registrations) external;
 
     /// @notice Sets the registrant of a node operator, or removes it if `registrant` is the zero address
-    /// @dev Can be called only by the owner address. The registrant is stored for that address and stops working
-    ///      when the owner address changes
+    /// @dev Can be called only by the owner address. The registrant keeps working when the owner address changes,
+    ///      until the new owner address replaces or removes it
     /// @param nodeOperatorId ID of the node operator
     /// @param registrant Address that can call `registerPQMaterial` for the node operator
     function setRegistrant(uint256 nodeOperatorId, address registrant) external;
 
     /// @notice Returns the registrant of a node operator
     /// @param nodeOperatorId ID of the node operator
-    /// @return Registrant that the current owner address has set, or the zero address
+    /// @return Registrant, or the zero address
     function getRegistrant(uint256 nodeOperatorId) external view returns (address);
 }

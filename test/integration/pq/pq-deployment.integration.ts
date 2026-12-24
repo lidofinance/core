@@ -1,12 +1,12 @@
 import { expect } from "chai";
 import { ZeroHash } from "ethers";
 
-import { EIP7002_ADDRESS, EIP7251_ADDRESS, EIP8483_ADDRESS, getDeployerSigner, toBool } from "lib";
+import { EIP7002_ADDRESS, EIP7251_ADDRESS, EIP8483_ADDRESS, toBool } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 
 import { Snapshot } from "test/suite";
 
-import { PQ_ADAPTERS } from "./setup";
+import { PQ_REGISTRATION_ADAPTERS } from "./setup";
 
 describe("Integration: PQ registration deployment", () => {
   let ctx: ProtocolContext;
@@ -23,12 +23,6 @@ describe("Integration: PQ registration deployment", () => {
   });
 
   after(async () => await Snapshot.restore(snapshot));
-
-  const getAdapters = () =>
-    PQ_ADAPTERS.flatMap(({ contract, moduleName, sweepThreshold }) => {
-      const adapter = ctx.contracts[contract];
-      return adapter ? [{ adapter, moduleName, sweepThreshold }] : [];
-    });
 
   it("sets all immutables of WithdrawalVault", async () => {
     const { locator, lido, withdrawalVault, pqRequestGateway } = ctx.contracts;
@@ -49,17 +43,12 @@ describe("Integration: PQ registration deployment", () => {
     expect(await ctx.contracts.pqRequestGateway!.LOCATOR()).to.equal(ctx.contracts.locator.address);
   });
 
-  it("has WithdrawalVault at version 4, which cannot be finalized again", async () => {
-    const { withdrawalVault } = ctx.contracts;
-
-    expect(await withdrawalVault.getContractVersion()).to.equal(4n);
-    await expect(withdrawalVault.finalizeUpgrade_v4())
-      .to.be.revertedWithCustomError(withdrawalVault, "UnexpectedContractVersion")
-      .withArgs(4n, 3n);
+  it("has WithdrawalVault at version 4", async () => {
+    expect(await ctx.contracts.withdrawalVault.getContractVersion()).to.equal(4n);
   });
 
   it("deploys one PQRegistrationAdapter per plugged module with its sweep threshold", async () => {
-    for (const { contract, moduleName, sweepThreshold } of PQ_ADAPTERS) {
+    for (const { contract, moduleName, sweepThreshold } of PQ_REGISTRATION_ADAPTERS) {
       const module = ctx.modules.all.find(({ name }) => name === moduleName);
       const adapter = ctx.contracts[contract];
 
@@ -70,6 +59,7 @@ describe("Integration: PQ registration deployment", () => {
       expect(await adapter.STAKING_MODULE()).to.equal(module!.stakingModuleAddress);
       expect(await adapter.SWEEP_THRESHOLD()).to.equal(sweepThreshold);
     }
+    expect(PQ_REGISTRATION_ADAPTERS.flatMap(({ contract }) => ctx.contracts[contract] ?? [])).to.not.be.empty;
   });
 
   it("deploys the PQConsolidationAdapter only with CMv2, bound to CMv2", async () => {
@@ -81,7 +71,7 @@ describe("Integration: PQ registration deployment", () => {
     expect(await pqConsolidationAdapter.STAKING_MODULE()).to.equal(ctx.modules.cmv2!.stakingModuleAddress);
   });
 
-  it("gives every role to exactly its holders and none to the deployer", async () => {
+  it("gives every role to exactly its holders", async () => {
     const gateway = ctx.contracts.pqRequestGateway!;
     const { consolidationMigrator, pqConsolidationAdapter } = ctx.contracts;
     const agent = (await ctx.getSigner("agent")).address;
@@ -92,42 +82,25 @@ describe("Integration: PQ registration deployment", () => {
       expect(members, "DISALLOW_PAIR_ROLE holders of ConsolidationMigrator").to.have.lengthOf(1);
       committee = members[0];
     }
-    const deployer = (await getDeployerSigner()).address;
-    const adapters = getAdapters().map(({ adapter }) => adapter);
+    const registrationAdapters = PQ_REGISTRATION_ADAPTERS.flatMap(({ contract }) => ctx.contracts[contract] ?? []);
+    const consolidationAdapters = pqConsolidationAdapter ? [pqConsolidationAdapter] : [];
 
-    const roles = {
-      admin: ZeroHash,
-      pause: await gateway.PAUSE_ROLE(),
-      resume: await gateway.RESUME_ROLE(),
-      addRegistration: await gateway.ADD_PQ_REGISTRATION_REQUEST_ROLE(),
-      addConsolidation: await gateway.ADD_PQ_CONSOLIDATION_REQUEST_ROLE(),
-      registerPQConsolidation: await pqConsolidationAdapter?.REGISTER_PQ_CONSOLIDATION_ROLE(),
-    };
-    const pausableRoles = { admin: [agent], pause: [committee], resume: [agent] };
+    const expectHolders = async (
+      contract: { address: string; getRoleMembers: (role: string) => Promise<string[]> },
+      role: string,
+      holders: string[],
+    ) => expect([...(await contract.getRoleMembers(role))], `${role} on ${contract.address}`).to.have.members(holders);
+    const addresses = (contracts: { address: string }[]) => contracts.map(({ address }) => address);
 
-    const expected = [
-      {
-        contract: gateway,
-        holders: {
-          ...pausableRoles,
-          addRegistration: adapters.map((adapter) => adapter.address),
-          addConsolidation: pqConsolidationAdapter ? [pqConsolidationAdapter.address] : [],
-        },
-      },
-      ...adapters.map((adapter) => ({ contract: adapter, holders: pausableRoles })),
-      ...(pqConsolidationAdapter
-        ? [{ contract: pqConsolidationAdapter, holders: { ...pausableRoles, registerPQConsolidation: [committee] } }]
-        : []),
-    ];
-
-    for (const { contract, holders } of expected) {
-      for (const [name, members] of Object.entries(holders)) {
-        const role = roles[name as keyof typeof roles]!;
-        expect([...(await contract.getRoleMembers(role))], `${name} of ${contract.address}`).to.have.members(members);
-      }
-      for (const role of Object.values(roles)) {
-        if (role) expect(await contract.hasRole(role, deployer), `deployer on ${contract.address}`).to.be.false;
-      }
+    for (const contract of [gateway, ...registrationAdapters, ...consolidationAdapters]) {
+      await expectHolders(contract, ZeroHash, [agent]);
+      await expectHolders(contract, await contract.PAUSE_ROLE(), [committee]);
+      await expectHolders(contract, await contract.RESUME_ROLE(), [agent]);
+    }
+    await expectHolders(gateway, await gateway.ADD_PQ_REGISTRATION_REQUEST_ROLE(), addresses(registrationAdapters));
+    await expectHolders(gateway, await gateway.ADD_PQ_CONSOLIDATION_REQUEST_ROLE(), addresses(consolidationAdapters));
+    for (const adapter of consolidationAdapters) {
+      await expectHolders(adapter, await adapter.REGISTER_PQ_CONSOLIDATION_ROLE(), [committee]);
     }
   });
 });

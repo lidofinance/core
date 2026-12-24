@@ -113,8 +113,7 @@ contract UpgradeVoteScript is OmnibusBase {
             config.CONSOLIDATION_BUS(),
             abi.encodeCall(IOssifiableProxy.proxy__upgradeTo, (config.NEW_CONSOLIDATION_BUS_IMPL()))
         );
-        // No setup calldata: `finalizeUpgrade_v3` already ran in SRv3 and would revert on a
-        // second call. Only the CONSOLIDATION_GATEWAY immutable changes here.
+        // No setup calldata: `finalizeUpgrade_v4` is called separately, after this upgrade.
         items[i++] = _item(
             "Upgrade WithdrawalVault implementation",
             config.WITHDRAWAL_VAULT(),

@@ -145,9 +145,9 @@ export async function main() {
     await locator.treasury(),
     await locator.triggerableWithdrawalsGateway(),
     consolidationGateway.address,
+    gatewayAddress,
     parameters.withdrawalVault.withdrawalRequestContract,
     parameters.withdrawalVault.consolidationRequestContract,
-    gatewayAddress,
     parameters.withdrawalVault.pqRegistrationRequestContract,
   ];
 

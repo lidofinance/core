@@ -20,7 +20,7 @@ import {
   CoreContracts,
   HashConsensusContracts,
   LoadedContract,
-  PQRegistrationContracts,
+  PQContracts,
   ProtocolContracts,
   ProtocolSigners,
   StakingModuleContracts,
@@ -233,24 +233,24 @@ const getVaultsContracts = async (config: ProtocolNetworkConfig, locator: Loaded
   })) as VaultsContracts;
 };
 
-const PQ_REGISTRATION_CONTRACTS = {
+const PQ_CONTRACTS = {
   pqRequestGateway: "PQRequestGateway",
   pqRegistrationAdapterCSM: "PQRegistrationAdapter",
   pqRegistrationAdapterCSM0x02: "PQRegistrationAdapter",
   pqRegistrationAdapterCM: "PQRegistrationAdapter",
   pqConsolidationAdapter: "PQConsolidationAdapter",
-} as const satisfies Record<keyof PQRegistrationContracts, ContractName>;
+} as const satisfies Record<keyof PQContracts, ContractName>;
 
 /**
- * Load the PQ registration contracts that have a configured address.
+ * Load the PQ contracts that have a configured address.
  */
-const getPQRegistrationContracts = async (config: ProtocolNetworkConfig) => {
+const getPQContracts = async (config: ProtocolNetworkConfig) => {
   const promises: { [key: string]: Promise<LoadedContract> } = {};
-  for (const [key, name] of Object.entries(PQ_REGISTRATION_CONTRACTS)) {
-    const address = config.get(key as keyof PQRegistrationContracts);
+  for (const [key, name] of Object.entries(PQ_CONTRACTS)) {
+    const address = config.get(key as keyof PQContracts);
     if (address) promises[key] = loadContract(name, address);
   }
-  return (await batch(promises)) as PQRegistrationContracts;
+  return (await batch(promises)) as PQContracts;
 };
 
 export async function discover(skipV3Contracts: boolean) {
@@ -270,7 +270,7 @@ export async function discover(skipV3Contracts: boolean) {
     ...(await getHashConsensusContract(foundationContracts.accountingOracle, networkConfig)),
     ...(await getWstEthContract(foundationContracts.withdrawalQueue, networkConfig)),
     ...(skipV3Contracts ? {} : await getVaultsContracts(networkConfig, locator)),
-    ...(await getPQRegistrationContracts(networkConfig)),
+    ...(await getPQContracts(networkConfig)),
   } as ProtocolContracts;
 
   log.debug("Contracts discovered", {

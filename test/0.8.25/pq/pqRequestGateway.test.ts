@@ -6,9 +6,10 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
 import { LidoLocator, PQRequestGateway, WithdrawalVault } from "typechain-types";
 
-import { readPQRegistrationRequests } from "lib";
+import { EIP8483_ADDRESS, findEventsWithInterfaces } from "lib";
 
 import {
+  consolidationPayload,
   getSignedRegistration,
   registrationArgs,
   registrationPayload,
@@ -24,32 +25,31 @@ describe("PQRequestGateway.sol", () => {
   let admin: HardhatEthersSigner;
   let adder: HardhatEthersSigner;
   let consolidator: HardhatEthersSigner;
-  let pauser: HardhatEthersSigner;
   let stranger: HardhatEthersSigner;
 
   let locator: LidoLocator;
   let gateway: PQRequestGateway;
   let vault: WithdrawalVault;
 
-  let suiteState: string;
   let testState: string;
 
   const consolidate = () => gateway.connect(consolidator).addPQConsolidationRequests([SOURCE], [TARGET]);
 
+  const registrations = () => Promise.all([0, 1].map(getSignedRegistration));
+
   const register = async () =>
-    gateway.connect(adder).addPQRegistrationRequests(...registrationArgs([await getSignedRegistration(0)], [32]));
+    gateway.connect(adder).addPQRegistrationRequests(...registrationArgs(await registrations(), [32, 8192]));
 
   before(async () => {
-    suiteState = await Snapshot.take();
-    [admin, adder, consolidator, pauser, stranger] = await ethers.getSigners();
+    [admin, adder, consolidator, stranger] = await ethers.getSigners();
 
-    ({ locator, gateway, vault } = await deployPQStack(admin, pauser));
+    ({ locator, gateway, vault } = await deployPQStack(admin));
 
     await gateway.grantRole(await gateway.ADD_PQ_REGISTRATION_REQUEST_ROLE(), adder);
     await gateway.grantRole(await gateway.ADD_PQ_CONSOLIDATION_REQUEST_ROLE(), consolidator);
+    await gateway.grantRole(await gateway.PAUSE_ROLE(), admin);
+    await gateway.grantRole(await gateway.RESUME_ROLE(), admin);
   });
-
-  after(async () => await Snapshot.restore(suiteState));
 
   beforeEach(async () => (testState = await Snapshot.take()));
 
@@ -88,7 +88,7 @@ describe("PQRequestGateway.sol", () => {
 
   context("pause", () => {
     it("Stops both entry points until resumed", async () => {
-      await gateway.connect(pauser).pauseFor(100);
+      await gateway.pauseFor(100);
 
       await expect(register()).to.be.revertedWithCustomError(gateway, "ResumedExpected");
       await expect(consolidate()).to.be.revertedWithCustomError(gateway, "ResumedExpected");
@@ -101,22 +101,31 @@ describe("PQRequestGateway.sol", () => {
   });
 
   context("requests", () => {
-    it("Queues a registration from the vault and emits no event of its own", async () => {
-      const registration = await getSignedRegistration(0);
+    it("Forwards the requests to the vault in order and emits no event of its own", async () => {
+      const [first, second] = await registrations();
 
-      const tx = await register();
-      await expect(tx).to.emit(vault, "PQRegistrationRequestAdded").withArgs(registrationPayload(registration, 32));
-      const receipt = await tx.wait();
-      expect(receipt!.logs.filter((log) => log.address === gateway.target)).to.deep.equal([]);
+      const receipt = (await (await register()).wait())!;
+      const consolidationReceipt = (await (await consolidate()).wait())!;
 
-      expect(await readPQRegistrationRequests()).to.deep.equal([
-        {
-          address: (await vault.getAddress()).toLowerCase(),
-          blsPubkey: registration.blsPubkey,
-          pqData: registration.pqData,
-          sweepThreshold: 32,
-        },
+      const added = findEventsWithInterfaces(receipt, "PQRegistrationRequestAdded", [vault.interface]);
+      expect(added.map(({ args }) => args.request)).to.deep.equal([
+        registrationPayload(first, 32),
+        registrationPayload(second, 8192),
       ]);
+      const consolidated = findEventsWithInterfaces(consolidationReceipt, "PQConsolidationRequestAdded", [
+        vault.interface,
+      ]);
+      expect(consolidated.map(({ args }) => args.request)).to.deep.equal([consolidationPayload(SOURCE, TARGET)]);
+      for (const { logs } of [receipt, consolidationReceipt]) {
+        expect(logs.filter((log) => log.address === gateway.target)).to.deep.equal([]);
+      }
+    });
+
+    it("Reverts the whole call if a request cannot be added", async () => {
+      await ethers.provider.send("hardhat_setCode", [EIP8483_ADDRESS, "0x"]);
+
+      await expect(register()).to.be.revertedWithCustomError(vault, "RequestAdditionFailed");
+      await expect(consolidate()).to.be.revertedWithCustomError(vault, "RequestAdditionFailed");
     });
   });
 });

@@ -28,6 +28,11 @@ const ensureContractPresent = async (address: string, runtime: string) => {
 export const ensureEIP8483PQRegistrationRequestContractPresent = async (): Promise<void> => {
   await ensureContractPresent(EIP8483_VERIFIER_ADDRESS, EIP8483_VERIFIER_RUNTIME);
   await ensureContractPresent(EIP8483_ADDRESS, EIP8483_RUNTIME);
+
+  // A fork can hold queued requests, which would be dequeued ahead of those of a test
+  for (const slot of [2, 3]) {
+    await ethers.provider.send("hardhat_setStorageAt", [EIP8483_ADDRESS, ethers.toBeHex(slot, 32), ethers.ZeroHash]);
+  }
 };
 
 export type EIP8483PQRegistrationRequest = {

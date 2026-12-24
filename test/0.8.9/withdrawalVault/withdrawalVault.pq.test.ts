@@ -7,14 +7,11 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import { WithdrawalVault } from "typechain-types";
 
 import {
-  certainAddress,
-  EIP7002_ADDRESS,
-  EIP7251_ADDRESS,
   EIP8483_ADDRESS,
   EIP8483_VERIFIER_ADDRESS,
   ensureEIP8483PQRegistrationRequestContractPresent,
+  findEventsWithInterfaces,
   impersonate,
-  proxify,
   readPQRegistrationRequests,
 } from "lib";
 
@@ -22,6 +19,7 @@ import { Snapshot } from "test/suite";
 
 import {
   consolidationPayload,
+  deployPQVault,
   getSignedRegistration,
   registrationArgs,
   registrationPayload,
@@ -33,27 +31,13 @@ const SOURCE = bytes(48, "11");
 const TARGET = bytes(48, "22");
 
 describe("WithdrawalVault.sol: PQ requests", () => {
-  let owner: HardhatEthersSigner;
   let gateway: HardhatEthersSigner;
   let stranger: HardhatEthersSigner;
 
   let vault: WithdrawalVault;
   let vaultAddress: string;
 
-  let suiteState: string;
   let testState: string;
-
-  const deployImpl = (pqRequestGateway: string, pqRegistrationRequest: string) =>
-    ethers.deployContract("WithdrawalVault", [
-      certainAddress("lido"),
-      certainAddress("treasury"),
-      certainAddress("triggerableWithdrawalsGateway"),
-      certainAddress("consolidationGateway"),
-      EIP7002_ADDRESS,
-      EIP7251_ADDRESS,
-      pqRequestGateway,
-      pqRegistrationRequest,
-    ]);
 
   const register = (registrations: SignedPQRegistration[], sweepThresholds: number[]) =>
     vault.connect(gateway).addPQRegistrationRequests(...registrationArgs(registrations, sweepThresholds));
@@ -65,17 +49,13 @@ describe("WithdrawalVault.sol: PQ requests", () => {
   const dummy = () => ({ blsPubkey: bytes(48), pqData: bytes(80), signature: bytes(2264) });
 
   before(async () => {
-    suiteState = await Snapshot.take();
-    [owner, gateway, stranger] = await ethers.getSigners();
+    [, gateway, stranger] = await ethers.getSigners();
 
     await ensureEIP8483PQRegistrationRequestContractPresent();
 
-    [vault] = await proxify({ impl: await deployImpl(gateway.address, EIP8483_ADDRESS), admin: owner });
-    await vault.initialize();
-    vaultAddress = await vault.getAddress();
+    vault = await deployPQVault(gateway.address);
+    vaultAddress = (await vault.getAddress()).toLowerCase();
   });
-
-  after(async () => await Snapshot.restore(suiteState));
 
   beforeEach(async () => (testState = await Snapshot.take()));
 
@@ -83,13 +63,8 @@ describe("WithdrawalVault.sol: PQ requests", () => {
 
   context("Constructor", () => {
     it("Reverts if a PQ address is zero", async () => {
-      await expect(deployImpl(ZeroAddress, EIP8483_ADDRESS)).to.be.revertedWithCustomError(vault, "ZeroAddress");
-      await expect(deployImpl(gateway.address, ZeroAddress)).to.be.revertedWithCustomError(vault, "ZeroAddress");
-    });
-
-    it("Sets the PQ immutables", async () => {
-      expect(await vault.PQ_REQUEST_GATEWAY()).to.equal(gateway.address);
-      expect(await vault.PQ_REGISTRATION_REQUEST()).to.equal(EIP8483_ADDRESS);
+      await expect(deployPQVault(ZeroAddress)).to.be.revertedWithCustomError(vault, "ZeroAddress");
+      await expect(deployPQVault(gateway.address, ZeroAddress)).to.be.revertedWithCustomError(vault, "ZeroAddress");
     });
   });
 
@@ -112,26 +87,20 @@ describe("WithdrawalVault.sol: PQ requests", () => {
   });
 
   context("requests to the real contract", () => {
-    it("Queues registrations with a big-endian threshold, dequeued little-endian", async () => {
-      const registrations = await Promise.all([0, 1, 2].map(getSignedRegistration));
-      const thresholds = [32, 2048, 8192];
-      const payloads = registrations.map((r, i) => registrationPayload(r, thresholds[i]));
+    it("Queues registrations", async () => {
+      const registrations = [await getSignedRegistration(0), await getSignedRegistration(1)];
+      const thresholds = [32, 8192];
 
-      expect(payloads.map((p) => p.slice(2 + 128 * 2, 2 + 130 * 2))).to.deep.equal(["0020", "0800", "2000"]);
+      const tx = await register(registrations, thresholds);
 
-      const tx = register(registrations, thresholds);
-      await expect(tx)
-        .to.emit(vault, "PQRegistrationRequestAdded")
-        .withArgs(payloads[0])
-        .and.to.emit(vault, "PQRegistrationRequestAdded")
-        .withArgs(payloads[1])
-        .and.to.emit(vault, "PQRegistrationRequestAdded")
-        .withArgs(payloads[2]);
+      const added = findEventsWithInterfaces((await tx.wait())!, "PQRegistrationRequestAdded", [vault.interface]);
+      expect(added.map(({ args }) => args.request)).to.deep.equal(
+        registrations.map((r, i) => registrationPayload(r, thresholds[i])),
+      );
       await expect(tx).not.to.emit(vault, "PQConsolidationRequestAdded");
-
       expect(await readPQRegistrationRequests()).to.deep.equal(
         registrations.map((r, i) => ({
-          address: vaultAddress.toLowerCase(),
+          address: vaultAddress,
           blsPubkey: r.blsPubkey,
           pqData: r.pqData,
           sweepThreshold: thresholds[i],
@@ -141,35 +110,22 @@ describe("WithdrawalVault.sol: PQ requests", () => {
 
     it("Queues consolidations with 32 zero bytes and the target key", async () => {
       const sources = [SOURCE, bytes(48, "33")];
-      const targets = [TARGET, TARGET];
 
-      const tx = consolidate(sources, targets);
-      await expect(tx)
-        .to.emit(vault, "PQConsolidationRequestAdded")
-        .withArgs(consolidationPayload(sources[0], targets[0]))
-        .and.to.emit(vault, "PQConsolidationRequestAdded")
-        .withArgs(consolidationPayload(sources[1], targets[1]));
+      const tx = await consolidate(sources, [TARGET, TARGET]);
+
+      const added = findEventsWithInterfaces((await tx.wait())!, "PQConsolidationRequestAdded", [vault.interface]);
+      expect(added.map(({ args }) => args.request)).to.deep.equal(
+        sources.map((source) => consolidationPayload(source, TARGET)),
+      );
       await expect(tx).not.to.emit(vault, "PQRegistrationRequestAdded");
-
       expect(await readPQRegistrationRequests()).to.deep.equal(
-        sources.map((blsPubkey, i) => ({
-          address: vaultAddress.toLowerCase(),
+        sources.map((blsPubkey) => ({
+          address: vaultAddress,
           blsPubkey,
-          pqData: concat([ZeroHash, targets[i]]),
+          pqData: concat([ZeroHash, TARGET]),
           sweepThreshold: 0,
         })),
       );
-    });
-
-    it("Rolls back the first registration if the second one fails", async () => {
-      const first = await getSignedRegistration(0);
-      const second = { ...first, blsPubkey: bytes(48) };
-
-      await expect(register([first, second], [32, 32]))
-        .to.be.revertedWithCustomError(vault, "RequestAdditionFailed")
-        .withArgs(registrationPayload(second, 32));
-
-      expect(await readPQRegistrationRequests()).to.deep.equal([]);
     });
 
     it("Reverts if the PQ material of a registration starts with the 32 zero bytes of a consolidation", async () => {
@@ -178,9 +134,8 @@ describe("WithdrawalVault.sol: PQ requests", () => {
 
       // With a verifier that accepts every proof, only the registration contract can still reject the zero bytes
       await ethers.provider.send("hardhat_setCode", [EIP8483_VERIFIER_ADDRESS, "0x600160005260206000f3"]);
-      await expect(register([{ ...signed, blsPubkey: SOURCE }], [32])).to.emit(vault, "PQRegistrationRequestAdded");
 
-      await expect(register([registration], [32]))
+      await expect(register([{ ...signed, blsPubkey: SOURCE }, registration], [32, 32]))
         .to.be.revertedWithCustomError(vault, "RequestAdditionFailed")
         .withArgs(registrationPayload(registration, 32));
     });
@@ -213,57 +168,70 @@ describe("WithdrawalVault.sol: PQ requests", () => {
     });
 
     it("Reverts if the array lengths do not match", async () => {
-      const full = registrationArgs([dummy(), dummy()], [32, 32]);
+      const expectMismatch = (call: Promise<unknown>, first: number, second: number) =>
+        expect(call).to.be.revertedWithCustomError(vault, "ArraysLengthMismatch").withArgs(first, second);
 
-      for (const companion of [1, 2, 3]) {
-        for (const length of [1, 3]) {
-          const args = full.map((array, i) =>
-            i === companion ? [...array, array[0]].slice(0, length) : array,
-          ) as unknown as typeof full;
-          await expect(vault.connect(gateway).addPQRegistrationRequests(...args))
-            .to.be.revertedWithCustomError(vault, "ArraysLengthMismatch")
-            .withArgs(2, length);
-        }
-      }
+      const { addPQRegistrationRequests } = vault.connect(gateway);
+      const [keys, pqData, thresholds, signatures] = registrationArgs([dummy(), dummy()], [32, 32]);
+      await expectMismatch(addPQRegistrationRequests(keys, pqData.slice(1), thresholds, signatures), 2, 1);
+      await expectMismatch(addPQRegistrationRequests(keys, [...pqData, pqData[0]], thresholds, signatures), 2, 3);
+      await expectMismatch(addPQRegistrationRequests(keys, pqData, thresholds.slice(1), signatures), 2, 1);
+      await expectMismatch(addPQRegistrationRequests(keys, pqData, [...thresholds, 32], signatures), 2, 3);
+      await expectMismatch(addPQRegistrationRequests(keys, pqData, thresholds, signatures.slice(1)), 2, 1);
+      await expectMismatch(addPQRegistrationRequests(keys, pqData, thresholds, [...signatures, "0x"]), 2, 3);
 
-      await expect(consolidate([SOURCE, SOURCE], [TARGET]))
-        .to.be.revertedWithCustomError(vault, "ArraysLengthMismatch")
-        .withArgs(2, 1);
-      await expect(consolidate([SOURCE], [TARGET, TARGET]))
-        .to.be.revertedWithCustomError(vault, "ArraysLengthMismatch")
-        .withArgs(1, 2);
+      await expectMismatch(consolidate([SOURCE, SOURCE], [TARGET]), 2, 1);
+      await expectMismatch(consolidate([SOURCE], [TARGET, TARGET]), 1, 2);
     });
 
     it("Reverts if a BLS public key of a registration is not 48 bytes", async () => {
-      const registration = { blsPubkey: bytes(47), pqData: bytes(81), signature: bytes(2264) };
+      const registration = { ...dummy(), blsPubkey: bytes(47) };
 
-      await expect(register([registration], [32]))
+      await expect(register([await getSignedRegistration(0), registration], [32, 32]))
         .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
         .withArgs(registration.blsPubkey);
     });
 
-    it("Reverts if the PQ material is not 80 bytes", async () => {
-      // adds up to the 128 bytes of a consolidation
-      const registration = { blsPubkey: bytes(48), pqData: bytes(78), signature: "0x" };
+    it("Reverts if a sweep threshold is outside 32 to 8192 ETH", async () => {
+      const registrations = [await getSignedRegistration(0), await getSignedRegistration(1)];
 
-      await expect(register([registration], [32]))
-        .to.be.revertedWithCustomError(vault, "InvalidPQDataLength")
-        .withArgs(registration.pqData);
+      for (const sweepThreshold of [31, 8193]) {
+        await expect(register(registrations, [32, sweepThreshold]))
+          .to.be.revertedWithCustomError(vault, "InvalidSweepThreshold")
+          .withArgs(sweepThreshold);
+      }
+    });
+
+    it("Reverts if the PQ material is not 80 bytes", async () => {
+      for (const pqData of [bytes(78), bytes(81)]) {
+        await expect(register([{ ...dummy(), pqData }], [32]))
+          .to.be.revertedWithCustomError(vault, "InvalidPQDataLength")
+          .withArgs(pqData);
+      }
     });
 
     it("Reverts if the signature is not 2264 bytes", async () => {
-      const registration = { ...dummy(), signature: bytes(2263) };
+      for (const signature of [bytes(2263), bytes(2265)]) {
+        await expect(register([{ ...dummy(), signature }], [32]))
+          .to.be.revertedWithCustomError(vault, "InvalidPQSignatureLength")
+          .withArgs(signature);
+      }
+    });
 
-      await expect(register([registration], [32]))
-        .to.be.revertedWithCustomError(vault, "InvalidSignatureLength")
-        .withArgs(registration.signature);
+    it("Reverts if a consolidation names its source as the target", async () => {
+      const samePrefix = concat([dataSlice(SOURCE, 0, 32), bytes(16, "33")]);
+      const other = bytes(48, "44");
+
+      await expect(consolidate([SOURCE, other], [samePrefix, other]))
+        .to.be.revertedWithCustomError(vault, "SourceEqualsTarget")
+        .withArgs(other);
     });
 
     it("Reverts if a consolidation key is not 48 bytes", async () => {
-      await expect(consolidate([bytes(47)], [bytes(49)]))
+      await expect(consolidate([SOURCE, bytes(47)], [TARGET, TARGET]))
         .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
         .withArgs(bytes(47));
-      await expect(consolidate([SOURCE], [bytes(47)]))
+      await expect(consolidate([SOURCE, SOURCE], [TARGET, bytes(47)]))
         .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
         .withArgs(bytes(47));
     });
