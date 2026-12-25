@@ -185,11 +185,13 @@ describe("WithdrawalVault.sol: PQ requests", () => {
     });
 
     it("Reverts if a BLS public key of a registration is not 48 bytes", async () => {
-      const registration = { ...dummy(), blsPubkey: bytes(47) };
+      const first = await getSignedRegistration(0);
 
-      await expect(register([await getSignedRegistration(0), registration], [32, 32]))
-        .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
-        .withArgs(registration.blsPubkey);
+      for (const blsPubkey of [bytes(47), bytes(49)]) {
+        await expect(register([first, { ...dummy(), blsPubkey }], [32, 32]))
+          .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
+          .withArgs(blsPubkey);
+      }
     });
 
     it("Reverts if a sweep threshold is outside 32 to 8192 ETH", async () => {
@@ -205,7 +207,7 @@ describe("WithdrawalVault.sol: PQ requests", () => {
     it("Reverts if the PQ material is not 80 bytes", async () => {
       const first = await getSignedRegistration(0);
 
-      for (const pqData of [bytes(78), bytes(81)]) {
+      for (const pqData of [bytes(79), bytes(81)]) {
         await expect(register([{ ...dummy(), pqData }], [32]))
           .to.be.revertedWithCustomError(vault, "InvalidPQDataLength")
           .withArgs(pqData);
@@ -238,12 +240,14 @@ describe("WithdrawalVault.sol: PQ requests", () => {
     });
 
     it("Reverts if a consolidation key is not 48 bytes", async () => {
-      await expect(consolidate([SOURCE, bytes(47)], [TARGET, TARGET]))
-        .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
-        .withArgs(bytes(47));
-      await expect(consolidate([SOURCE, SOURCE], [TARGET, bytes(47)]))
-        .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
-        .withArgs(bytes(47));
+      for (const key of [bytes(47), bytes(49)]) {
+        await expect(consolidate([SOURCE, key], [TARGET, TARGET]))
+          .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
+          .withArgs(key);
+        await expect(consolidate([SOURCE, SOURCE], [TARGET, key]))
+          .to.be.revertedWithCustomError(vault, "InvalidPublicKeyLength")
+          .withArgs(key);
+      }
     });
   });
 });

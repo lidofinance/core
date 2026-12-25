@@ -7,15 +7,17 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import { certainAddress, ether, impersonate, signPQRegistration } from "lib";
 import { ProtocolContext } from "lib/protocol";
 import {
+  cmv2CreateOperatorWithKeys,
   cmv2EnsureDepositedOperatorKeys,
   csm0x02EnsureDepositedKeys,
   depositAndReportValidators,
 } from "lib/protocol/helpers";
 import { randomPubkeys, randomSignatures } from "lib/protocol/helpers/staking-module";
-import { getSubAddress, readNetworkState, Sk } from "lib/state-file";
 
 const STAKING_MODULE_ABI = [
   "function ACCOUNTING() view returns (address)",
+  "function CREATE_NODE_OPERATOR_ROLE() view returns (bytes32)",
+  "function getRoleMemberCount(bytes32 role) view returns (uint256)",
   "function getNodeOperatorsCount() view returns (uint256)",
   "function getNodeOperatorOwner(uint256 nodeOperatorId) view returns (address)",
   "function getSigningKeys(uint256 nodeOperatorId, uint256 startIndex, uint256 keysCount) view returns (bytes)",
@@ -29,11 +31,12 @@ const STAKING_MODULE_ABI = [
 ];
 
 const PERMISSIONLESS_GATE_ABI = [
+  "function MODULE() view returns (address)",
   "function CURVE_ID() view returns (uint256)",
   "function addNodeOperatorETH(uint256 keysCount, bytes publicKeys, bytes signatures, (address managerAddress, address rewardAddress, bool extendedManagerPermissions) managementProperties, address referrer) payable returns (uint256)",
 ];
 
-export type DepositedKey = { operatorId: bigint; keyIndex: bigint };
+export type OperatorKey = { operatorId: bigint; keyIndex: bigint };
 
 export const getStakingModule = (ctx: ProtocolContext, moduleName: string) => {
   const module = ctx.modules.all.find(({ name }) => name === moduleName);
@@ -41,26 +44,37 @@ export const getStakingModule = (ctx: ProtocolContext, moduleName: string) => {
   return new ethers.Contract(module.stakingModuleAddress, STAKING_MODULE_ABI, ethers.provider);
 };
 
-const csmEnsureDepositedKey = async (ctx: ProtocolContext): Promise<DepositedKey> => {
-  const module = getStakingModule(ctx, "Community Staking");
-  const operatorsCount: bigint = await module.getNodeOperatorsCount();
-  for (let operatorId = 0n; operatorId < operatorsCount; operatorId++) {
-    const { totalDepositedValidators } = await module.getNodeOperatorSummary(operatorId);
-    if (totalDepositedValidators > 0n) return { operatorId, keyIndex: totalDepositedValidators - 1n };
+const findPermissionlessGate = async (ctx: ProtocolContext, moduleName: string) => {
+  const module = getStakingModule(ctx, moduleName);
+  const moduleAddress = await module.getAddress();
+  const role = await module.CREATE_NODE_OPERATOR_ROLE();
+  const holdersCount: bigint = await module.getRoleMemberCount(role);
+
+  for (let i = 0n; i < holdersCount; i++) {
+    const gate = new ethers.Contract(await module.getRoleMember(role, i), PERMISSIONLESS_GATE_ABI, ethers.provider);
+    try {
+      const [gateModule] = await Promise.all([gate.MODULE(), gate.CURVE_ID()]);
+      if (gateModule.toLowerCase() === moduleAddress.toLowerCase()) return gate;
+    } catch {
+      // Other CREATE_NODE_OPERATOR_ROLE holders need not be permissionless gates
+    }
   }
 
-  const gate = new ethers.Contract(
-    getSubAddress(Sk.sm_CSM, "permissionlessGate", readNetworkState()),
-    PERMISSIONLESS_GATE_ABI,
-    ethers.provider,
-  );
+  throw new Error(`No PermissionlessGate found for ${moduleName}`);
+};
+
+// Creates a node operator of a CSM instance with one key, which stays undeposited
+const csmAddUndepositedKey = async (ctx: ProtocolContext, moduleName: string): Promise<OperatorKey> => {
+  const module = getStakingModule(ctx, moduleName);
+  const gate = await findPermissionlessGate(ctx, moduleName);
   const accounting = new ethers.Contract(
     await module.ACCOUNTING(),
     ["function getBondAmountByKeysCount(uint256 keysCount, uint256 curveId) view returns (uint256)"],
     ethers.provider,
   );
   const bond = await accounting.getBondAmountByKeysCount(1n, await gate.CURVE_ID());
-  const member = await impersonate(certainAddress("pq:csm:operator"), bond + ether("10"));
+  const operatorId: bigint = await module.getNodeOperatorsCount();
+  const member = await impersonate(certainAddress(`pq:${moduleName}:operator:${operatorId}`), bond + ether("10"));
   await (gate.connect(member) as typeof gate).addNodeOperatorETH(
     1n,
     randomPubkeys(1),
@@ -69,9 +83,23 @@ const csmEnsureDepositedKey = async (ctx: ProtocolContext): Promise<DepositedKey
     ethers.ZeroAddress,
     { value: bond },
   );
+  expect(await module.getNodeOperatorsCount()).to.equal(operatorId + 1n);
+
+  return { operatorId, keyIndex: 0n };
+};
+
+const csmEnsureDepositedKey = async (ctx: ProtocolContext): Promise<OperatorKey> => {
+  const module = getStakingModule(ctx, "Community Staking");
+  const operatorsCount: bigint = await module.getNodeOperatorsCount();
+  for (let operatorId = 0n; operatorId < operatorsCount; operatorId++) {
+    const { totalDepositedValidators } = await module.getNodeOperatorSummary(operatorId);
+    if (totalDepositedValidators > 0n) return { operatorId, keyIndex: totalDepositedValidators - 1n };
+  }
+
+  const key = await csmAddUndepositedKey(ctx, "Community Staking");
   await depositAndReportValidators(ctx, ctx.modules.csm!.id, 1n);
 
-  return { operatorId: operatorsCount, keyIndex: 0n };
+  return key;
 };
 
 export const PQ_REGISTRATION_ADAPTERS = [
@@ -80,22 +108,31 @@ export const PQ_REGISTRATION_ADAPTERS = [
     moduleName: "Community Staking",
     sweepThreshold: 32,
     ensureDepositedKey: csmEnsureDepositedKey,
+    addUndepositedKey: (ctx: ProtocolContext) => csmAddUndepositedKey(ctx, "Community Staking"),
   },
   {
     contract: "pqRegistrationAdapterCSM0x02",
     moduleName: "Community Staking 0x02",
     sweepThreshold: 2048,
-    ensureDepositedKey: async (ctx: ProtocolContext): Promise<DepositedKey> => {
+    ensureDepositedKey: async (ctx: ProtocolContext): Promise<OperatorKey> => {
       const { operatorIds, keyIndices } = await csm0x02EnsureDepositedKeys(ctx, 1n);
       return { operatorId: operatorIds[0], keyIndex: keyIndices[0] };
     },
+    addUndepositedKey: (ctx: ProtocolContext) => csmAddUndepositedKey(ctx, "Community Staking 0x02"),
   },
   {
     contract: "pqRegistrationAdapterCM",
     moduleName: "curated-onchain-v2",
     sweepThreshold: 8192,
-    ensureDepositedKey: async (ctx: ProtocolContext): Promise<DepositedKey> => {
+    ensureDepositedKey: async (ctx: ProtocolContext): Promise<OperatorKey> => {
       const { operatorId, keyIndices } = await cmv2EnsureDepositedOperatorKeys(ctx, 1n);
+      return { operatorId, keyIndex: keyIndices[0] };
+    },
+    addUndepositedKey: async (ctx: ProtocolContext): Promise<OperatorKey> => {
+      const { operatorId, keyIndices } = await cmv2CreateOperatorWithKeys(ctx, {
+        name: "pq-undeposited-key",
+        keysCount: 1n,
+      });
       return { operatorId, keyIndex: keyIndices[0] };
     },
   },
