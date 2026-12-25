@@ -169,11 +169,11 @@ describe("PQRegistrationAdapter.sol", () => {
   });
 
   context("deposited keys", () => {
-    it("Reverts if a later key is not deposited", async () => {
-      for (const keyIndex of [DEPOSITED, DEPOSITED + 1]) {
-        await expect(register([unsigned(0), unsigned(keyIndex)]))
+    it("Reverts if the only key or a later key is not deposited", async () => {
+      for (const keyIndices of [[DEPOSITED], [0, DEPOSITED], [0, DEPOSITED + 1]]) {
+        await expect(register(keyIndices.map(unsigned)))
           .to.be.revertedWithCustomError(adapter, "KeyNotDeposited")
-          .withArgs(OPERATOR, keyIndex);
+          .withArgs(OPERATOR, keyIndices.at(-1));
       }
     });
   });

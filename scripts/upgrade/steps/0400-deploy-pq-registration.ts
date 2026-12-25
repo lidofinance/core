@@ -44,6 +44,8 @@ export async function main() {
   await logScriptHeader("LIP-46 — Deploy PQ registration", deployer);
 
   const agentAddress = getAddress(Sk.appAgent, state);
+  const circuitBreakerAddress = getAddress(Sk.circuitBreaker, state);
+  const resealManagerAddress = getAddress(Sk.resealManager, state);
   const committee = parameters.consolidationMigrator.consolidationCommittee;
   if (!committee) throw new Error("consolidationMigrator.consolidationCommittee is not set in the upgrade parameters");
 
@@ -107,8 +109,11 @@ export async function main() {
   const grantRolesAndHandOver = async (
     contract: LoadedContract<PQRequestGateway | PQRegistrationAdapter | PQConsolidationAdapter>,
   ) => {
+    await makeTx(contract, "grantRole", [await contract.PAUSE_ROLE(), circuitBreakerAddress], { from: deployer });
     await makeTx(contract, "grantRole", [await contract.PAUSE_ROLE(), committee], { from: deployer });
+    await makeTx(contract, "grantRole", [await contract.PAUSE_ROLE(), resealManagerAddress], { from: deployer });
     await makeTx(contract, "grantRole", [await contract.RESUME_ROLE(), agentAddress], { from: deployer });
+    await makeTx(contract, "grantRole", [await contract.RESUME_ROLE(), resealManagerAddress], { from: deployer });
     await makeTx(contract, "grantRole", [DEFAULT_ADMIN_ROLE, agentAddress], { from: deployer });
     await makeTx(contract, "renounceRole", [DEFAULT_ADMIN_ROLE, deployer], { from: deployer });
   };

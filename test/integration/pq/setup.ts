@@ -1,3 +1,4 @@
+import { expect } from "chai";
 import { concat, hexlify, id, randomBytes } from "ethers";
 import { ethers } from "hardhat";
 
@@ -107,6 +108,16 @@ export const signRegistration = async (blsPubkey: string) => {
   // Signing blocks the event loop: let the HTTP client notice the sockets that the node closed meanwhile
   await new Promise((resolve) => setTimeout(resolve, 100));
   return { pqData: concat([xmssPubkey, hexlify(randomBytes(40))]), signature };
+};
+
+// Scratch deployments have no Curated Module Committee, the Agent stands in for it
+export const getCommittee = async (ctx: ProtocolContext): Promise<string> => {
+  if (ctx.isScratch) return (await ctx.getSigner("agent")).address;
+
+  const { consolidationMigrator } = ctx.contracts;
+  const members = await consolidationMigrator.getRoleMembers(await consolidationMigrator.DISALLOW_PAIR_ROLE());
+  expect(members, "DISALLOW_PAIR_ROLE holders of ConsolidationMigrator").to.have.lengthOf(1);
+  return members[0];
 };
 
 export const getRoleSigner = async (

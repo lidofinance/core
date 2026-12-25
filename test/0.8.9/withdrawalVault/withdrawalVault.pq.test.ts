@@ -203,16 +203,26 @@ describe("WithdrawalVault.sol: PQ requests", () => {
     });
 
     it("Reverts if the PQ material is not 80 bytes", async () => {
+      const first = await getSignedRegistration(0);
+
       for (const pqData of [bytes(78), bytes(81)]) {
         await expect(register([{ ...dummy(), pqData }], [32]))
+          .to.be.revertedWithCustomError(vault, "InvalidPQDataLength")
+          .withArgs(pqData);
+        await expect(register([first, { ...dummy(), pqData }], [32, 32]))
           .to.be.revertedWithCustomError(vault, "InvalidPQDataLength")
           .withArgs(pqData);
       }
     });
 
     it("Reverts if the signature is not 2264 bytes", async () => {
+      const first = await getSignedRegistration(0);
+
       for (const signature of [bytes(2263), bytes(2265)]) {
         await expect(register([{ ...dummy(), signature }], [32]))
+          .to.be.revertedWithCustomError(vault, "InvalidPQSignatureLength")
+          .withArgs(signature);
+        await expect(register([first, { ...dummy(), signature }], [32, 32]))
           .to.be.revertedWithCustomError(vault, "InvalidPQSignatureLength")
           .withArgs(signature);
       }

@@ -1,12 +1,12 @@
 import { expect } from "chai";
 import { ZeroHash } from "ethers";
 
-import { EIP7002_ADDRESS, EIP7251_ADDRESS, EIP8483_ADDRESS, toBool } from "lib";
+import { EIP7002_ADDRESS, EIP7251_ADDRESS, EIP8483_ADDRESS, getAddress, readNetworkState, Sk, toBool } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 
 import { Snapshot } from "test/suite";
 
-import { PQ_REGISTRATION_ADAPTERS } from "./setup";
+import { getCommittee, PQ_REGISTRATION_ADAPTERS } from "./setup";
 
 describe("Integration: PQ registration deployment", () => {
   let ctx: ProtocolContext;
@@ -73,15 +73,13 @@ describe("Integration: PQ registration deployment", () => {
 
   it("gives every role to exactly its holders", async () => {
     const gateway = ctx.contracts.pqRequestGateway!;
-    const { consolidationMigrator, pqConsolidationAdapter } = ctx.contracts;
+    const { pqConsolidationAdapter } = ctx.contracts;
     const agent = (await ctx.getSigner("agent")).address;
-    // Scratch deployments have no Curated Module Committee, the Agent stands in for it
-    let committee = agent;
-    if (!ctx.isScratch) {
-      const members = await consolidationMigrator.getRoleMembers(await consolidationMigrator.DISALLOW_PAIR_ROLE());
-      expect(members, "DISALLOW_PAIR_ROLE holders of ConsolidationMigrator").to.have.lengthOf(1);
-      committee = members[0];
-    }
+    const committee = await getCommittee(ctx);
+    const state = readNetworkState();
+    const circuitBreaker = getAddress(Sk.circuitBreaker, state);
+    // Scratch deployments have no ResealManager
+    const resealManagers = ctx.isScratch ? [] : [getAddress(Sk.resealManager, state)];
     const registrationAdapters = PQ_REGISTRATION_ADAPTERS.flatMap(({ contract }) => ctx.contracts[contract] ?? []);
     const consolidationAdapters = pqConsolidationAdapter ? [pqConsolidationAdapter] : [];
 
@@ -94,8 +92,8 @@ describe("Integration: PQ registration deployment", () => {
 
     for (const contract of [gateway, ...registrationAdapters, ...consolidationAdapters]) {
       await expectHolders(contract, ZeroHash, [agent]);
-      await expectHolders(contract, await contract.PAUSE_ROLE(), [committee]);
-      await expectHolders(contract, await contract.RESUME_ROLE(), [agent]);
+      await expectHolders(contract, await contract.PAUSE_ROLE(), [circuitBreaker, committee, ...resealManagers]);
+      await expectHolders(contract, await contract.RESUME_ROLE(), [agent, ...resealManagers]);
     }
     await expectHolders(gateway, await gateway.ADD_PQ_REGISTRATION_REQUEST_ROLE(), addresses(registrationAdapters));
     await expectHolders(gateway, await gateway.ADD_PQ_CONSOLIDATION_REQUEST_ROLE(), addresses(consolidationAdapters));

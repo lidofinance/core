@@ -1,10 +1,12 @@
 import { ethers } from "hardhat";
 
-import { PQConsolidationAdapter, PQRegistrationAdapter, PQRequestGateway } from "typechain-types";
+import { ICircuitBreaker, PQConsolidationAdapter, PQRegistrationAdapter, PQRequestGateway } from "typechain-types";
 
+import { impersonate } from "lib/account";
 import { loadContract, LoadedContract } from "lib/contract";
 import { deployWithoutProxy, makeTx } from "lib/deploy";
 import { readNetworkState, Sk } from "lib/state-file";
+import { ether } from "lib/units";
 
 const PQ_REGISTRATION_ADAPTERS = [
   { adapterKey: Sk.pqRegistrationAdapterCSM, moduleKey: Sk.sm_CSM, sweepThreshold: 32 },
@@ -19,11 +21,23 @@ export async function main() {
   const agent = state[Sk.appAgent].proxy.address;
   const gateway = await loadContract<PQRequestGateway>("PQRequestGateway", state[Sk.pqRequestGateway].address);
 
+  const circuitBreakerAddress = state[Sk.circuitBreaker]?.address;
+  const circuitBreaker = circuitBreakerAddress
+    ? await loadContract<ICircuitBreaker>(
+        "ICircuitBreaker",
+        circuitBreakerAddress,
+        await impersonate(agent, ether("1")),
+      )
+    : undefined;
+
   const grantPauseRoles = async (
     contract: LoadedContract<PQRequestGateway | PQRegistrationAdapter | PQConsolidationAdapter>,
   ) => {
     await makeTx(contract, "grantRole", [await contract.PAUSE_ROLE(), agent], { from: deployer });
     await makeTx(contract, "grantRole", [await contract.RESUME_ROLE(), agent], { from: deployer });
+    if (!circuitBreaker) return;
+    await makeTx(contract, "grantRole", [await contract.PAUSE_ROLE(), circuitBreaker.address], { from: deployer });
+    await makeTx(circuitBreaker, "registerPauser", [contract.address, agent], { from: agent });
   };
 
   await grantPauseRoles(gateway);

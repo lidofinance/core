@@ -347,9 +347,9 @@ describe("WithdrawalVault.sol", () => {
     it("Should get fee from the EIP 7002 contract", async function () {
       await withdrawalsPredeployed.mock__setFee(333n);
       expect(
-        (await vault.getWithdrawalRequestFee()) == 333n,
+        await vault.getWithdrawalRequestFee(),
         "withdrawal request should use fee from the EIP 7002 contract",
-      );
+      ).to.equal(333n);
     });
 
     it("Should revert if fee read fails", async function () {
@@ -701,9 +701,9 @@ describe("WithdrawalVault.sol", () => {
     it("Should get fee from the EIP-7251 contract", async function () {
       await consolidationPredeployed.mock__setFee(333n);
       expect(
-        (await vault.getConsolidationRequestFee()) == 333n,
+        await vault.getConsolidationRequestFee(),
         "consolidation request should use fee from the EIP-7251 contract",
-      );
+      ).to.equal(333n);
     });
 
     it("Should revert if fee read fails", async function () {
