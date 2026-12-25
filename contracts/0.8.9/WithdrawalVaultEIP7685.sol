@@ -12,15 +12,24 @@ pragma solidity 0.8.9;
  * @dev Implements support for the following request types:
  *      - EIP-7002: Withdrawal requests
  *      - EIP-7251: Consolidation requests
+ *      - EIP-8483: PQ registration and fork-consolidation requests
  */
 abstract contract WithdrawalVaultEIP7685 {
     address public immutable WITHDRAWAL_REQUEST;
     address public immutable CONSOLIDATION_REQUEST;
+    address public immutable PQ_REGISTRATION_REQUEST;
 
     uint256 internal constant PUBLIC_KEY_LENGTH = 48;
+    uint256 internal constant PQ_DATA_LENGTH = 80;
+    uint256 internal constant PQ_SIGNATURE_LENGTH = 2264;
+    // The migration fork ignores a sweep threshold outside this range, in ETH
+    uint256 internal constant MIN_SWEEP_THRESHOLD = 32;
+    uint256 internal constant MAX_SWEEP_THRESHOLD = 8192;
 
     event WithdrawalRequestAdded(bytes request);
     event ConsolidationRequestAdded(bytes request);
+    event PQRegistrationRequestAdded(bytes request);
+    event PQConsolidationRequestAdded(bytes request);
 
     error ZeroAddress();
     error ZeroArgument(string name);
@@ -30,13 +39,19 @@ abstract contract WithdrawalVaultEIP7685 {
     error IncorrectFee(uint256 requiredFee, uint256 providedFee);
     error RequestAdditionFailed(bytes callData);
     error InvalidPublicKeyLength(bytes pubkey);
+    error SourceEqualsTarget(bytes pubkey);
+    error InvalidPQDataLength(bytes pqData);
+    error InvalidPQSignatureLength(bytes signature);
+    error InvalidSweepThreshold(uint16 sweepThreshold);
 
-    constructor(address _withdrawalRequest, address _consolidationRequest) {
+    constructor(address _withdrawalRequest, address _consolidationRequest, address _pqRegistrationRequest) {
         _onlyNonZeroAddress(_withdrawalRequest);
         _onlyNonZeroAddress(_consolidationRequest);
+        _onlyNonZeroAddress(_pqRegistrationRequest);
 
         WITHDRAWAL_REQUEST = _withdrawalRequest;
         CONSOLIDATION_REQUEST = _consolidationRequest;
+        PQ_REGISTRATION_REQUEST = _pqRegistrationRequest;
     }
 
     function _addWithdrawalRequests(bytes[] calldata pubkeys, uint64[] calldata amounts) internal {
@@ -69,6 +84,46 @@ abstract contract WithdrawalVaultEIP7685 {
             _validatePublicKey(sourcePubkeys[i]);
             _validatePublicKey(targetPubkeys[i]);
             _callAddConsolidationRequest(sourcePubkeys[i], targetPubkeys[i], fee);
+        }
+    }
+
+    function _addPQRegistrationRequests(
+        bytes[] calldata blsPubkeys,
+        bytes[] calldata pqData,
+        uint16[] calldata sweepThresholds,
+        bytes[] calldata signatures
+    ) internal {
+        uint256 requestsCount = blsPubkeys.length;
+        if (requestsCount == 0) revert ZeroArgument("blsPubkeys");
+        if (requestsCount != pqData.length) revert ArraysLengthMismatch(requestsCount, pqData.length);
+        if (requestsCount != sweepThresholds.length) revert ArraysLengthMismatch(requestsCount, sweepThresholds.length);
+        if (requestsCount != signatures.length) revert ArraysLengthMismatch(requestsCount, signatures.length);
+
+        for (uint256 i = 0; i < requestsCount; ++i) {
+            _validatePublicKey(blsPubkeys[i]);
+            if (pqData[i].length != PQ_DATA_LENGTH) revert InvalidPQDataLength(pqData[i]);
+            if (sweepThresholds[i] < MIN_SWEEP_THRESHOLD || sweepThresholds[i] > MAX_SWEEP_THRESHOLD) {
+                revert InvalidSweepThreshold(sweepThresholds[i]);
+            }
+            if (signatures[i].length != PQ_SIGNATURE_LENGTH) revert InvalidPQSignatureLength(signatures[i]);
+            _callAddPQRegistrationRequest(blsPubkeys[i], pqData[i], sweepThresholds[i], signatures[i]);
+        }
+    }
+
+    function _addPQConsolidationRequests(
+        bytes[] calldata sourceBLSPubkeys,
+        bytes[] calldata targetBLSPubkeys
+    ) internal {
+        uint256 requestsCount = sourceBLSPubkeys.length;
+        if (requestsCount == 0) revert ZeroArgument("sourceBLSPubkeys");
+        if (requestsCount != targetBLSPubkeys.length)
+            revert ArraysLengthMismatch(requestsCount, targetBLSPubkeys.length);
+
+        for (uint256 i = 0; i < requestsCount; ++i) {
+            _validatePublicKey(sourceBLSPubkeys[i]);
+            _validatePublicKey(targetBLSPubkeys[i]);
+            if (keccak256(sourceBLSPubkeys[i]) == keccak256(targetBLSPubkeys[i])) revert SourceEqualsTarget(sourceBLSPubkeys[i]);
+            _callAddPQConsolidationRequest(sourceBLSPubkeys[i], targetBLSPubkeys[i]);
         }
     }
 
@@ -118,6 +173,34 @@ abstract contract WithdrawalVaultEIP7685 {
         }
 
         emit ConsolidationRequestAdded(request);
+    }
+
+    function _callAddPQRegistrationRequest(
+        bytes calldata blsPubkey,
+        bytes calldata pqData,
+        uint16 sweepThreshold,
+        bytes calldata signature
+    ) internal {
+        bytes memory request = abi.encodePacked(blsPubkey, pqData, sweepThreshold, signature);
+        _callPQRequest(request);
+
+        emit PQRegistrationRequestAdded(request);
+    }
+
+    function _callAddPQConsolidationRequest(bytes calldata sourceBLSPubkey, bytes calldata targetBLSPubkey) internal {
+        bytes memory request = abi.encodePacked(sourceBLSPubkey, bytes32(0), targetBLSPubkey);
+        _callPQRequest(request);
+
+        emit PQConsolidationRequestAdded(request);
+    }
+
+    function _callPQRequest(bytes memory request) internal {
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success,) = PQ_REGISTRATION_REQUEST.call(request);
+        // A call to an address without code succeeds, so the request would be silently lost.
+        if (!success || PQ_REGISTRATION_REQUEST.code.length == 0) {
+            revert RequestAdditionFailed(request);
+        }
     }
 
     function _requireExactFee(uint256 requiredFee) internal view {

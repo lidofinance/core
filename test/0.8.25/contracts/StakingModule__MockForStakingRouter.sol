@@ -88,6 +88,10 @@ contract StakingModule__MockForStakingRouter is IStakingModule {
         depositableValidatorsCount = nodeOperatorNodeOperatorDepositableValidatorsCount__mocked;
     }
 
+    function getSigningKeys(uint256, uint256, uint256) external pure returns (bytes memory) {
+        return "";
+    }
+
     function mock__getNodeOperatorSummary(
         uint256 targetLimitMode,
         uint256 targetValidatorsCount,

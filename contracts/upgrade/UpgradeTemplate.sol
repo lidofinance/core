@@ -139,9 +139,9 @@ contract UpgradeTemplate is IUpgradeTemplate {
             agent
         );
 
-        // These two are redeployed only because they hold the gateway in an immutable, so that
-        // immutable is the one thing worth checking. It lives in the implementation bytecode and
-        // reads straight off the implementation address, before any proxy is touched.
+        // These two hold the gateway in an immutable, and it has to be the new one. It lives in the
+        // implementation bytecode and reads straight off the implementation address, before any
+        // proxy is touched.
         _assertAddress(
             "new-bus-impl-gateway",
             IConsolidationBus(config.NEW_CONSOLIDATION_BUS_IMPL()).getConsolidationGateway(),

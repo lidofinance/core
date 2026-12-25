@@ -20,6 +20,7 @@ import {
 } from "lib/deploy";
 import { EIP7002_ADDRESS } from "lib/eips/eip7002";
 import { EIP7251_ADDRESS } from "lib/eips/eip7251";
+import { EIP8483_ADDRESS } from "lib/eips/eip8483";
 import { log } from "lib/log";
 import { readNetworkState, Sk, updateObjectInState } from "lib/state-file";
 import { en0x } from "lib/string";
@@ -515,16 +516,28 @@ export async function main() {
   // Deploy WithdrawalVault
   //
 
+  const pqRequestGateway = await deployWithoutProxy(Sk.pqRequestGateway, "PQRequestGateway", deployer, [
+    admin,
+    locator.address,
+  ]);
+
   const withdrawalVaultImpl = await deployImplementation(Sk.withdrawalVault, "WithdrawalVault", deployer, [
     lidoAddress,
     treasuryAddress,
     triggerableWithdrawalsGateway.address,
     consolidationGateway.address,
+    pqRequestGateway.address,
     EIP7002_ADDRESS,
     EIP7251_ADDRESS,
+    EIP8483_ADDRESS,
   ]);
 
-  await makeTx(withdrawalsManagerProxy, "proxy_upgradeTo", [withdrawalVaultImpl.address, "0x"], { from: deployer });
+  await makeTx(
+    withdrawalsManagerProxy,
+    "proxy_upgradeTo",
+    [withdrawalVaultImpl.address, await encodeFunctionCall("WithdrawalVault", "initialize", [])],
+    { from: deployer },
+  );
 
   //
   // Deploy Burner

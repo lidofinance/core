@@ -31,17 +31,23 @@ function nonZeroAddress(value: string | undefined, field: string): string {
   return value;
 }
 
+export async function skip(): Promise<boolean> {
+  const state = readNetworkState();
+  const locator = await loadContract<LidoLocator>("LidoLocator", getAddress(Sk.lidoLocator, state));
+  return (await locator.consolidationGateway()) === getAddress(Sk.consolidationGateway, state);
+}
+
 /**
  * Deploys `UpgradeTemplate` (which builds `UpgradeConfig` in its constructor) and the
  * `UpgradeVoteScript` omnibus on top of it.
  *
  * @dev The outgoing verifier, consolidation gateway and locator implementation are read from the
- *      live locator, not from the state file: `0400` has already overwritten those entries with the
- *      incoming addresses. The locator proxy is still untouched at this point, so it answers with
- *      the addresses the vote is about to replace.
+ *      live locator, not from the state file: `0400-deploy-gloas-contracts` has already overwritten
+ *      those entries with the incoming addresses. The locator proxy is still untouched at this point,
+ *      so it answers with the addresses the vote is about to replace.
  *
- * @dev No `skip()`, for the same reason as in `0400`: `Sk.upgradeTemplate` and `Sk.upgradeVoteScript`
- *      still hold the enacted SRv3 artifacts, so the check would skip this step. Following the EDF
+ * @dev `skip()` asks the live locator, not `Sk.upgradeTemplate` or `Sk.upgradeVoteScript`: before
+ *      this step they hold the enacted artifacts of the previous release. Following the EDF
  *      precedent, those keys are overwritten by each release.
  */
 export async function main() {

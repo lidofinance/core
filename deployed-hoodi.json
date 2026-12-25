@@ -959,6 +959,13 @@
       "sealingCommittee": "0x4AF43Ee34a6fcD1fEcA1e1F832124C763561dA53"
     }
   },
+  "sm:CSM0x02": {
+    "proxy": {
+      "address": "0xbb7dd81FAC80f3Effa10eA8b973c15AE65a4CAf9",
+      "contract": "external:staking-modules/src/CSModule.sol:CSModule",
+      "constructorArgs": []
+    }
+  },
   "srLib": {
     "contract": "contracts/0.8.25/sr/SRLib.sol",
     "address": "0x7c178B9B797C6ea6776A784C22A0f95a79385c9b",
