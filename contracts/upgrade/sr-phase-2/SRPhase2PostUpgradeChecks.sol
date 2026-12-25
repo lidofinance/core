@@ -12,12 +12,6 @@ import {IOssifiableProxy} from "contracts/common/interfaces/IOssifiableProxy.sol
 import {SRPhase2UpgradeChecksBase} from "./SRPhase2UpgradeChecksBase.sol";
 import {SRPhase2UpgradeConfig} from "./SRPhase2UpgradeConfig.sol";
 import {
-    ACTIVE_REBALANCING_ENABLED,
-    ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS,
-    ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT,
-    ACTIVE_REBALANCING_MODULE_EXCESS_BP,
-    ACTIVE_REBALANCING_OPERATOR_EXCESS_BP,
-    ACTIVE_REBALANCING_RATE_LIMIT,
     EXIT_ITERATION_CHUNK,
     GatewayConsumerLimits,
     IAccountingOracle,
@@ -28,8 +22,7 @@ import {
     IStakingRouter,
     ITriggerableWithdrawalsGateway,
     IWithdrawalsManagerProxy,
-    IWithdrawalsOracle,
-    OracleDaemonConfigValues
+    IWithdrawalsOracle
 } from "./SRPhase2UpgradeTypes.sol";
 
 /// @title SRPhase2PostUpgradeChecks
@@ -173,40 +166,14 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
             }
         }
 
-        // --- OracleDaemonConfig: the new keys hold the configured values ---
-        // No pre-check of the keys: setting a present key reverts. The role keeps any other live holder.
-        IOracleDaemonConfig daemonConfig = IOracleDaemonConfig(config.ORACLE_DAEMON_CONFIG());
-        OracleDaemonConfigValues memory daemonConfigValues = config.getOracleDaemonConfigValues();
-        _assertDaemonConfigValue(daemonConfig, EXIT_ITERATION_CHUNK, daemonConfigValues.exitIterationChunk);
-        _assertDaemonConfigValue(daemonConfig, ACTIVE_REBALANCING_ENABLED, daemonConfigValues.activeRebalancingEnabled);
-        _assertDaemonConfigValue(daemonConfig, ACTIVE_REBALANCING_RATE_LIMIT, daemonConfigValues.activeRebalancingRateLimit);
+        // --- OracleDaemonConfig: the new key holds the configured value ---
+        // No pre-check of the key: setting a present key reverts. The role keeps any other live holder.
+        address daemonConfig = config.ORACLE_DAEMON_CONFIG();
         _assertDaemonConfigValue(
-            daemonConfig, ACTIVE_REBALANCING_OPERATOR_EXCESS_BP, daemonConfigValues.activeRebalancingOperatorExcessBp
+            IOracleDaemonConfig(daemonConfig), EXIT_ITERATION_CHUNK, config.getExitIterationChunk()
         );
-        _assertDaemonConfigValue(
-            daemonConfig, ACTIVE_REBALANCING_MODULE_EXCESS_BP, daemonConfigValues.activeRebalancingModuleExcessBp
-        );
-        _assertDaemonConfigValue(
-            daemonConfig, ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS, daemonConfigValues.activeRebalancingGracePeriodEpochs
-        );
-        _assertDaemonConfigValue(
-            daemonConfig, ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT, daemonConfigValues.activeRebalancingMaxEthInTransit
-        );
-        // The CMC updates the keys only through the manager (LIP-38), so neither the CMC, the Agent nor the
-        // EVMScriptExecutor holds the role.
-        IAccessControlEnumerable daemonConfigAcl = IAccessControlEnumerable(address(daemonConfig));
-        address rebalancingManager = config.ACTIVE_REBALANCING_CONFIG_MANAGER();
-        if (daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, agent)) revert InvalidFlag("daemon-config-agent", agent);
-        if (!daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, rebalancingManager)) {
-            revert InvalidFlag("daemon-config-ar-manager", rebalancingManager);
-        }
-        address evmScriptExecutor = config.EASY_TRACK_EVM_SCRIPT_EXECUTOR();
-        if (daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, evmScriptExecutor)) {
-            revert InvalidFlag("daemon-config-executor", evmScriptExecutor);
-        }
-        address curatedModuleCommittee = config.CURATED_MODULE_COMMITTEE();
-        if (daemonConfigAcl.hasRole(CONFIG_MANAGER_ROLE, curatedModuleCommittee)) {
-            revert InvalidFlag("daemon-config-cmc", curatedModuleCommittee);
+        if (IAccessControlEnumerable(daemonConfig).hasRole(CONFIG_MANAGER_ROLE, agent)) {
+            revert InvalidFlag("daemon-config-agent", agent);
         }
 
         // --- New gateway ---

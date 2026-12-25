@@ -5,15 +5,13 @@ pragma solidity 0.8.25;
 
 import {
     GatewayConsumerLimits,
-    IActiveRebalancingConfigManager,
-    OracleDaemonConfigValues,
     SRPhase2UpgradeParameters
 } from "./SRPhase2UpgradeTypes.sol";
 
 /// @title SRPhase2UpgradeConfig
 /// @notice Immutable address book for the SR phase 2 (LIP-38) upgrade, validated once at deployment.
-/// @dev The gateway consumer limits are an array, the OracleDaemonConfig values are `bytes` and the rebalancing
-///      bounds are a struct; none can be `immutable`, so they live in storage. Nothing changes them after deployment.
+/// @dev The gateway consumer limits are an array and the OracleDaemonConfig value is `bytes`; neither can be
+///      `immutable`, so they live in storage. Nothing changes them after deployment.
 contract SRPhase2UpgradeConfig {
     error ZeroAddress(string field);
     error ZeroValue(string field);
@@ -103,11 +101,7 @@ contract SRPhase2UpgradeConfig {
     /// @notice The only staking module with partial withdrawals allowed after the vote
     uint256 public immutable CMV2_STAKING_MODULE_ID;
 
-    /// @notice Gets CONFIG_MANAGER_ROLE on the OracleDaemonConfig; the CMC updates the ACTIVE_REBALANCING_* keys only
-    ///         through it (LIP-38)
-    address public immutable ACTIVE_REBALANCING_CONFIG_MANAGER;
-    /// @notice The CM Committee multisig (CMC): the immutable manager of the ActiveRebalancingConfigManager and the
-    ///         operator of the ConsolidationController
+    /// @notice The CM Committee multisig (CMC): the operator of the ConsolidationController
     address public immutable CURATED_MODULE_COMMITTEE;
 
     /// @notice The bus the vote adds the ConsolidationController to as a publisher
@@ -118,8 +112,7 @@ contract SRPhase2UpgradeConfig {
     address public immutable CONSOLIDATION_MIGRATOR_CMV2;
 
     GatewayConsumerLimits[] internal _gatewayConsumers;
-    OracleDaemonConfigValues internal _oracleDaemonConfigValues;
-    IActiveRebalancingConfigManager.KeyBounds internal _activeRebalancingBounds;
+    bytes internal _exitIterationChunk;
 
     constructor(SRPhase2UpgradeParameters memory params) {
         if (params.chainId == 0) revert InvalidChainId(params.chainId);
@@ -202,11 +195,8 @@ contract SRPhase2UpgradeConfig {
         );
         MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH = params.maxBalanceWithdrawalRequestedPerReportInEth;
         CMV2_STAKING_MODULE_ID = _nonZeroUint(params.cmv2StakingModuleId, "cmv2StakingModuleId");
-        _oracleDaemonConfigValues = params.oracleDaemonConfigValues;
-        ACTIVE_REBALANCING_CONFIG_MANAGER =
-            _nonZero(params.activeRebalancingConfigManager, "activeRebalancingConfigManager");
+        _exitIterationChunk = params.exitIterationChunk;
         CURATED_MODULE_COMMITTEE = _nonZero(params.curatedModuleCommittee, "curatedModuleCommittee");
-        _activeRebalancingBounds = params.activeRebalancingBounds;
         CONSOLIDATION_BUS = _nonZero(params.consolidationBus, "consolidationBus");
         CONSOLIDATION_CONTROLLER = _nonZero(params.consolidationController, "consolidationController");
         CONSOLIDATION_MIGRATOR_CMV2 = _nonZero(params.consolidationMigratorCMv2, "consolidationMigratorCMv2");
@@ -230,14 +220,10 @@ contract SRPhase2UpgradeConfig {
         return _gatewayConsumers;
     }
 
-    /// @notice Values of the keys the vote adds to the OracleDaemonConfig; the config itself rejects an empty one.
-    function getOracleDaemonConfigValues() external view returns (OracleDaemonConfigValues memory) {
-        return _oracleDaemonConfigValues;
-    }
-
-    /// @notice Bounds the ActiveRebalancingConfigManager must carry; the manager itself rejects min > max.
-    function getActiveRebalancingBounds() external view returns (IActiveRebalancingConfigManager.KeyBounds memory) {
-        return _activeRebalancingBounds;
+    /// @notice Value of the EXIT_ITERATION_CHUNK key the vote adds to the OracleDaemonConfig; the OracleDaemonConfig
+    ///         itself rejects an empty one.
+    function getExitIterationChunk() external view returns (bytes memory) {
+        return _exitIterationChunk;
     }
 
     /// @dev The limit values are checked by the gateway itself when the vote sets them.

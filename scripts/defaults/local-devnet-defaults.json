@@ -137,39 +137,7 @@
       "PREDICTION_DURATION_IN_SLOTS": 50400,
       "FINALIZATION_MAX_NEGATIVE_REBASE_EPOCH_SHIFT": 1350,
       "EXIT_EVENTS_LOOKBACK_WINDOW_IN_SLOTS": 100800,
-      "EXIT_ITERATION_CHUNK": 32,
-      "ACTIVE_REBALANCING_ENABLED": 0,
-      "ACTIVE_REBALANCING_RATE_LIMIT": 0,
-      "ACTIVE_REBALANCING_OPERATOR_EXCESS_BP": 0,
-      "ACTIVE_REBALANCING_MODULE_EXCESS_BP": 0,
-      "ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS": 0,
-      "ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT": 0
-    }
-  },
-  "activeRebalancingConfigManager": {
-    "deployParameters": {
-      "bounds": {
-        "rateLimit": {
-          "min": 32,
-          "max": 11520
-        },
-        "operatorExcessBP": {
-          "min": 100,
-          "max": 5000
-        },
-        "moduleExcessBP": {
-          "min": 100,
-          "max": 5000
-        },
-        "gracePeriodEpochs": {
-          "min": 225,
-          "max": 6750
-        },
-        "maxEthInTransit": {
-          "min": 1500,
-          "max": 64000
-        }
-      }
+      "EXIT_ITERATION_CHUNK": 32
     }
   },
   "nodeOperatorsRegistry": {

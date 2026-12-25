@@ -202,31 +202,6 @@ sdvtSubmitExitRequestHashesFactory = "0xAa3D6A8B52447F272c1E8FAaA06EA06658bd95E2
 # The only staking module with partial withdrawals allowed after the vote (LIP-38); checked against the CMv2 ejector
 cmv2StakingModuleId = 5
 
-# Keys the vote adds to the OracleDaemonConfig (LIP-38). `set` rejects an empty value, so 0 is stored as one zero byte.
+# Key the vote adds to the OracleDaemonConfig (LIP-38)
 [srPhase2UpgradeVoteScript.oracleDaemonConfig]
 EXIT_ITERATION_CHUNK = 32   # ETH, LIP-38 default
-# TODO: placeholders, LIP-38 has no initial values for the keys below. Set the real values once the oracle team and
-# the LIP authors fix them. With ACTIVE_REBALANCING_ENABLED = 0 Phase 3 is off, so the rate limit, the excess keys and
-# the max ETH in transit stay unused; the grace period also shapes the CMv2 target stake in Phase 1, so 0 there means no
-# grace period. The real max ETH in transit must be above the deposits reserve target, or Phase 3 never runs.
-ACTIVE_REBALANCING_ENABLED = 0               # 0 or 1
-ACTIVE_REBALANCING_RATE_LIMIT = 0            # ETH per report
-ACTIVE_REBALANCING_OPERATOR_EXCESS_BP = 0    # BP
-ACTIVE_REBALANCING_MODULE_EXCESS_BP = 0      # BP
-ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = 0   # epochs
-ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT = 0    # ETH
-
-# Holds CONFIG_MANAGER_ROLE on the OracleDaemonConfig after the vote: the CMC updates the six ACTIVE_REBALANCING_* keys
-# through it, each numeric value within the bounds below (LIP-38)
-[activeRebalancingConfigManager]
-committee = "0x84DffcfB232594975C608DE92544Ff239a24c9E9" # Curated Module Committee (CMC) multisig: the immutable manager
-
-# Inclusive bounds, fixed at deployment like the manager; changing either needs a new deployment and a DAO vote.
-# TODO: placeholders, LIP-38 does not fix the bound values yet. With min = max = 0 the CMC can only switch
-# ACTIVE_REBALANCING_ENABLED. Set the real bounds once the LIP authors fix them.
-[activeRebalancingConfigManager.bounds]
-rateLimit = { min = 0, max = 0 }          # ETH per report
-operatorExcessBP = { min = 0, max = 0 }   # BP
-moduleExcessBP = { min = 0, max = 0 }     # BP
-gracePeriodEpochs = { min = 0, max = 0 }  # epochs
-maxEthInTransit = { min = 0, max = 0 }    # ETH

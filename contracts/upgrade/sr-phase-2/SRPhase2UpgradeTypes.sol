@@ -7,14 +7,8 @@ pragma solidity 0.8.25;
 
 import {ModuleStateConfig, StakingModule} from "contracts/0.8.25/sr/SRTypes.sol";
 
-// OracleDaemonConfig keys the vote adds (LIP-38)
+// OracleDaemonConfig key the vote adds (LIP-38)
 string constant EXIT_ITERATION_CHUNK = "EXIT_ITERATION_CHUNK";
-string constant ACTIVE_REBALANCING_ENABLED = "ACTIVE_REBALANCING_ENABLED";
-string constant ACTIVE_REBALANCING_RATE_LIMIT = "ACTIVE_REBALANCING_RATE_LIMIT";
-string constant ACTIVE_REBALANCING_OPERATOR_EXCESS_BP = "ACTIVE_REBALANCING_OPERATOR_EXCESS_BP";
-string constant ACTIVE_REBALANCING_MODULE_EXCESS_BP = "ACTIVE_REBALANCING_MODULE_EXCESS_BP";
-string constant ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS = "ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS";
-string constant ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT = "ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT";
 
 /// @notice Every address the SR phase 2 (LIP-38) upgrade touches.
 /// @dev `old*` entries are the live contracts the vote replaces; `new*` entries and the bus are deployed by
@@ -84,33 +78,16 @@ struct SRPhase2UpgradeParameters {
     uint256 cmv2StakingModuleId;
     // sanity limit of the new checker, in whole ETH; LIP-38 makes it equal to the bus PWR maxLimit
     uint256 maxBalanceWithdrawalRequestedPerReportInEth;
-    // values of the keys the vote adds to the OracleDaemonConfig
-    OracleDaemonConfigValues oracleDaemonConfigValues;
-    // the only CONFIG_MANAGER_ROLE holder the vote adds: the CMC updates the ACTIVE_REBALANCING_* keys through it
-    address activeRebalancingConfigManager;
-    // the CM Committee multisig (CMC): the immutable manager of the ActiveRebalancingConfigManager and the operator
-    // of the ConsolidationController
+    // value of the EXIT_ITERATION_CHUNK key the vote adds to the OracleDaemonConfig
+    bytes exitIterationChunk;
+    // the CM Committee multisig (CMC): the operator of the ConsolidationController
     address curatedModuleCommittee;
-    // bounds the manager must carry, checked before the vote
-    IActiveRebalancingConfigManager.KeyBounds activeRebalancingBounds;
     // intra-module consolidations for CMv2 (LIP-42): the vote makes the controller a publisher on the bus
     // and grants the CMC its operator roles
     address consolidationBus;
     address consolidationController;
     // the CMv2 to CMv2 migrator the controller replaces: the vote revokes its publisher role on the bus
     address consolidationMigratorCMv2;
-}
-
-/// @notice Encoded values of the new OracleDaemonConfig keys, one field per key.
-/// @dev `OracleDaemonConfig.set` rejects an empty value, so a false or a zero is one zero byte.
-struct OracleDaemonConfigValues {
-    bytes exitIterationChunk;
-    bytes activeRebalancingEnabled;
-    bytes activeRebalancingRateLimit;
-    bytes activeRebalancingOperatorExcessBp;
-    bytes activeRebalancingModuleExcessBp;
-    bytes activeRebalancingGracePeriodEpochs;
-    bytes activeRebalancingMaxEthInTransit;
 }
 
 /// @notice Limits the vote sets for one consumer of the new TriggerableWithdrawalsGateway (LIP-38 "Initial limits").
@@ -331,28 +308,6 @@ interface IOracleDaemonConfig {
     function set(string calldata _key, bytes calldata _value) external;
 
     function get(string calldata _key) external view returns (bytes memory);
-}
-
-/// @dev Mirrors `contracts/0.8.25/ActiveRebalancingConfigManager.sol`.
-interface IActiveRebalancingConfigManager {
-    struct Bounds {
-        uint256 min;
-        uint256 max;
-    }
-
-    struct KeyBounds {
-        Bounds rateLimit;
-        Bounds operatorExcessBP;
-        Bounds moduleExcessBP;
-        Bounds gracePeriodEpochs;
-        Bounds maxEthInTransit;
-    }
-
-    function MANAGER() external view returns (address);
-
-    function ORACLE_DAEMON_CONFIG() external view returns (address);
-
-    function getBounds() external view returns (KeyBounds memory);
 }
 
 /// @dev ConsolidationController getters the pre-upgrade checks read.

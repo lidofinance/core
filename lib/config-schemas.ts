@@ -259,40 +259,9 @@ const UpgradeVoteScriptSchema = z.object({
   enabledDaySpanEnd: NonNegativeIntSchema.optional(),
 });
 
-// Keys LIP-38 adds to the OracleDaemonConfig; ACTIVE_REBALANCING_ENABLED is 0 or 1
+// Key LIP-38 adds to the OracleDaemonConfig
 const LIP38OracleDaemonConfigSchema = z.object({
   EXIT_ITERATION_CHUNK: PositiveIntSchema,
-  ACTIVE_REBALANCING_ENABLED: z.number().int().min(0).max(1),
-  ACTIVE_REBALANCING_RATE_LIMIT: NonNegativeIntSchema,
-  ACTIVE_REBALANCING_OPERATOR_EXCESS_BP: NonNegativeIntSchema,
-  ACTIVE_REBALANCING_MODULE_EXCESS_BP: NonNegativeIntSchema,
-  ACTIVE_REBALANCING_GRACE_PERIOD_EPOCHS: NonNegativeIntSchema,
-  ACTIVE_REBALANCING_MAX_ETH_IN_TRANSIT: NonNegativeIntSchema,
-});
-
-// Inclusive bounds of one ACTIVE_REBALANCING_* key
-const ActiveRebalancingBoundsSchema = z
-  .object({ min: NonNegativeIntSchema, max: NonNegativeIntSchema })
-  .refine(({ min, max }) => min <= max, { message: "min must not exceed max" });
-
-// ActiveRebalancingConfigManager: the bounds within which the CMC updates the ACTIVE_REBALANCING_* keys (LIP-38)
-const ActiveRebalancingConfigManagerBoundsSchema = z.object({
-  rateLimit: ActiveRebalancingBoundsSchema,
-  operatorExcessBP: ActiveRebalancingBoundsSchema,
-  moduleExcessBP: ActiveRebalancingBoundsSchema,
-  gracePeriodEpochs: ActiveRebalancingBoundsSchema,
-  maxEthInTransit: ActiveRebalancingBoundsSchema,
-});
-
-// Scratch: no CMC exists, so the Agent is the immutable manager unless a committee is given
-const ActiveRebalancingConfigManagerSchema = z.object({
-  committee: EthereumAddressSchema.optional(),
-  bounds: ActiveRebalancingConfigManagerBoundsSchema,
-});
-
-// Upgrade: the CMC multisig is the immutable manager
-const ActiveRebalancingConfigManagerUpgradeSchema = ActiveRebalancingConfigManagerSchema.extend({
-  committee: NonZeroEthereumAddressSchema,
 });
 
 // SR phase 2 (LIP-38) vote script params: also removes the Easy Track factories of the exit request hash delivery
@@ -512,7 +481,6 @@ export const ScratchParametersSchema = z.object({
   depositSecurityModule: DepositSecurityModuleSchema,
   oracleReportSanityChecker: OracleReportSanityCheckerSchema,
   oracleDaemonConfig: OracleDaemonConfigSchema,
-  activeRebalancingConfigManager: ActiveRebalancingConfigManagerSchema,
   nodeOperatorsRegistry: StakingModuleSchema,
   simpleDvt: StakingModuleSchema,
   withdrawalQueueERC721: WithdrawalQueueERC721Schema,
@@ -558,7 +526,6 @@ export const UpgradeParametersSchema = z.object({
 
   upgradeVoteScript: UpgradeVoteScriptSchema,
   srPhase2UpgradeVoteScript: SRPhase2UpgradeVoteScriptSchema,
-  activeRebalancingConfigManager: ActiveRebalancingConfigManagerUpgradeSchema,
 
   // old and optional
   vaultHub: VaultHubSchema.optional(),
