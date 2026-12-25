@@ -7,7 +7,7 @@ import { PQConsolidationAdapter } from "typechain-types";
 
 import { ensureEIP8483PQRegistrationRequestContractPresent, readPQRegistrationRequests } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
-import { cmv2EnsureDepositedOperatorKeys, CMv2OperatorKeys } from "lib/protocol/helpers";
+import { cmv2CreateOperatorWithKeys, cmv2EnsureDepositedOperatorKeys, CMv2OperatorKeys } from "lib/protocol/helpers";
 import { LoadedContract } from "lib/protocol/types";
 
 import { Snapshot } from "test/suite";
@@ -62,5 +62,25 @@ describe("Integration: PQ consolidation adapter", () => {
       .and.to.emit(adapter, "PQConsolidationRequested")
       .withArgs(cmv2.operatorId, cmv2.keyIndices[1], cmv2.operatorId, cmv2.keyIndices[2]);
     expect(await readPQRegistrationRequests()).to.deep.equal([queuedRecord(0), queuedRecord(1)]);
+  });
+
+  it("reverts with KeyNotDeposited for a source or a target that is added but not deposited", async () => {
+    const undeposited = await cmv2CreateOperatorWithKeys(ctx, { name: "pq-undeposited-key", keysCount: 1n });
+    const undepositedSource = {
+      ...item(0),
+      sourceNodeOperatorId: undeposited.operatorId,
+      sourceKeyIndex: undeposited.keyIndices[0],
+    };
+    const undepositedTarget = {
+      ...item(0),
+      targetNodeOperatorId: undeposited.operatorId,
+      targetKeyIndex: undeposited.keyIndices[0],
+    };
+
+    for (const pqConsolidation of [undepositedSource, undepositedTarget]) {
+      await expect(adapter.connect(consolidator).registerPQConsolidations([pqConsolidation]))
+        .to.be.revertedWithCustomError(adapter, "KeyNotDeposited")
+        .withArgs(undeposited.operatorId, undeposited.keyIndices[0]);
+    }
   });
 });

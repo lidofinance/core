@@ -17,7 +17,13 @@ describe("Integration: PQ registration adapter", () => {
 
   before(async () => (ctx = await getProtocolContext()));
 
-  for (const { contract, moduleName, sweepThreshold, ensureDepositedKey } of PQ_REGISTRATION_ADAPTERS) {
+  for (const {
+    contract,
+    moduleName,
+    sweepThreshold,
+    ensureDepositedKey,
+    addUndepositedKey,
+  } of PQ_REGISTRATION_ADAPTERS) {
     describe(moduleName, () => {
       let adapter: LoadedContract<PQRegistrationAdapter>;
       let module: ReturnType<typeof getStakingModule>;
@@ -73,6 +79,28 @@ describe("Integration: PQ registration adapter", () => {
             sweepThreshold,
           },
         ]);
+      });
+
+      it("reverts with KeyNotDeposited for a key that is added but not deposited", async () => {
+        const undeposited = await addUndepositedKey(ctx);
+        const { totalDepositedValidators } = await module.getNodeOperatorSummary(undeposited.operatorId);
+        expect(undeposited.keyIndex).to.equal(totalDepositedValidators);
+
+        const undepositedPubkey = await module.getSigningKeys(undeposited.operatorId, undeposited.keyIndex, 1n);
+        const undepositedRegistration = {
+          keyIndex: undeposited.keyIndex,
+          ...(await signRegistration(undepositedPubkey)),
+        };
+        const undepositedOwner = await impersonate(
+          await module.getNodeOperatorOwner(undeposited.operatorId),
+          ether("100"),
+        );
+
+        await expect(
+          adapter.connect(undepositedOwner).registerPQMaterial(undeposited.operatorId, [undepositedRegistration]),
+        )
+          .to.be.revertedWithCustomError(adapter, "KeyNotDeposited")
+          .withArgs(undeposited.operatorId, undeposited.keyIndex);
       });
 
       it("reverts with NodeOperatorDoesNotExist for a node operator that does not exist", async () => {
