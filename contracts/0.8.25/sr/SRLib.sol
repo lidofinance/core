@@ -2,7 +2,6 @@
 pragma solidity 0.8.25;
 
 import {Math, SafeCast} from "@openzeppelin/contracts-v5.2/utils/math/Math.sol";
-import {StorageSlot} from "@openzeppelin/contracts-v5.2/utils/StorageSlot.sol";
 import {MinFirstAllocationStrategy} from "contracts/common/lib/MinFirstAllocationStrategy.sol";
 import {WithdrawalCredentials} from "contracts/common/lib/WithdrawalCredentials.sol";
 import {IStakingModule} from "contracts/common/interfaces/IStakingModule.sol";
@@ -12,11 +11,9 @@ import {
     ModuleState,
     StakingModuleConfig,
     StakingModuleStatus,
-    StakingModule,
     ModuleStateConfig,
     ModuleStateDeposits,
     ModuleStateAccounting,
-    ValidatorExitData,
     ValidatorsCountsCorrection,
     RouterStateAccounting
 } from "./SRTypes.sol";
@@ -28,153 +25,9 @@ import {ISRBase} from "./ISRBase.sol";
  */
 
 library SRLib {
-    using StorageSlot for bytes32;
     using WithdrawalCredentials for bytes32;
     using SRStorage for ModuleState;
     using SRStorage for uint256; // for module IDs
-
-    /// @dev Protocol-level constants, built once per tx from immutables
-    /// @dev Due to SRLib is external library, we can't access immutable variables here, so we pass them as parameters
-    struct Config {
-        uint256 maxEBType1;
-        uint256 maxEBType2;
-    }
-
-    struct ModuleParamsCache {
-        uint256 depositableCount;
-        uint256 activeCount;
-        uint16 shareLimit;
-        StakingModuleStatus status;
-        uint8 wcType;
-    }
-
-    /// @notice One-time migration from old storage layout to new RouterState struct.
-    /// @dev Storage slot positions are computed inline for migration-only use.
-    ///      After migration, this function can be removed.
-    function _migrateStorage(uint256 maxEBType1, uint256 expectedVersion) public {
-        if (SRStorage.getModulesCount() > 0) {
-            revert ISRBase.AlreadyMigrated();
-        }
-
-        // Old storage slot positions (computed inline for migration-only use)
-        bytes32 LIDO_POS = keccak256("lido.StakingRouter.lido");
-        bytes32 WITHDRAWAL_CREDENTIALS_POS = keccak256("lido.StakingRouter.withdrawalCredentials");
-        bytes32 STAKING_MODULES_COUNT_POS = keccak256("lido.StakingRouter.stakingModulesCount");
-        bytes32 LAST_STAKING_MODULE_ID_POS = keccak256("lido.StakingRouter.lastStakingModuleId");
-        bytes32 CONTRACT_VERSION_POS = keccak256("lido.Versioned.contractVersion");
-        bytes32 STAKING_MODULES_MAPPING_POS = keccak256("lido.StakingRouter.stakingModules");
-        bytes32 STAKING_MODULE_INDICES_POS = keccak256("lido.StakingRouter.stakingModuleIndicesOneBased");
-
-        uint256 actualVersion = CONTRACT_VERSION_POS.getUint256Slot().value;
-        if (actualVersion != expectedVersion) {
-            revert ISRBase.UnexpectedContractVersion(expectedVersion, actualVersion);
-        }
-
-        // cleanup old storage slots
-        delete LIDO_POS.getBytes32Slot().value;
-        delete CONTRACT_VERSION_POS.getBytes32Slot().value;
-
-        // migrate last staking module ID
-        SRStorage.getRouterState().lastModuleId = uint24(LAST_STAKING_MODULE_ID_POS.getUint256Slot().value);
-        delete LAST_STAKING_MODULE_ID_POS.getBytes32Slot().value;
-
-        // migrate WC
-        SRStorage.getRouterState().withdrawalCredentials = WITHDRAWAL_CREDENTIALS_POS.getBytes32Slot().value;
-        delete WITHDRAWAL_CREDENTIALS_POS.getBytes32Slot().value;
-
-        uint256 modulesCount = STAKING_MODULES_COUNT_POS.getUint256Slot().value;
-        delete STAKING_MODULES_COUNT_POS.getBytes32Slot().value;
-
-        // get old storage ref. for staking modules mapping
-        mapping(uint256 => StakingModule) storage oldStakingModules =
-            _getStorageStakingModulesMapping(STAKING_MODULES_MAPPING_POS);
-        // get old storage ref. for staking modules indices mapping
-        mapping(uint256 => uint256) storage oldStakingModuleIndices =
-            _getStorageStakingIndicesMapping(STAKING_MODULE_INDICES_POS);
-
-        uint64 totalValidatorsBalanceGwei;
-        StakingModule memory smOld;
-
-        for (uint256 i; i < modulesCount; ++i) {
-            smOld = oldStakingModules[i];
-
-            uint256 _moduleId = smOld.id;
-            // push module ID to EnumerableSet
-            SRStorage.addModuleId(_moduleId);
-
-            ModuleState storage moduleState = _moduleId.getModuleState();
-
-            // 1 SSTORE
-            moduleState.name = smOld.name;
-
-            // 1 SSTORE
-            moduleState.config = ModuleStateConfig({
-                moduleAddress: smOld.stakingModuleAddress,
-                moduleFee: smOld.stakingModuleFee,
-                treasuryFee: smOld.treasuryFee,
-                stakeShareLimit: smOld.stakeShareLimit,
-                priorityExitShareThreshold: smOld.priorityExitShareThreshold,
-                status: StakingModuleStatus(smOld.status),
-                withdrawalCredentialsType: WithdrawalCredentials.WC_TYPE_01
-            });
-
-            // 1 SSTORE
-            moduleState.deposits = ModuleStateDeposits({
-                lastDepositAt: smOld.lastDepositAt,
-                lastDepositBlock: SafeCast.toUint64(smOld.lastDepositBlock),
-                maxDepositsPerBlock: smOld.maxDepositsPerBlock,
-                minDepositBlockDistance: smOld.minDepositBlockDistance
-            });
-
-            /// @dev calculate module effective balance at the migration moment
-            (uint256 exitedValidatorsCount, uint256 depositedValidatorsCount,) =
-                _getStakingModuleSummary(IStakingModule(smOld.stakingModuleAddress));
-            // The module might not receive all exited validators data yet => we need to replacing
-            // the exitedValidatorsCount with the one that the staking router is aware of.
-            uint256 activeCount =
-                depositedValidatorsCount - Math.max(smOld.exitedValidatorsCount, exitedValidatorsCount);
-            uint64 validatorsBalanceGwei = SRUtils._toGwei(activeCount * maxEBType1);
-
-            // 1 SSTORE
-            moduleState.accounting = ModuleStateAccounting({
-                validatorsBalanceGwei: validatorsBalanceGwei,
-                exitedValidatorsCount: SafeCast.toUint64(smOld.exitedValidatorsCount)
-            });
-
-            totalValidatorsBalanceGwei += validatorsBalanceGwei;
-
-            // cleanup old storage for staking module data
-            delete oldStakingModules[i];
-            delete oldStakingModuleIndices[_moduleId];
-        }
-
-        /// @dev set the total validators balance at the migration moment;
-        /// next Oracle report will update the value
-        SRStorage.getRouterState().accounting =
-            RouterStateAccounting({validatorsBalanceGwei: totalValidatorsBalanceGwei});
-    }
-
-    /// @dev Helper for migration - returns old staking modules mapping storage reference
-    function _getStorageStakingModulesMapping(bytes32 _position)
-        internal
-        pure
-        returns (mapping(uint256 => StakingModule) storage $)
-    {
-        assembly ("memory-safe") {
-            $.slot := _position
-        }
-    }
-
-    /// @dev Helper for migration - returns old staking module indices mapping storage reference
-    function _getStorageStakingIndicesMapping(bytes32 _position)
-        internal
-        pure
-        returns (mapping(uint256 => uint256) storage $)
-    {
-        assembly ("memory-safe") {
-            $.slot := _position
-        }
-    }
 
     /// @notice Registers a new staking module.
     /// @param _moduleAddress Address of staking module.
@@ -369,6 +222,14 @@ library SRLib {
         emit ISRBase.StakingModuleStatusSet(_moduleId, _status, msg.sender);
     }
 
+    function _setModulePartialWithdrawalsAllowed(uint256 _moduleId, bool _allowed) public {
+        ModuleStateConfig storage stateConfig = _moduleId.getModuleState().config;
+        /// @dev PWRs are supported only for modules with 0x02 withdrawal credentials
+        if (_allowed) SRUtils._requireWCType2(stateConfig.withdrawalCredentialsType);
+        stateConfig.partialWithdrawalsAllowed = _allowed;
+        emit ISRBase.StakingModulePartialWithdrawalsAllowedSet(_moduleId, _allowed, msg.sender);
+    }
+
     /// @dev Optimizes contract deployment size by wrapping the 'stakingModule.getStakingModuleSummary' function.
     function _getStakingModuleSummary(IStakingModule module)
         internal
@@ -382,234 +243,110 @@ library SRLib {
     /// @dev Allocates deposits to staking modules based on their stake share limits and available capacity.
     ///      The allocation algorithm prioritizes modules with lower validator (WC 0x01 equivalent) counts (MinFirst strategy).
     /// @dev Method uses conversion from/to Ether amounts due to MinFirstAllocationStrategy working with unit values.
-    /// @param _cfg - protocol-level constants
+    /// @param _maxEBType1 - max effective balance of WC type 0x01, the unit of the allocation
     /// @param _allocateAmount - Eth amount that should be allocated into modules
     /// @param _isTopUp - flag indicating whether the allocation is for top-up deposits
     /// @return totalAllocated - amount actually allocated
     /// @return allocated - Array of newly allocated amounts for each module
     /// @return newAllocations - Array of new allocation amounts for each module
-    function _getDepositAllocations(Config calldata _cfg, uint256 _allocateAmount, bool _isTopUp)
+    function _getDepositAllocations(uint256 _maxEBType1, uint256 _allocateAmount, bool _isTopUp)
         public
         view
         returns (uint256 totalAllocated, uint256[] memory allocated, uint256[] memory newAllocations)
     {
         uint256 modulesCount = SRStorage.getModulesCount();
-        if (modulesCount == 0) {
-            return (0, new uint256[](0), new uint256[](0));
+        // convert to validators equivalent
+        uint256 depositsToAllocate = _allocateAmount / _maxEBType1;
+
+        uint256[] memory stakes = new uint256[](modulesCount);
+        uint256[] memory capacities = new uint256[](modulesCount);
+        // total stake of all modules after the allocation
+        uint256 totalStake = depositsToAllocate;
+
+        // Module capacity is limited by the room the module has for new deposits...
+        for (uint256 i = 0; i < modulesCount; ++i) {
+            uint256 room;
+            (stakes[i], room) = _getModuleStakeAndRoom(SRStorage.getModuleIdAt(i), _maxEBType1, _isTopUp);
+            capacities[i] = stakes[i] + room;
+            totalStake += stakes[i];
         }
 
-        // put calldata var to stack
-        uint256 initialDeposit = _cfg.maxEBType1;
-        // convert to validators equivalent
-        uint256 depositsToAllocate = _allocateAmount / initialDeposit;
-        // get current allocations and capacities in validators equivalent
-        uint256[] memory capacities;
-        // @dev using output parameter as temporary storage for current allocations
-        (allocated, capacities) = _getModulesAllocationAndCapacity(_cfg, depositsToAllocate, _isTopUp);
+        // ...and by the stake share limit of the module
+        for (uint256 i = 0; i < modulesCount; ++i) {
+            uint256 shareLimit = SRStorage.getModuleIdAt(i).getModuleState().config.stakeShareLimit;
+            // Target stake = (stakeShareLimit * totalStake) / TOTAL_BASIS_POINTS
+            uint256 targetStake = (shareLimit * totalStake) / SRUtils.TOTAL_BASIS_POINTS;
+            capacities[i] = Math.min(capacities[i], targetStake);
+        }
 
-        // If no deposits to allocate, return current state
-        if (depositsToAllocate > 0) {
-            // Use MinFirstAllocationStrategy to allocate deposits
-            /// @dev due to library is external, the `allocated` array is not mutated
-            (totalAllocated, newAllocations) =
-                MinFirstAllocationStrategy.allocate(allocated, capacities, depositsToAllocate);
-            // Convert allocated validators and allocations per module back to Ether amounts
-            totalAllocated *= initialDeposit;
-            for (uint256 i = 0; i < modulesCount; ++i) {
-                // get allocation delta only: new - current
-                allocated[i] = (newAllocations[i] - allocated[i]) * initialDeposit;
-                newAllocations[i] *= initialDeposit;
-            }
-        } else {
-            newAllocations = new uint256[](modulesCount);
-            // Convert allocations per module back to Ether amounts
-            for (uint256 i = 0; i < modulesCount; ++i) {
-                newAllocations[i] = allocated[i] * initialDeposit;
-                allocated[i] = 0;
-            }
+        // Use MinFirstAllocationStrategy to allocate deposits, a module with the stake above its capacity gets nothing
+        /// @dev due to library is external, the `stakes` array is not mutated
+        (totalAllocated, newAllocations) = MinFirstAllocationStrategy.allocate(stakes, capacities, depositsToAllocate);
+
+        // Convert allocated validators and allocations per module back to Ether amounts
+        totalAllocated *= _maxEBType1;
+        allocated = new uint256[](modulesCount);
+        for (uint256 i = 0; i < modulesCount; ++i) {
+            // get allocation delta only: new - current
+            allocated[i] = (newAllocations[i] - stakes[i]) * _maxEBType1;
+            newAllocations[i] *= _maxEBType1;
         }
     }
 
     /// @notice calculate allocation amount for single module
     function _getModuleDepositAllocation(
-        Config calldata _cfg,
+        uint256 _maxEBType1,
         uint256 _moduleId,
         uint256 _allocateAmount,
         bool _isTopUp
     ) public view returns (uint256 allocation) {
-        (, uint256[] memory allocated,) = _getDepositAllocations(_cfg, _allocateAmount, _isTopUp);
+        (, uint256[] memory allocated,) = _getDepositAllocations(_maxEBType1, _allocateAmount, _isTopUp);
         uint256 moduleIdx = SRUtils._getModuleIndexById(_moduleId);
         allocation = allocated[moduleIdx];
     }
 
-    /**
-     * @notice calculate allocation amounts for all modules
-     * @dev If `_isTopUp` is `true`, allocation is performed for top-up deposits targeting
-     *      WC type `0x02` validators. In this case, `_cfg.maxEBType2` used
-     *      to correctly calculate the module's capacity.
-     *
-     * @dev The Allocation logic must preserve the same priority between modules
-     *      regardless of the allocation type or amount (initial seed deposits or top-ups).
-     *
-     *      For seed deposits this is straightforward. Both regular modules (0x01)
-     *      and modules with keys 0x02 use the same depositableValidatorsCount metric,
-     *      so the allocation priority is naturally consistent.
-     *
-     *      Top-up allocation is less obvious and requires additional considerations.
-     *
-     *      Important facts:
-     *
-     *      1. Top-ups are only possible for modules with keys type 0x02.
-     *      2. The total top-up amount is limited by the unused capacity of already active keys.
-     *      3. The method call with the flag `isTopUp = true` is used only when calculating
-     *         top-up allocations. In other words, the values returned for modules 0x01
-     *         are ignored by the caller.
-     *
-     *      Since allocation uses the MinFirstAllocationStrategy, we must not exclude
-     *      modules 0x01 from the selection during top-up calculations (for example,
-     *      by setting their capacity to zero). If we did, the algorithm would attempt
-     *      to distribute the entire available amount only across modules 0x02.
-     *
-     *      This would incorrectly increase the priority of deposits into modules 0x02
-     *      relative to modules 0x01.
-     *
-     *      Therefore the following approach is used:
-     *
-     *      - For modules 0x01 we keep the same capacity as for regular seed deposits.
-     *        Formally, these modules cannot receive top-ups, but they must remain
-     *        visible to the allocation strategy to preserve priority ordering.
-     *
-     *      - For modules 0x02 the capacity is set only to the remaining unused capacity
-     *        of already active keys.
-     *
-     *      At first glance this may appear to prioritize deposits into modules 0x01.
-     *      However, taking fact #3 into account, the returned allocations for modules
-     *      0x01 are never used. They are only an artifact of the MinFirstAllocationStrategy.
-     *
-     *      This design preserves the correct global priority between modules while
-     *      still allowing the system to fully utilize the available top-up capacity
-     *      of modules with keys type 0x02.
-     */
-    function _getModulesAllocationAndCapacity(Config calldata _cfg, uint256 depositsToAllocate, bool _isTopUp)
+    /// @notice Returns the current stake of the module and the room it has for new deposits
+    /// @dev Both values are in validators (WC 0x01) equivalent, i.e. in units of `_maxEBType1`:
+    ///
+    ///      | module | stake                   | room for seed deposits | room for top-ups              |
+    ///      |--------|-------------------------|------------------------|-------------------------------|
+    ///      | 0x01   | active validators       | depositable validators | depositable validators        |
+    ///      | 0x02   | total stake, rounded up | depositable validators | top-up capacity, rounded down |
+    ///
+    ///      A module that is not Active has no room.
+    ///
+    /// @dev The priority between modules must be the same for seed deposits and top-ups.
+    ///      Modules 0x01 can't be topped up, so the caller ignores what the top-up allocation gives them.
+    ///      They still take part in it with the room they have for seed deposits: without them the whole
+    ///      amount would be split between modules 0x02 only, which would raise the priority of modules 0x02
+    ///      over modules 0x01 compared to the seed deposits allocation.
+    function _getModuleStakeAndRoom(uint256 _moduleId, uint256 _maxEBType1, bool _isTopUp)
         internal
         view
-        returns (uint256[] memory _allocations, uint256[] memory _capacities)
+        returns (uint256 stake, uint256 room)
     {
-        uint256 modulesCount = SRStorage.getModulesCount();
-        _allocations = new uint256[](modulesCount);
+        ModuleState storage state = _moduleId.getModuleState();
+        ModuleStateConfig memory config = state.config;
+        bool isType2 = WithdrawalCredentials.isType2(config.withdrawalCredentialsType);
 
-        ModuleParamsCache[] memory cache = new ModuleParamsCache[](modulesCount);
-        ModuleState storage moduleState;
-        ModuleStateConfig memory stateConfig;
+        (uint256 exitedValidatorsCount, uint256 depositedValidatorsCount, uint256 depositableValidatorsCount) =
+            _getStakingModuleSummary(state.getIStakingModule());
 
-        // new total validators count after allocation
-        uint256 totalValidators = depositsToAllocate;
-        uint256 maxEBType1 = _cfg.maxEBType1;
-        for (uint256 i = 0; i < modulesCount; ++i) {
-            uint256 moduleId = SRStorage.getModuleIdAt(i);
-            moduleState = moduleId.getModuleState();
-            stateConfig = moduleState.config;
-            // caching config
-            cache[i].shareLimit = stateConfig.stakeShareLimit;
-            cache[i].status = stateConfig.status;
-            cache[i].wcType = stateConfig.withdrawalCredentialsType;
-            (uint256 exitedValidatorsCount, uint256 depositedValidatorsCount, uint256 depositableValidatorsCount) =
-                _getStakingModuleSummary(moduleId.getIStakingModule());
-            cache[i].depositableCount = depositableValidatorsCount;
-
-            // get active validators count
-            uint256 validatorsCount = depositedValidatorsCount
-                - Math.max(exitedValidatorsCount, moduleState.accounting.exitedValidatorsCount);
-
-            // save to cache
-            cache[i].activeCount = validatorsCount;
-
-            if (WithdrawalCredentials.isType2(stateConfig.withdrawalCredentialsType)) {
-                // Calculate equivalent of WC01 validators count rounded up: ceil(balance / maxEBType1)
-                validatorsCount = Math.ceilDiv(moduleId.getIStakingModuleV2().getTotalModuleStake(), maxEBType1);
-            }
-            _allocations[i] = validatorsCount;
-            totalValidators += validatorsCount;
+        if (isType2) {
+            // equivalent of WC01 validators count rounded up: ceil(stake / maxEBType1)
+            stake = Math.ceilDiv(state.getIStakingModuleV2().getTotalModuleStake(), _maxEBType1);
+        } else {
+            // active validators count
+            stake = depositedValidatorsCount - Math.max(exitedValidatorsCount, state.accounting.exitedValidatorsCount);
         }
-        _capacities = new uint256[](modulesCount);
 
-        // put calldata msxEBType2 to stack
-        uint256 maxEBType2 = _cfg.maxEBType2;
-
-        for (uint256 i = 0; i < modulesCount; ++i) {
-            // module initial capacity = current allocation
-            uint256 validatorsCapacity = _allocations[i];
-            if (cache[i].status == StakingModuleStatus.Active) {
-                if (_isTopUp && WithdrawalCredentials.isType2(cache[i].wcType)) {
-                    // max eth capacity of active validators = n * maxEB,
-                    // so capacity in validators equivalent = n * maxEBType2 / maxEBType1
-                    validatorsCapacity = cache[i].activeCount * maxEBType2 / maxEBType1;
-                } else {
-                    validatorsCapacity = _allocations[i] + cache[i].depositableCount;
-                }
-                // Calculate target validators for each module based on stake share limits
-                // Target validators = (stakeShareLimit * totalValidators) / TOTAL_BASIS_POINTS
-                uint256 targetValidators = (cache[i].shareLimit * totalValidators) / SRUtils.TOTAL_BASIS_POINTS;
-                // Module capacity is limited by available validators and target share
-                validatorsCapacity = Math.min(targetValidators, validatorsCapacity);
-            }
-
-            _capacities[i] = validatorsCapacity;
-        }
-    }
-
-    /// @notice Handles tracking and penalization logic for a node operator who failed to exit their validator within the defined exit window.
-    /// @dev This function is called to report the current exit-related status of a validator belonging to a specific node operator.
-    ///      It accepts a validator's public key, associated with the duration (in seconds) it was eligible to exit but has not exited.
-    ///      This data could be used to trigger penalties for the node operator if the validator has been non-exiting for too long.
-    /// @param _stakingModuleId The ID of the staking module.
-    /// @param _nodeOperatorId The ID of the node operator whose validator status is being delivered.
-    /// @param _proofSlotTimestamp The timestamp (slot time) when the validator was last known to be in an active ongoing state.
-    /// @param _publicKey The public key of the validator being reported.
-    /// @param _eligibleToExitInSec The duration (in seconds) indicating how long the validator has been eligible to exit after request but has not exited.
-    function _reportValidatorExitDelay(
-        uint256 _stakingModuleId,
-        uint256 _nodeOperatorId,
-        uint256 _proofSlotTimestamp,
-        bytes calldata _publicKey,
-        uint256 _eligibleToExitInSec
-    ) public {
-        SRUtils._requireModuleIdExists(_stakingModuleId);
-        _stakingModuleId.getIStakingModule()
-            .reportValidatorExitDelay(_nodeOperatorId, _proofSlotTimestamp, _publicKey, _eligibleToExitInSec);
-    }
-
-    /// @notice Handles the triggerable exit event for a set of validators.
-    /// @dev This function is called when validators are exited using triggerable exit requests on the Execution Layer.
-    /// @param validatorExitData An array of `ValidatorExitData` structs, each representing a validator
-    ///        for which a triggerable exit was requested. Each entry includes:
-    ///        - `stakingModuleId`: ID of the staking module.
-    ///        - `nodeOperatorId`: ID of the node operator.
-    ///        - `pubkey`: Validator public key, 48 bytes length.
-    /// @param _withdrawalRequestPaidFee Fee amount paid to send a withdrawal request on the Execution Layer (EL).
-    /// @param _exitType The type of exit being performed.
-    ///        This parameter may be interpreted differently across various staking modules depending on their specific implementation.
-    function _onValidatorExitTriggered(
-        ValidatorExitData[] calldata validatorExitData,
-        uint256 _withdrawalRequestPaidFee,
-        uint256 _exitType
-    ) public {
-        ValidatorExitData calldata data;
-        for (uint256 i = 0; i < validatorExitData.length; ++i) {
-            data = validatorExitData[i];
-            SRUtils._requireModuleIdExists(data.stakingModuleId);
-            try data.stakingModuleId.getIStakingModule()
-                .onValidatorExitTriggered(data.nodeOperatorId, data.pubkey, _withdrawalRequestPaidFee, _exitType) {}
-            catch (bytes memory lowLevelRevertData) {
-                /// @dev This check is required to prevent incorrect gas estimation of the method.
-                ///      Without it, Ethereum nodes that use binary search for gas estimation may
-                ///      return an invalid value when the onValidatorExitTriggered()
-                ///      reverts because of the "out of gas" error. Here we assume that the
-                ///      onValidatorExitTriggered() method doesn't have reverts with
-                ///      empty error data except "out of gas".
-                if (lowLevelRevertData.length == 0) revert ISRBase.UnrecoverableModuleError();
-                emit ISRBase.StakingModuleExitNotificationFailed(data.stakingModuleId, data.nodeOperatorId, data.pubkey);
-            }
+        if (config.status != StakingModuleStatus.Active) {
+            room = 0;
+        } else if (isType2 && _isTopUp) {
+            // room for top-ups in validators equivalent, rounded down
+            room = state.getIStakingModuleV2().getTopUpCapacity() / _maxEBType1;
+        } else {
+            room = depositableValidatorsCount;
         }
     }
 

@@ -23,12 +23,12 @@ contract LidoLocator is ILidoLocator {
         address burner;
         address stakingRouter;
         address treasury;
-        address validatorsExitBusOracle;
+        address withdrawalsOracle;
         address withdrawalQueue;
         address withdrawalVault;
         address oracleDaemonConfig;
-        address validatorExitDelayVerifier;
         address triggerableWithdrawalsGateway;
+        address triggerableWithdrawalsBus;
         address consolidationGateway;
         address accounting;
         address predepositGuarantee;
@@ -37,7 +37,6 @@ contract LidoLocator is ILidoLocator {
         address vaultFactory;
         address lazyOracle;
         address operatorGrid;
-        address topUpGateway;
     }
 
     error ZeroAddress();
@@ -52,12 +51,14 @@ contract LidoLocator is ILidoLocator {
     address public immutable burner;
     address public immutable stakingRouter;
     address public immutable treasury;
+    address public immutable withdrawalsOracle;
+    /// @notice Deprecated: same address as `withdrawalsOracle`, the former ValidatorsExitBusOracle
     address public immutable validatorsExitBusOracle;
     address public immutable withdrawalQueue;
     address public immutable withdrawalVault;
     address public immutable oracleDaemonConfig;
-    address public immutable validatorExitDelayVerifier;
     address public immutable triggerableWithdrawalsGateway;
+    address public immutable triggerableWithdrawalsBus;
     address public immutable consolidationGateway;
     address public immutable accounting;
     address public immutable predepositGuarantee;
@@ -66,7 +67,6 @@ contract LidoLocator is ILidoLocator {
     address public immutable vaultFactory;
     address public immutable lazyOracle;
     address public immutable operatorGrid;
-    address public immutable topUpGateway;
     //solhint-enable immutable-vars-naming
 
     /**
@@ -84,12 +84,13 @@ contract LidoLocator is ILidoLocator {
         burner = _assertNonZero(_config.burner);
         stakingRouter = _assertNonZero(_config.stakingRouter);
         treasury = _assertNonZero(_config.treasury);
-        validatorsExitBusOracle = _assertNonZero(_config.validatorsExitBusOracle);
+        withdrawalsOracle = _assertNonZero(_config.withdrawalsOracle);
+        validatorsExitBusOracle = withdrawalsOracle;
         withdrawalQueue = _assertNonZero(_config.withdrawalQueue);
         withdrawalVault = _assertNonZero(_config.withdrawalVault);
         oracleDaemonConfig = _assertNonZero(_config.oracleDaemonConfig);
-        validatorExitDelayVerifier = _assertNonZero(_config.validatorExitDelayVerifier);
         triggerableWithdrawalsGateway = _assertNonZero(_config.triggerableWithdrawalsGateway);
+        triggerableWithdrawalsBus = _assertNonZero(_config.triggerableWithdrawalsBus);
         consolidationGateway = _assertNonZero(_config.consolidationGateway);
         accounting = _assertNonZero(_config.accounting);
         predepositGuarantee = _assertNonZero(_config.predepositGuarantee);
@@ -98,7 +99,6 @@ contract LidoLocator is ILidoLocator {
         vaultFactory = _assertNonZero(_config.vaultFactory);
         lazyOracle = _assertNonZero(_config.lazyOracle);
         operatorGrid = _assertNonZero(_config.operatorGrid);
-        topUpGateway = _assertNonZero(_config.topUpGateway);
     }
 
     function coreComponents() external view returns (

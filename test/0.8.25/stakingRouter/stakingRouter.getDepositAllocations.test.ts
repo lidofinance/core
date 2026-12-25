@@ -11,7 +11,7 @@ import {
 } from "typechain-types";
 
 import { randomWCType1 } from "lib";
-import { MAX_TOP_UP_PER_BLOCK_GWEI, ONE_GWEI, StakingModuleStatus, WithdrawalCredentialsType } from "lib/constants";
+import { ONE_GWEI, StakingModuleStatus, WithdrawalCredentialsType } from "lib/constants";
 
 import { deployLidoLocator, deployStakingRouter } from "test/deploy";
 import { Snapshot } from "test/suite";
@@ -49,7 +49,7 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
     ({ stakingRouter } = await deployStakingRouter({ deployer, admin }, { lidoLocator: locator, lido: lidoMock }));
 
     await lidoMock.setStakingRouter(await stakingRouter.getAddress());
-    await stakingRouter.initialize(admin, withdrawalCredentials, MAX_TOP_UP_PER_BLOCK_GWEI);
+    await stakingRouter.initialize(admin, withdrawalCredentials);
     await stakingRouter.grantRole(await stakingRouter.STAKING_MODULE_MANAGE_ROLE(), admin);
 
     ctx = {
@@ -255,6 +255,46 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
       expect(result.allocated).to.deep.equal([module1Delta, module2Delta]);
     });
 
+    for (const { name, status } of [
+      { name: "an Active module", status: StakingModuleStatus.Active },
+      { name: "a non-Active module", status: StakingModuleStatus.DepositsPaused },
+    ]) {
+      it(`Does not allocate to ${name} above its share limit`, async () => {
+        const config = { ...DEFAULT_CONFIG, depositable: 100n, deposited: 50n };
+
+        await setupModule(ctx, config);
+        await setupModule(ctx, { ...config, stakeShareLimit: 20_00n, priorityExitShareThreshold: 20_00n, status });
+
+        // totalValidators = 50 + 50 + 10 = 110
+        // Module 2 target: (2000 * 110) / 10000 = 22, below its current 50
+        const ethToDeposit = 10n * DEFAULT_MEB;
+
+        const result = await stakingRouter.getDepositAllocations(ethToDeposit, false);
+        expect(result.totalAllocated).to.equal(ethToDeposit);
+        expect(result.newAllocations).to.deep.equal([60n * DEFAULT_MEB, 50n * DEFAULT_MEB]);
+        expect(result.allocated).to.deep.equal([ethToDeposit, 0n]);
+      });
+    }
+
+    it("Uses the larger of the module and the router exited validators counts", async () => {
+      const config = { ...DEFAULT_CONFIG, depositable: 100n, deposited: 50n };
+
+      // Module 1: 10 exited in the module, 30 in the router. Module 2: 30 in the module, 10 in the router
+      const [, moduleId1] = await setupModule(ctx, { ...config, exited: 10n });
+      const [, moduleId2] = await setupModule(ctx, { ...config, exited: 30n });
+      await stakingRouter.testing_setStakingModuleAccounting(moduleId1, 0n, 30n);
+      await stakingRouter.testing_setStakingModuleAccounting(moduleId2, 0n, 10n);
+
+      // Both modules have 50 - 30 = 20 active validators
+      const ethToDeposit = 20n * DEFAULT_MEB;
+      const moduleDelta = 10n * DEFAULT_MEB;
+
+      const result = await stakingRouter.getDepositAllocations(ethToDeposit, false);
+      expect(result.totalAllocated).to.equal(ethToDeposit);
+      expect(result.newAllocations).to.deep.equal([30n * DEFAULT_MEB, 30n * DEFAULT_MEB]);
+      expect(result.allocated).to.deep.equal([moduleDelta, moduleDelta]);
+    });
+
     it("Returns zero allocated array when deposit amount is zero", async () => {
       const config = {
         ...DEFAULT_CONFIG,
@@ -280,8 +320,8 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
     });
 
     it("Returns all allocations to a single module if there is only one", async () => {
-      // For top-up 0x02 modules, capacity = activeValidators * maxEBType2 / maxEBType1
-      // We need deposited validators with initial balance (32 ETH each) to create top-up room
+      // For top-up 0x02 modules, capacity = current allocation + getTopUpCapacity / maxEBType1
+      // The mock reports room up to 2048 ETH per deposited validator, here 10 * (2048 - 32) ETH
       const deposited = 10n;
       const config = {
         ...DEFAULT_CONFIG,
@@ -514,6 +554,39 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
       expect(result.allocated).to.deep.equal([module1Delta, module2Delta]);
     });
 
+    it("Keeps the priority of a 0x01 module over a 0x02 module with more stake", async () => {
+      const module1Config = {
+        ...DEFAULT_CONFIG,
+        stakeShareLimit: 25_00n,
+        priorityExitShareThreshold: 25_00n,
+        depositable: 50n,
+      };
+
+      const module2Config = {
+        ...DEFAULT_CONFIG,
+        deposited: 10n,
+        withdrawalCredentialsType: WithdrawalCredentialsType.WC0x02,
+      };
+
+      await setupModule(ctx, module1Config);
+      await setupModule(ctx, module2Config);
+
+      // totalValidators = 0 + 10 + 30 = 40
+      // Module 1 target: (2500 * 40) / 10000 = 10, cap = min(10, 50) = 10
+      // Module 2 target: (10000 * 40) / 10000 = 40, cap = min(40, 640) = 40
+      // MinFirst: [0,10] caps [10,40]
+      //   module 1 gets 10 and is at cap, remaining 20
+      //   module 2 gets the remaining 20
+      const ethToDeposit = 30n * DEFAULT_MEB;
+      const module1Delta = 10n * DEFAULT_MEB;
+      const module2Delta = 20n * DEFAULT_MEB;
+
+      const result = await stakingRouter.getDepositAllocations(ethToDeposit, true);
+      expect(result.totalAllocated).to.equal(module1Delta + module2Delta);
+      expect(result.newAllocations).to.deep.equal([10n * DEFAULT_MEB, 30n * DEFAULT_MEB]);
+      expect(result.allocated).to.deep.equal([module1Delta, module2Delta]);
+    });
+
     it("Returns zero allocated array when deposit amount is zero", async () => {
       const config = {
         ...DEFAULT_CONFIG,
@@ -526,6 +599,71 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
       const result = await stakingRouter.getDepositAllocations(0n, true);
       expect(result.totalAllocated).to.equal(0n);
       expect(result.allocated).to.deep.equal([0n]);
+    });
+  });
+
+  context("top-up capacity from getTopUpCapacity of the module", () => {
+    const deposited = 10n;
+    const config = {
+      ...DEFAULT_CONFIG,
+      deposited,
+      withdrawalCredentialsType: WithdrawalCredentialsType.WC0x02 as const,
+      validatorsBalanceGwei: deposited * 32n * ONE_GWEI,
+    };
+
+    it("Takes the room from getTopUpCapacity, not from the active validators", async () => {
+      // 10 active validators have room for 630 validators equivalent, the module reports 5
+      await setupModule(ctx, { ...config, topUpCapacity: 5n * DEFAULT_MEB });
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true);
+      expect(result.totalAllocated).to.equal(5n * DEFAULT_MEB);
+      expect(result.allocated).to.deep.equal([5n * DEFAULT_MEB]);
+      expect(result.newAllocations).to.deep.equal([(deposited + 5n) * DEFAULT_MEB]);
+    });
+
+    it("Rounds the room down to whole validators equivalent", async () => {
+      await setupModule(ctx, { ...config, topUpCapacity: 2n * DEFAULT_MEB - 1n });
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true);
+      expect(result.allocated).to.deep.equal([DEFAULT_MEB]);
+    });
+
+    it("Gives nothing to a module without room and the rest to the other module", async () => {
+      await setupModule(ctx, { ...config, topUpCapacity: 0n });
+      await setupModule(ctx, config);
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true);
+      expect(result.allocated).to.deep.equal([0n, 100n * DEFAULT_MEB]);
+      expect(result.newAllocations).to.deep.equal([deposited * DEFAULT_MEB, (deposited + 100n) * DEFAULT_MEB]);
+    });
+
+    it("Keeps the stake share limit over the reported room", async () => {
+      // total = 10 + 10 + 20 = 40, the target of each module is 20
+      await setupModule(ctx, { ...config, stakeShareLimit: 50_00n, priorityExitShareThreshold: 50_00n });
+      await setupModule(ctx, { ...config, stakeShareLimit: 50_00n, priorityExitShareThreshold: 50_00n });
+
+      const result = await stakingRouter.getDepositAllocations(20n * DEFAULT_MEB, true);
+      expect(result.allocated).to.deep.equal([10n * DEFAULT_MEB, 10n * DEFAULT_MEB]);
+    });
+
+    it("Does not read getTopUpCapacity for seed deposits", async () => {
+      const [module] = await setupModule(ctx, { ...config, depositable: 5n });
+      await module.mock__revertOnGetTopUpCapacity(true);
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, false);
+      expect(result.allocated).to.deep.equal([5n * DEFAULT_MEB]);
+      await expect(stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true)).to.be.revertedWith(
+        "getTopUpCapacity called",
+      );
+    });
+
+    it("Does not read getTopUpCapacity for a module that is not Active", async () => {
+      const [module] = await setupModule(ctx, { ...config, status: StakingModuleStatus.DepositsPaused });
+      await module.mock__revertOnGetTopUpCapacity(true);
+
+      const result = await stakingRouter.getDepositAllocations(100n * DEFAULT_MEB, true);
+      expect(result.allocated).to.deep.equal([0n]);
+      expect(result.newAllocations).to.deep.equal([deposited * DEFAULT_MEB]);
     });
   });
 

@@ -20,14 +20,21 @@ CSMSetVettedGateTree = "0xBc5642bDD6F2a54b01A75605aAe9143525D97308"
 # Oracle report sanity checker configuration
 [oracleReportSanityChecker]
 exitedEthAmountPerDayLimit = 57600                     # Exited ETH amount per day limit
-appearedEthAmountPerDayLimit = 57600                   # Appeared ETH amount per day limit
-maxBalanceExitRequestedPerReportInEth = 19200          # Maximum exit ETH per report (600*32)
+maxBalanceWithdrawalRequestedPerReportInEth = 6400           # LIP-38: equals the bus PWR maxLimit, 256 ETH per epoch x 225 epochs a day / 9 reports (live: 19,200)
 maxEffectiveBalanceWeightWCType01 = 32                 # maxEB equivalent weight for WC type 1
 maxEffectiveBalanceWeightWCType02 = 2048               # maxEB equivalent weight for WC type 2
-maxCLBalanceDecreaseBP = 360                           # Max CL balance decrease over sliding window (BP, 360 = 3.6%)
+annualCLRebaseIncreaseSoftBPLimit = 700                # Soft annual CL rebase increase limit (BP)
+annualCLRebaseIncreaseHardBPLimit = 1700               # Hard annual CL rebase increase limit (BP)
+clRebaseDecreaseSoftBPLimit = 0                        # Soft CL rebase decrease limit per report (BP)
+dailyCLRebaseDecreaseHardBPLimit = 20                  # Hard CL rebase decrease limit per day of elapsed time (BP); provisional, under analysis
+clRebaseDecreaseHardBPLimit = 200                      # Hard CL rebase decrease ceiling per report (BP); provisional, under analysis
 consolidationEthAmountPerDayLimit = 93375              # Consolidation ETH amount per day limit
 exitedValidatorEthAmountLimit = 32                     # Exited validator ETH amount limit in ETH units
 externalPendingBalanceCapEth = 300                     # Extra external pending balance cap for bounded side deposits / top-ups
+
+# LIP-39 second-opinion provider, deployed with the replacement checker; the Agent is its admin
+[secondOpinionOracle]
+committee = "0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c"   # TODO: placeholder (the Agent) until the DAO approves the new committee multisig
 
 [lido]
 depositsReserveTarget = "1500000000000000000000" # 1500 eth
@@ -38,22 +45,45 @@ withdrawalRequestContract = "0x00000961Ef480Eb55e80D19ad83579A64c007002"
 # https://github.com/ethereum/EIPs/blob/master/EIPS/eip-7251.md#specification
 consolidationRequestContract = "0x0000BBdDc7CE488642fb579F8B00f3a590007251"
 
-[triggerableWithdrawalsGateway]
-maxExitRequestsLimit = 250
-exitsPerFrame = 1
-frameDurationInSec = 240
+# Limits the SR phase 2 vote sets on the new triggerable withdrawals gateway (LIP-38 "Initial limits"):
+# `pwr` limits partial withdrawals in gwei, `fwr` limits full withdrawals in validators; all zero disables a limit.
+[triggerableWithdrawalsGateway.busLimits]   # TriggerableWithdrawalsBus: a full WithdrawalsOracle report of either kind restores within one report frame (25 epochs, 2h40m)
+pwr = { maxLimit = 6_400_000_000_000, limitPerFrame = 32_000_000_000, frameDurationInSec = 48 }   # 6,400 ETH, 32 ETH per 48 s
+fwr = { maxLimit = 200, limitPerFrame = 1, frameDurationInSec = 48 }                              # 200 validators, 1 per 48 s
+
+# Staking module ejectors: the live ejectors from the Lido KB access-control registry (block 26126589, 2026-10-05),
+# not yet read on-chain. Replace them if the CSM release deploys new ejectors that call `triggerWithdrawals`.
+[[triggerableWithdrawalsGateway.ejectors]]
+name = "CSM"   # 0x01
+address = "0x610B517D380f287c239C93F8eF6FfBd567AA4bA5"
+pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
+fwr = { maxLimit = 400, limitPerFrame = 1, frameDurationInSec = 192 }
+
+[[triggerableWithdrawalsGateway.ejectors]]
+name = "CSM 0x02"   # 0x02
+address = "0x2EE500885870b020e84E86a09A5d26D1EEec3E5E"
+pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
+fwr = { maxLimit = 150, limitPerFrame = 1, frameDurationInSec = 384 }
+
+[[triggerableWithdrawalsGateway.ejectors]]
+name = "CMv2"   # 0x02
+address = "0xe181A377A2d2BDE9A83f1474BC3DB7A412de091E"
+pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
+fwr = { maxLimit = 150, limitPerFrame = 1, frameDurationInSec = 384 }
 
 # Accounting oracle configuration
 [accountingOracle]
-consensusVersion = 6
+consensusVersion = 8         # LIP-39 report rules, set by the SR phase 2 vote (live: 6; 7 after the Gloas vote of LIP-43)
 
-# Validators exit bus oracle configuration
-[validatorsExitBusOracle]
-maxValidatorsPerReport = 600
-maxExitBalanceEth = 358400
-balancePerFrameEth = 32
-frameDurationInSec = 48
-consensusVersion = 5
+# Withdrawals oracle configuration
+[withdrawalsOracle]
+maxRequestsPerReport = 200   # Maximum records per report (LIP-38)
+consensusVersion = 7         # LIP-38 report format, set by finalizeUpgrade_v4 (live: 5; 6 after the Gloas vote of LIP-43)
+
+# The vote sets the frame of the live WithdrawalsOracle HashConsensus: 9 reports a day instead of 5 (LIP-38)
+[hashConsensusForWithdrawalsOracle]
+epochsPerFrame = 25          # 225 epochs a day / 9 reports (live: 45)
+fastLaneLengthSlots = 100    # Unchanged (live: 100)
 
 [validatorExitDelayVerifier]
 firstSupportedSlot = 11_649_024
@@ -69,6 +99,8 @@ gloasSlot = "16179200" # GLOAS_FORK_EPOCH 505600 * 32, @see https://github.com/e
 [depositSecurityModule]
 maxOperatorsPerUnvetting = 200          # Maximum operators per unveiling
 pauseIntentValidityPeriodBlocks = 6646  # Pause intent validity period in blocks
+# The only caller of topUpBufferedEther on the new DSM (optimistic top-ups): the depositor EDF DelegationContract
+topUpDepositor = "0x6Aa249bA53A3abcaC52F91146583B3eE2Ee4C7F5"
 
 [consolidationGateway]
 maxConsolidationRequestsLimit = 2900  # Maximum number of consolidations requests that can be processed
@@ -98,8 +130,6 @@ depositor = "0xF82aC5937A20dC862F9bc0668779031E06000f17"
 
 [stakingRouter]
 maxEBType1 = "32000000000000000000"
-maxEBType2 = "2048000000000000000000"
-maxTopUpPerBlockGwei = 3200000000000  # 3200 ETH (LIP-35): global per-block top-up cap
 
 [csmUpgrade]
 csmProxy = "0xdA7dE2ECdDfccC6c3AF10108Db212ACBBf9EA83F"
@@ -147,3 +177,23 @@ feeOracleConsensusVersion = 4
 hashConsensusInitialEpoch = 467564
 
 [upgradeVoteScript]
+
+[srPhase2UpgradeVoteScript]
+# Expiry timestamp after which the SR phase 2 (LIP-38) upgrade transaction will revert
+# TODO: placeholder, set the real deadline once the SR phase 2 vote is scheduled.
+expiryTimestamp = 1830297599 # December 31, 2027 at 23:59:59 UTC
+# The Dual Governance proposal executes only within this daily UTC window, as in earlier votes. The vote moves the
+# oracle consensus versions, so it must run after the AccountingOracle report of the day. The post-upgrade checks
+# accept the new WithdrawalsOracle frame only in the live WO frame that starts with the AO frame (12:00:23-16:48:23 UTC).
+timeConstraintsContract = "0x2a30F5aC03187674553024296bed35Aa49749DDa" # Dual Governance TimeConstraints
+enabledDaySpanStart = 46800 # 13:00 UTC
+enabledDaySpanEnd = 59400 # 16:30 UTC
+# Easy Track factories of the exit request hash delivery that LIP-38 removes from the WithdrawalsOracle
+curatedSubmitExitRequestHashesFactory = "0x4F716AD3Cc7A3A5cdA2359e5B2c84335c171dCde"
+sdvtSubmitExitRequestHashesFactory = "0x58A59dDC6Aea9b1D5743D024E15DfA4badB56E37"
+# The only staking module with partial withdrawals allowed after the vote (LIP-38); checked against the CMv2 ejector
+cmv2StakingModuleId = 4
+
+# Key the vote adds to the OracleDaemonConfig (LIP-38)
+[srPhase2UpgradeVoteScript.oracleDaemonConfig]
+EXIT_ITERATION_CHUNK = 32   # ETH, LIP-38 default

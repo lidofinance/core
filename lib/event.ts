@@ -4,6 +4,10 @@ import { LogDescriptionExtended } from "lib/protocol/types";
 
 import { log } from "./log";
 
+// From Amsterdam every ETH transfer also emits `Transfer` with the ERC-20 topic from this address (EIP-7708).
+// It is not an event of any contract interface.
+const ETH_TRANSFER_LOG_EMITTER = "0xfffffffffffffffffffffffffffffffffffffffe";
+
 const parseEventLog = (entry: EventLog): LogDescription | null => {
   try {
     return entry.interface.parseLog(entry);
@@ -51,6 +55,7 @@ export function findEventsWithInterfaces(
 
   receipt.logs.forEach((entry) => {
     if (
+      entry.address.toLowerCase() === ETH_TRANSFER_LOG_EMITTER ||
       !topics0OfInterest.includes(entry.topics[0]) ||
       (numberOfIndexedParams !== undefined && entry.topics.length !== numberOfIndexedParams + 1)
     ) {
