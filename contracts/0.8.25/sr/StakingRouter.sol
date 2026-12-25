@@ -583,9 +583,8 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         returns (uint256)
     {
         SRUtils._requireModuleIdExists(_stakingModuleId);
-        // If module is not active, then it capacity is 0, so stakingModuleDepositableEthAmount will be 0.
-        // Module capacity is calculated based on the depositableValidatorsCount (from getStakingModuleSummary), so
-        // stakingModuleDepositableEthAmount is already capped by the module capacity and represents the max ETH amount possible to deposit.
+        // The module allocation is already capped by the room the module has for new deposits: its
+        // depositableValidatorsCount (from getStakingModuleSummary), or zero if the module is not active.
         return
             _getModuleDepositAllocation(_stakingModuleId, _maxDepositsValue, false) / MAX_EFFECTIVE_BALANCE_WC_TYPE_01;
     }
@@ -629,18 +628,12 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         // Get allocation based on target share
         uint256 smDepositableEthAmount = Math.min(_getModuleDepositAllocation(_stakingModuleId, depositableEther, true), maxTopUpWei);
 
-        // Call allocateDeposits on the staking module to determine for what amount deposit each key
-        // The module returns the public keys from its storage and reverts for a key it has not deposited.
-        // Even if smDepositableEthAmount is 0, we still call the module
-        // to allow CSM queue cursor advancement.
-        uint256 smDepositableEthAmountRounded = smDepositableEthAmount - (smDepositableEthAmount % 1 gwei);
-
-        // When the smDepositableEthAmountRounded is zero we still call the module to allow module queue cursor advancement
+        // When the smDepositableEthAmount is zero we still call the module to allow module queue cursor advancement
         // (e.g. CSM queue), but ONLY if Lido itself is in a deposit-enabled
         // state. If Lido is paused, withdrawDepositableEther on the `amount > 0` path
-        // would revert with `CAN_NOT_DEPOSIT`; on the zero smDepositableEthAmountRounded path that check is
+        // would revert with `CAN_NOT_DEPOSIT`; on the zero smDepositableEthAmount path that check is
         // bypassed, so we must guard the stateful module call explicitly here.
-        if (smDepositableEthAmountRounded == 0 && !LIDO.canDeposit()) {
+        if (smDepositableEthAmount == 0 && !LIDO.canDeposit()) {
             revert LidoDepositsPaused();
         }
 
@@ -648,7 +641,7 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         SRLib._updateModuleLastDepositState(_stakingModuleId);
 
         (bytes[] memory pubkeys, uint256[] memory allocations) = IStakingModuleV2(stateConfig.moduleAddress)
-            .allocateDeposits(smDepositableEthAmountRounded, _keyIndices, _operatorIds, _topUpLimits);
+            .allocateDeposits(smDepositableEthAmount, _keyIndices, _operatorIds, _topUpLimits);
 
         // One public key and one allocation per requested key, in the request order.
         if (pubkeys.length != _keyIndices.length || allocations.length != _keyIndices.length) {
@@ -672,7 +665,7 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         }
 
         // Verify sum of allocations does not exceed module's max deposit amount
-        if (amount > smDepositableEthAmountRounded) {
+        if (amount > smDepositableEthAmount) {
             revert ModuleReturnExceedTarget();
         }
 

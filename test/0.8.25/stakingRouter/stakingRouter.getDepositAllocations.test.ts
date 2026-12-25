@@ -255,6 +255,46 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
       expect(result.allocated).to.deep.equal([module1Delta, module2Delta]);
     });
 
+    for (const { name, status } of [
+      { name: "an Active module", status: StakingModuleStatus.Active },
+      { name: "a non-Active module", status: StakingModuleStatus.DepositsPaused },
+    ]) {
+      it(`Does not allocate to ${name} above its share limit`, async () => {
+        const config = { ...DEFAULT_CONFIG, depositable: 100n, deposited: 50n };
+
+        await setupModule(ctx, config);
+        await setupModule(ctx, { ...config, stakeShareLimit: 20_00n, priorityExitShareThreshold: 20_00n, status });
+
+        // totalValidators = 50 + 50 + 10 = 110
+        // Module 2 target: (2000 * 110) / 10000 = 22, below its current 50
+        const ethToDeposit = 10n * DEFAULT_MEB;
+
+        const result = await stakingRouter.getDepositAllocations(ethToDeposit, false);
+        expect(result.totalAllocated).to.equal(ethToDeposit);
+        expect(result.newAllocations).to.deep.equal([60n * DEFAULT_MEB, 50n * DEFAULT_MEB]);
+        expect(result.allocated).to.deep.equal([ethToDeposit, 0n]);
+      });
+    }
+
+    it("Uses the larger of the module and the router exited validators counts", async () => {
+      const config = { ...DEFAULT_CONFIG, depositable: 100n, deposited: 50n };
+
+      // Module 1: 10 exited in the module, 30 in the router. Module 2: 30 in the module, 10 in the router
+      const [, moduleId1] = await setupModule(ctx, { ...config, exited: 10n });
+      const [, moduleId2] = await setupModule(ctx, { ...config, exited: 30n });
+      await stakingRouter.testing_setStakingModuleAccounting(moduleId1, 0n, 30n);
+      await stakingRouter.testing_setStakingModuleAccounting(moduleId2, 0n, 10n);
+
+      // Both modules have 50 - 30 = 20 active validators
+      const ethToDeposit = 20n * DEFAULT_MEB;
+      const moduleDelta = 10n * DEFAULT_MEB;
+
+      const result = await stakingRouter.getDepositAllocations(ethToDeposit, false);
+      expect(result.totalAllocated).to.equal(ethToDeposit);
+      expect(result.newAllocations).to.deep.equal([30n * DEFAULT_MEB, 30n * DEFAULT_MEB]);
+      expect(result.allocated).to.deep.equal([moduleDelta, moduleDelta]);
+    });
+
     it("Returns zero allocated array when deposit amount is zero", async () => {
       const config = {
         ...DEFAULT_CONFIG,
@@ -511,6 +551,39 @@ describe("StakingRouter.sol:getDepositAllocations", () => {
       const result = await stakingRouter.getDepositAllocations(ethToDeposit, true);
       expect(result.totalAllocated).to.equal(module1Delta + module2Delta);
       expect(result.newAllocations).to.deep.equal([547n * DEFAULT_MEB, 64n * DEFAULT_MEB]);
+      expect(result.allocated).to.deep.equal([module1Delta, module2Delta]);
+    });
+
+    it("Keeps the priority of a 0x01 module over a 0x02 module with more stake", async () => {
+      const module1Config = {
+        ...DEFAULT_CONFIG,
+        stakeShareLimit: 25_00n,
+        priorityExitShareThreshold: 25_00n,
+        depositable: 50n,
+      };
+
+      const module2Config = {
+        ...DEFAULT_CONFIG,
+        deposited: 10n,
+        withdrawalCredentialsType: WithdrawalCredentialsType.WC0x02,
+      };
+
+      await setupModule(ctx, module1Config);
+      await setupModule(ctx, module2Config);
+
+      // totalValidators = 0 + 10 + 30 = 40
+      // Module 1 target: (2500 * 40) / 10000 = 10, cap = min(10, 50) = 10
+      // Module 2 target: (10000 * 40) / 10000 = 40, cap = min(40, 640) = 40
+      // MinFirst: [0,10] caps [10,40]
+      //   module 1 gets 10 and is at cap, remaining 20
+      //   module 2 gets the remaining 20
+      const ethToDeposit = 30n * DEFAULT_MEB;
+      const module1Delta = 10n * DEFAULT_MEB;
+      const module2Delta = 20n * DEFAULT_MEB;
+
+      const result = await stakingRouter.getDepositAllocations(ethToDeposit, true);
+      expect(result.totalAllocated).to.equal(module1Delta + module2Delta);
+      expect(result.newAllocations).to.deep.equal([10n * DEFAULT_MEB, 30n * DEFAULT_MEB]);
       expect(result.allocated).to.deep.equal([module1Delta, module2Delta]);
     });
 
