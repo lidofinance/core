@@ -26,6 +26,7 @@ const LEGACY_MODULE_MAX_BALANCE_ETH = 32n; // 32 ETH
 const MAXEB_MODULE_MAX_BALANCE_ETH = 2048n; // 2048 ETH
 
 const GWEI_PER_ETH = 10n ** 9n;
+const HALF_ETH_GWEI = GWEI_PER_ETH / 2n;
 
 describe("WithdrawalsOracle.sol:balanceIntegration", () => {
   let consensus: HashConsensus__Harness;
@@ -171,7 +172,7 @@ describe("WithdrawalsOracle.sol:balanceIntegration", () => {
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracleReportSanityChecker, "IncorrectSumOfExitBalancePerReport")
-          .withArgs(mixedTotal);
+          .withArgs(mixedTotal * GWEI_PER_ETH);
       });
     });
 
@@ -184,40 +185,42 @@ describe("WithdrawalsOracle.sol:balanceIntegration", () => {
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion)).not.to.be.reverted;
       });
 
-      it("should revert if the PWR amount exceeds the limit", async () => {
+      it("should revert if the PWR amount exceeds the limit by 1 gwei", async () => {
         await setLimit(100n);
 
-        const reportData = await prepareReportAndSubmitHash([pwr(MAXEB_MODULE_ID_1, 1, 10, 101n * GWEI_PER_ETH)]);
+        const reportData = await prepareReportAndSubmitHash([pwr(MAXEB_MODULE_ID_1, 1, 10, 100n * GWEI_PER_ETH + 1n)]);
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracleReportSanityChecker, "IncorrectSumOfExitBalancePerReport")
-          .withArgs(101n);
+          .withArgs(100n * GWEI_PER_ETH + 1n);
       });
 
       it("should pass a mixed PWR and FWR report at the limit", async () => {
         await setLimit(100n);
 
-        // 32 ETH FWR + 68 ETH PWR = 100 ETH
+        // 32 ETH FWR + 33.5 ETH PWR + 34.5 ETH PWR = 100 ETH
         const reportData = await prepareReportAndSubmitHash([
           fwr(LEGACY_MODULE_ID, 1, 1),
-          pwr(MAXEB_MODULE_ID_1, 1, 10, 68n * GWEI_PER_ETH),
+          pwr(MAXEB_MODULE_ID_1, 1, 10, 33n * GWEI_PER_ETH + HALF_ETH_GWEI),
+          pwr(MAXEB_MODULE_ID_2, 2, 20, 34n * GWEI_PER_ETH + HALF_ETH_GWEI),
         ]);
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion)).not.to.be.reverted;
       });
 
-      it("should revert a mixed PWR and FWR report over the limit", async () => {
+      it("should revert a mixed PWR and FWR report 1 gwei over the limit", async () => {
         await setLimit(100n);
 
-        // 32 ETH FWR + 69 ETH PWR = 101 ETH
+        // 32 ETH FWR + 33.5 ETH PWR + 34.5 ETH and 1 gwei PWR = 100 ETH and 1 gwei
         const reportData = await prepareReportAndSubmitHash([
           fwr(LEGACY_MODULE_ID, 1, 1),
-          pwr(MAXEB_MODULE_ID_1, 1, 10, 69n * GWEI_PER_ETH),
+          pwr(MAXEB_MODULE_ID_1, 1, 10, 33n * GWEI_PER_ETH + HALF_ETH_GWEI),
+          pwr(MAXEB_MODULE_ID_2, 2, 20, 34n * GWEI_PER_ETH + HALF_ETH_GWEI + 1n),
         ]);
 
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracleReportSanityChecker, "IncorrectSumOfExitBalancePerReport")
-          .withArgs(101n);
+          .withArgs(100n * GWEI_PER_ETH + 1n);
       });
     });
   });

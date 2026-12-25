@@ -25,11 +25,11 @@ const MAXEB_MODULE_ID_1 = 3; // Module with 0x02 withdrawal credentials (2048 ET
 const MAXEB_MODULE_ID_2 = 5; // Another module with 0x02 withdrawal credentials
 const MAXEB_MODULE_ID_3 = 7; // Another module with 0x02 withdrawal credentials
 
-// FWR weights from OracleReportSanityChecker set by the fixture
-const LEGACY_MODULE_MAX_BALANCE_ETH = 32n; // 32 ETH
-const MAXEB_MODULE_MAX_BALANCE_ETH = 2048n; // 2048 ETH
-
 const GWEI_PER_ETH = 10n ** 9n;
+
+// FWR weights from OracleReportSanityChecker set by the fixture
+const LEGACY_MODULE_MAX_BALANCE_GWEI = 32n * GWEI_PER_ETH; // 32 ETH
+const MAXEB_MODULE_MAX_BALANCE_GWEI = 2048n * GWEI_PER_ETH; // 2048 ETH
 
 describe("WithdrawalsOracle.sol:balanceCalculation", () => {
   let oracle: WithdrawalsOracle__Harness;
@@ -43,10 +43,10 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
 
   // Runs the parser without sending a transaction and returns its results
   const process = async (requests: WithdrawalRequest[]) => {
-    const [intents, totalExitBalanceEth] = await oracle.processWithdrawalRequests.staticCall(
+    const [intents, totalExitBalanceGwei] = await oracle.processWithdrawalRequests.staticCall(
       encodeWithdrawalRequests(requests),
     );
-    return { intents, totalExitBalanceEth };
+    return { intents, totalExitBalanceGwei };
   };
 
   const fwr = (moduleId: number, nodeOpId: number, keyIndex: number) => ({ moduleId, nodeOpId, keyIndex, amount: 0n });
@@ -80,47 +80,47 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
   describe("processWithdrawalRequests", () => {
     describe("FWR weight", () => {
       it("should calculate balance for single legacy validator (32 ETH)", async () => {
-        const { totalExitBalanceEth } = await process([fwr(LEGACY_MODULE_ID, 1, 10)]);
-        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH);
+        const { totalExitBalanceGwei } = await process([fwr(LEGACY_MODULE_ID, 1, 10)]);
+        expect(totalExitBalanceGwei).to.equal(LEGACY_MODULE_MAX_BALANCE_GWEI);
       });
 
       it("should calculate balance for single MaxEB validator (2048 ETH)", async () => {
-        const { totalExitBalanceEth } = await process([fwr(MAXEB_MODULE_ID_1, 1, 10)]);
-        expect(totalExitBalanceEth).to.equal(MAXEB_MODULE_MAX_BALANCE_ETH);
+        const { totalExitBalanceGwei } = await process([fwr(MAXEB_MODULE_ID_1, 1, 10)]);
+        expect(totalExitBalanceGwei).to.equal(MAXEB_MODULE_MAX_BALANCE_GWEI);
       });
 
       it("should calculate balance for multiple legacy validators", async () => {
-        const { totalExitBalanceEth } = await process([
+        const { totalExitBalanceGwei } = await process([
           fwr(LEGACY_MODULE_ID, 1, 10),
           fwr(LEGACY_MODULE_ID, 1, 11),
           fwr(LEGACY_MODULE_ID, 1, 12),
         ]);
-        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH * 3n);
+        expect(totalExitBalanceGwei).to.equal(LEGACY_MODULE_MAX_BALANCE_GWEI * 3n);
       });
 
       it("should calculate balance for multiple MaxEB validators", async () => {
-        const { totalExitBalanceEth } = await process([
+        const { totalExitBalanceGwei } = await process([
           fwr(MAXEB_MODULE_ID_1, 1, 10),
           fwr(MAXEB_MODULE_ID_2, 2, 20),
           fwr(MAXEB_MODULE_ID_3, 3, 30),
         ]);
-        expect(totalExitBalanceEth).to.equal(MAXEB_MODULE_MAX_BALANCE_ETH * 3n);
+        expect(totalExitBalanceGwei).to.equal(MAXEB_MODULE_MAX_BALANCE_GWEI * 3n);
       });
 
       it("should calculate balance for mixed module types", async () => {
-        const { totalExitBalanceEth } = await process([
+        const { totalExitBalanceGwei } = await process([
           fwr(LEGACY_MODULE_ID, 1, 10),
           fwr(MAXEB_MODULE_ID_1, 2, 20),
           fwr(LEGACY_MODULE_ID, 1, 11),
           fwr(MAXEB_MODULE_ID_2, 3, 30),
         ]);
-        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH * 2n + MAXEB_MODULE_MAX_BALANCE_ETH * 2n);
+        expect(totalExitBalanceGwei).to.equal(LEGACY_MODULE_MAX_BALANCE_GWEI * 2n + MAXEB_MODULE_MAX_BALANCE_GWEI * 2n);
       });
 
       it("should return no intents and zero balance for empty data", async () => {
-        const { intents, totalExitBalanceEth } = await process([]);
+        const { intents, totalExitBalanceGwei } = await process([]);
         expect(intents.length).to.equal(0);
-        expect(totalExitBalanceEth).to.equal(0n);
+        expect(totalExitBalanceGwei).to.equal(0n);
       });
 
       it("should revert when module id is zero", async () => {
@@ -128,56 +128,58 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
       });
 
       it("should not depend on keyIndex", async () => {
-        const { totalExitBalanceEth: total1 } = await process([
+        const { totalExitBalanceGwei: total1 } = await process([
           fwr(LEGACY_MODULE_ID, 1, 1),
           fwr(LEGACY_MODULE_ID, 1, 2),
         ]);
-        const { totalExitBalanceEth: total2 } = await process([
+        const { totalExitBalanceGwei: total2 } = await process([
           fwr(LEGACY_MODULE_ID, 1, 100),
           fwr(LEGACY_MODULE_ID, 1, 200),
         ]);
 
         expect(total1).to.equal(total2);
-        expect(total1).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH * 2n);
+        expect(total1).to.equal(LEGACY_MODULE_MAX_BALANCE_GWEI * 2n);
       });
     });
 
     describe("PWR weight", () => {
       it("should weigh a PWR at its amount", async () => {
-        const { totalExitBalanceEth } = await process([pwr(MAXEB_MODULE_ID_1, 1, 10, 16n * GWEI_PER_ETH)]);
-        expect(totalExitBalanceEth).to.equal(16n);
+        const { totalExitBalanceGwei } = await process([pwr(MAXEB_MODULE_ID_1, 1, 10, 16n * GWEI_PER_ETH)]);
+        expect(totalExitBalanceGwei).to.equal(16n * GWEI_PER_ETH);
       });
 
-      it("should revert when PWR amounts add up to whole ETH but are not whole themselves", async () => {
-        const oneAndHalfEth = GWEI_PER_ETH + GWEI_PER_ETH / 2n;
-        await expect(
-          process([pwr(MAXEB_MODULE_ID_1, 1, 10, oneAndHalfEth), pwr(MAXEB_MODULE_ID_1, 1, 11, oneAndHalfEth)]),
-        )
-          .to.be.revertedWithCustomError(oracle, "WithdrawalAmountNotWholeEth")
-          .withArgs(0, oneAndHalfEth);
+      it("should sum PWR amounts to the gwei", async () => {
+        const amounts = [GWEI_PER_ETH + 1n, GWEI_PER_ETH + GWEI_PER_ETH / 2n];
+        const { intents, totalExitBalanceGwei } = await process(
+          amounts.map((amount, i) => pwr(MAXEB_MODULE_ID_1, 1, 10 + i, amount)),
+        );
+        expect(intents.map(({ amount }) => amount)).to.deep.equal(amounts);
+        expect(totalExitBalanceGwei).to.equal(2n * GWEI_PER_ETH + GWEI_PER_ETH / 2n + 1n);
       });
 
       it("should sum PWR amounts of all records and modules", async () => {
-        const { totalExitBalanceEth } = await process([
+        const { totalExitBalanceGwei } = await process([
           pwr(MAXEB_MODULE_ID_1, 1, 10, GWEI_PER_ETH),
           pwr(MAXEB_MODULE_ID_1, 1, 11, 2n * GWEI_PER_ETH),
           pwr(MAXEB_MODULE_ID_2, 2, 20, 2016n * GWEI_PER_ETH),
         ]);
-        expect(totalExitBalanceEth).to.equal(2019n);
+        expect(totalExitBalanceGwei).to.equal(2019n * GWEI_PER_ETH);
       });
 
       it("should sum PWR and FWR weights in a mixed report", async () => {
-        const { totalExitBalanceEth } = await process([
+        const { totalExitBalanceGwei } = await process([
           fwr(LEGACY_MODULE_ID, 1, 10),
           fwr(MAXEB_MODULE_ID_1, 2, 20),
           pwr(MAXEB_MODULE_ID_2, 3, 30, 10n * GWEI_PER_ETH),
         ]);
-        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH + MAXEB_MODULE_MAX_BALANCE_ETH + 10n);
+        expect(totalExitBalanceGwei).to.equal(
+          LEGACY_MODULE_MAX_BALANCE_GWEI + MAXEB_MODULE_MAX_BALANCE_GWEI + 10n * GWEI_PER_ETH,
+        );
       });
 
       it("should not apply the module weight to a PWR", async () => {
-        const { totalExitBalanceEth } = await process([pwr(MAXEB_MODULE_ID_1, 1, 10, GWEI_PER_ETH)]);
-        expect(totalExitBalanceEth).to.equal(1n);
+        const { totalExitBalanceGwei } = await process([pwr(MAXEB_MODULE_ID_1, 1, 10, GWEI_PER_ETH)]);
+        expect(totalExitBalanceGwei).to.equal(GWEI_PER_ETH);
       });
     });
 
@@ -228,7 +230,7 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
           { moduleId: MAXEB_MODULE_ID_1, nodeOpId: 1, keyIndex: 10, pubkey: maxEBPubkey },
         ]);
 
-        const { intents, totalExitBalanceEth } = await process([
+        const { intents, totalExitBalanceGwei } = await process([
           fwr(LEGACY_MODULE_ID, 1, 10),
           fwr(MAXEB_MODULE_ID_1, 1, 10),
           fwr(LEGACY_MODULE_ID, 1, 10),
@@ -241,7 +243,7 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
           legacyPubkey,
           maxEBPubkey,
         ]);
-        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH * 2n + MAXEB_MODULE_MAX_BALANCE_ETH * 2n);
+        expect(totalExitBalanceGwei).to.equal(LEGACY_MODULE_MAX_BALANCE_GWEI * 2n + MAXEB_MODULE_MAX_BALANCE_GWEI * 2n);
       });
 
       it("should check partial withdrawals against the record's own module", async () => {
@@ -260,24 +262,24 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
     describe("Configuration", () => {
       it("should handle large number of validators", async () => {
         const requests = Array.from({ length: 100 }, (_, i) => fwr(LEGACY_MODULE_ID, 1, i));
-        const { totalExitBalanceEth } = await process(requests);
-        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH * 100n);
+        const { totalExitBalanceGwei } = await process(requests);
+        expect(totalExitBalanceGwei).to.equal(LEGACY_MODULE_MAX_BALANCE_GWEI * 100n);
       });
 
       it("should handle module with 0x02 withdrawal credentials (MaxEB)", async () => {
         await stakingRouter.setStakingModuleWithdrawalCredentialsType(999, 0x02);
         await stakingRouter.setStakingModuleAddress(999, await mockModule.getAddress());
 
-        const { totalExitBalanceEth } = await process([fwr(999, 1, 10)]);
-        expect(totalExitBalanceEth).to.equal(MAXEB_MODULE_MAX_BALANCE_ETH);
+        const { totalExitBalanceGwei } = await process([fwr(999, 1, 10)]);
+        expect(totalExitBalanceGwei).to.equal(MAXEB_MODULE_MAX_BALANCE_GWEI);
       });
 
       it("should handle module with 0x01 withdrawal credentials (Legacy)", async () => {
         await stakingRouter.setStakingModuleWithdrawalCredentialsType(888, 0x01);
         await stakingRouter.setStakingModuleAddress(888, await mockModule.getAddress());
 
-        const { totalExitBalanceEth } = await process([fwr(888, 1, 10)]);
-        expect(totalExitBalanceEth).to.equal(LEGACY_MODULE_MAX_BALANCE_ETH);
+        const { totalExitBalanceGwei } = await process([fwr(888, 1, 10)]);
+        expect(totalExitBalanceGwei).to.equal(LEGACY_MODULE_MAX_BALANCE_GWEI);
       });
 
       it("uses MaxEB weights from sanity checker and applies governance updates", async () => {
@@ -289,12 +291,12 @@ describe("WithdrawalsOracle.sol:balanceCalculation", () => {
         expect(await oracle.MAX_EFFECTIVE_BALANCE_WEIGHT_WC_TYPE_02()).to.equal(4_096n);
 
         // the weights apply to FWRs only: a 1 ETH PWR still weighs 1 ETH
-        const { totalExitBalanceEth } = await process([
+        const { totalExitBalanceGwei } = await process([
           fwr(LEGACY_MODULE_ID, 1, 10),
           fwr(MAXEB_MODULE_ID_1, 2, 20),
           pwr(MAXEB_MODULE_ID_2, 3, 30, GWEI_PER_ETH),
         ]);
-        expect(totalExitBalanceEth).to.equal(40n + 4_096n + 1n);
+        expect(totalExitBalanceGwei).to.equal((40n + 4_096n + 1n) * GWEI_PER_ETH);
       });
 
       it("reverts for unconfigured modules", async () => {

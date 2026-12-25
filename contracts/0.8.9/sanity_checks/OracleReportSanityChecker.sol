@@ -113,6 +113,7 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     uint256 private constant DEFAULT_TIME_ELAPSED = 1 hours;
     uint256 private constant DEFAULT_CL_BALANCE = 1 gwei;
     uint256 private constant SECONDS_PER_DAY = 24 * 60 * 60;
+    uint256 private constant GWEI_PER_ETH = 1e9;
     uint256 private constant ANNUAL_BALANCE_INCREASE_DENOMINATOR = 365 days * MAX_BASIS_POINTS;
 
     ILidoLocator private immutable LIDO_LOCATOR;
@@ -442,14 +443,11 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
 
     /// @notice Checks the total balance of the withdrawal requests of one WithdrawalsOracle report:
     ///         a partial withdrawal counts at its amount, a full withdrawal at the max-EB weight of its WC type
-    /// @param _maxBalanceWithdrawalRequestedPerReportInEth Total balance in ETH requested by the report
-    function checkWithdrawalsOracleReport(uint256 _maxBalanceWithdrawalRequestedPerReportInEth)
-        external
-        view
-    {
-        uint256 limit = _operationalLimits.maxBalanceWithdrawalRequestedPerReportInEth;
-        if (_maxBalanceWithdrawalRequestedPerReportInEth > limit) {
-            revert IncorrectSumOfExitBalancePerReport(_maxBalanceWithdrawalRequestedPerReportInEth);
+    /// @param _totalExitBalanceGwei Total balance in gwei requested by the report
+    function checkWithdrawalsOracleReport(uint256 _totalExitBalanceGwei) external view {
+        uint256 limitGwei = uint256(_operationalLimits.maxBalanceWithdrawalRequestedPerReportInEth) * GWEI_PER_ETH;
+        if (_totalExitBalanceGwei > limitGwei) {
+            revert IncorrectSumOfExitBalancePerReport(_totalExitBalanceGwei);
         }
     }
 
@@ -950,7 +948,7 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     error InconsistentValidatorsBalanceByModule(uint256 expected, uint256 actual);
     error IncorrectTotalPendingBalance(uint256 maxAllowed, uint256 actual);
     error IncorrectTotalModuleValidatorsBalanceIncrease(uint256 maxAllowed, uint256 actual);
-    error IncorrectSumOfExitBalancePerReport(uint256 maxBalanceSum);
+    error IncorrectSumOfExitBalancePerReport(uint256 totalExitBalanceGwei);
     error IncorrectRequestFinalization(uint256 requestCreationTimestamp);
     error IncorrectSimulatedShareRate(uint256 simulatedShareRate, uint256 actualShareRate);
     error TooManyItemsPerExtraDataTransaction(uint256 maxItemsCount, uint256 receivedItemsCount);

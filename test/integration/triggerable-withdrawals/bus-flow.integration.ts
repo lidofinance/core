@@ -360,7 +360,7 @@ describe("Integration: TriggerableWithdrawalsBus flow", () => {
       const { operatorId, keyIndices, pubkeys } = await cmv2EnsureDepositedOperatorKeys(ctx, 1n, {
         name: "bus-flow-pwr",
       });
-      const amount = GWEI_PER_ETH;
+      const amount = GWEI_PER_ETH + 1n; // any amount in gwei, not only a whole number of ETH
 
       await expect(
         submitReport([{ moduleId: Number(moduleId), nodeOpId: operatorId, keyIndex: keyIndices[0], amount }]),

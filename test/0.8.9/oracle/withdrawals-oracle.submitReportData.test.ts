@@ -235,7 +235,8 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
       for (const { name, amount } of [
         { name: "equals MIN_PWR_AMOUNT", amount: MIN_PWR_AMOUNT_GWEI },
-        { name: "is one ETH above MIN_PWR_AMOUNT", amount: MIN_PWR_AMOUNT_GWEI + GWEI_PER_ETH },
+        { name: "is 1 gwei above MIN_PWR_AMOUNT", amount: MIN_PWR_AMOUNT_GWEI + 1n },
+        { name: "is 1 gwei below MAX_PWR_AMOUNT", amount: MAX_PWR_AMOUNT_GWEI - 1n },
         { name: "equals MAX_PWR_AMOUNT", amount: MAX_PWR_AMOUNT_GWEI },
       ]) {
         it(`pass if PWR amount ${name}`, async () => {
@@ -256,23 +257,8 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
           error: "WithdrawalAmountTooSmall",
         },
         {
-          name: "is 1 gwei above MIN_PWR_AMOUNT",
-          amount: MIN_PWR_AMOUNT_GWEI + 1n,
-          error: "WithdrawalAmountNotWholeEth",
-        },
-        {
-          name: "is 1 gwei below MAX_PWR_AMOUNT",
-          amount: MAX_PWR_AMOUNT_GWEI - 1n,
-          error: "WithdrawalAmountNotWholeEth",
-        },
-        {
           name: "is 1 gwei above MAX_PWR_AMOUNT",
           amount: MAX_PWR_AMOUNT_GWEI + 1n,
-          error: "WithdrawalAmountNotWholeEth",
-        },
-        {
-          name: "is one ETH above MAX_PWR_AMOUNT",
-          amount: MAX_PWR_AMOUNT_GWEI + GWEI_PER_ETH,
           error: "WithdrawalAmountTooLarge",
         },
       ]) {
@@ -288,8 +274,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
 
       for (const { error, invalidAmount } of [
         { error: "WithdrawalAmountTooSmall", invalidAmount: MIN_PWR_AMOUNT_GWEI - 1n },
-        { error: "WithdrawalAmountNotWholeEth", invalidAmount: 32n * GWEI_PER_ETH + 1n },
-        { error: "WithdrawalAmountTooLarge", invalidAmount: MAX_PWR_AMOUNT_GWEI + GWEI_PER_ETH },
+        { error: "WithdrawalAmountTooLarge", invalidAmount: MAX_PWR_AMOUNT_GWEI + 1n },
       ]) {
         it(`reverts the whole report with ${error} and the index of the invalid record`, async () => {
           await stakingRouter.setStakingModulePartialWithdrawalsAllowed(5, true);
@@ -490,7 +475,7 @@ describe("WithdrawalsOracle.sol:submitReportData", () => {
         const actualBalance = 2_048n * 2n;
         await expect(oracle.connect(member1).submitReportData(reportData, oracleVersion))
           .to.be.revertedWithCustomError(oracleReportSanityChecker, "IncorrectSumOfExitBalancePerReport")
-          .withArgs(actualBalance);
+          .withArgs(actualBalance * GWEI_PER_ETH);
       });
       it("pass if requests amount equals to limit", async () => {
         // Module 5 (not curated) = 2048 ETH per validator

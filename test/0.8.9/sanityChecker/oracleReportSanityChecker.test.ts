@@ -783,14 +783,14 @@ describe("OracleReportSanityChecker", () => {
     it("checks exit balance, node-operator count, and extra-data item count at exact boundaries", async () => {
       const { checker } = await loadFixture(deployFixture);
 
+      // the limit is stored in ETH, the report balance is checked in gwei
+      const exitBalanceLimitGwei = limits.maxBalanceWithdrawalRequestedPerReportInEth * 10n ** 9n;
       await expect(checker.checkWithdrawalsOracleReport(0n)).not.to.be.reverted;
-      await expect(checker.checkWithdrawalsOracleReport(limits.maxBalanceWithdrawalRequestedPerReportInEth - 1n)).not.to
-        .be.reverted;
-      await expect(checker.checkWithdrawalsOracleReport(limits.maxBalanceWithdrawalRequestedPerReportInEth)).not.to.be
-        .reverted;
-      await expect(checker.checkWithdrawalsOracleReport(limits.maxBalanceWithdrawalRequestedPerReportInEth + 1n))
+      await expect(checker.checkWithdrawalsOracleReport(exitBalanceLimitGwei - 1n)).not.to.be.reverted;
+      await expect(checker.checkWithdrawalsOracleReport(exitBalanceLimitGwei)).not.to.be.reverted;
+      await expect(checker.checkWithdrawalsOracleReport(exitBalanceLimitGwei + 1n))
         .to.be.revertedWithCustomError(checker, "IncorrectSumOfExitBalancePerReport")
-        .withArgs(limits.maxBalanceWithdrawalRequestedPerReportInEth + 1n);
+        .withArgs(exitBalanceLimitGwei + 1n);
 
       await expect(checker.checkNodeOperatorsPerExtraDataItemCount(7n, limits.maxNodeOperatorsPerExtraDataItem)).not.to
         .be.reverted;

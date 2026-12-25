@@ -42,7 +42,7 @@ contract WithdrawalsOracle__Harness is WithdrawalsOracle, ITimeProvider {
     // Expose internal function for unit testing
     function processWithdrawalRequests(
         bytes calldata data
-    ) external returns (WithdrawalIntent[] memory intents, uint256 totalExitBalanceEth) {
+    ) external returns (WithdrawalIntent[] memory intents, uint256 totalExitBalanceGwei) {
         return _processWithdrawalRequests(data);
     }
 }
