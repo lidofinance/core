@@ -183,10 +183,11 @@ hashConsensusInitialEpoch = 467564
 # TODO: placeholder, set the real deadline once the SR phase 2 vote is scheduled.
 expiryTimestamp = 1830297599 # December 31, 2027 at 23:59:59 UTC
 # The Dual Governance proposal executes only within this daily UTC window, as in earlier votes. The vote moves the
-# oracle consensus versions, so it must run after the AccountingOracle report of the day. The post-upgrade checks
-# accept the new WithdrawalsOracle frame only in the live WO frame that starts with the AO frame (12:00:23-16:48:23 UTC).
+# oracle consensus versions, so it must run after the AccountingOracle report of the day: the window starts about
+# 2 hours after the AO frame start. The post-upgrade checks accept the new WithdrawalsOracle frame only in the live
+# WO frame that starts with the AO frame (12:00:23-16:48:23 UTC).
 timeConstraintsContract = "0x2a30F5aC03187674553024296bed35Aa49749DDa" # Dual Governance TimeConstraints
-enabledDaySpanStart = 46800 # 13:00 UTC
+enabledDaySpanStart = 50400 # 14:00 UTC
 enabledDaySpanEnd = 59400 # 16:30 UTC
 # Easy Track factories of the exit request hash delivery that LIP-38 removes from the WithdrawalsOracle
 curatedSubmitExitRequestHashesFactory = "0x4F716AD3Cc7A3A5cdA2359e5B2c84335c171dCde"
