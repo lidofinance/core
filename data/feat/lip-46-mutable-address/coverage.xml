@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage lines-valid="6120"  lines-covered="5909"  line-rate="0.9655"  branches-valid="2880"  branches-covered="2662"  branch-rate="0.9243000000000001"  timestamp="1798465171822" complexity="0" version="0.1">
+<coverage lines-valid="6124"  lines-covered="5913"  line-rate="0.9655"  branches-valid="2890"  branches-covered="2672"  branch-rate="0.9246"  timestamp="1798466708296" complexity="0" version="0.1">
 <sources>
 	<source>/home/runner/work/core/core</source>
 </sources>
@@ -2861,25 +2861,35 @@
 		</class>
 		<class name="PQRequestGateway.sol"  filename="contracts/0.8.25/pq/PQRequestGateway.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
+			<method name="whenNotShutdown"  hits="29"  signature="()V" >
+				<lines><line number="34"  hits="29" /></lines>
+			</method>
 			<method name="constructor"  hits="6"  signature="()V" >
-				<lines><line number="30"  hits="6" /></lines>
+				<lines><line number="39"  hits="6" /></lines>
 			</method>
 			<method name="addPQRegistrationRequests"  hits="11"  signature="()V" >
-				<lines><line number="45"  hits="11" /></lines>
+				<lines><line number="54"  hits="11" /></lines>
 			</method>
 			<method name="addPQConsolidationRequests"  hits="6"  signature="()V" >
-				<lines><line number="60"  hits="6" /></lines>
+				<lines><line number="69"  hits="6" /></lines>
+			</method>
+			<method name="shutdown"  hits="3"  signature="()V" >
+				<lines><line number="76"  hits="3" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="31"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="32"  hits="5"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="34"  hits="4"  branch="false" />
-			<line number="36"  hits="4"  branch="false" />
-			<line number="46"  hits="11"  branch="false" />
-			<line number="48"  hits="11"  branch="false" />
-			<line number="61"  hits="6"  branch="false" />
-			<line number="63"  hits="6"  branch="false" />
+			<line number="35"  hits="29"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="36"  hits="22"  branch="false" />
+			<line number="40"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="41"  hits="5"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="43"  hits="4"  branch="false" />
+			<line number="45"  hits="4"  branch="false" />
+			<line number="55"  hits="11"  branch="false" />
+			<line number="57"  hits="11"  branch="false" />
+			<line number="70"  hits="6"  branch="false" />
+			<line number="72"  hits="6"  branch="false" />
+			<line number="77"  hits="3"  branch="false" />
+			<line number="79"  hits="3"  branch="false" />
 		</lines>
 		</class>
 	</classes>
@@ -4042,19 +4052,19 @@
 		</class>
 		<class name="PausableUntilWithRoles.sol"  filename="contracts/0.8.25/utils/PausableUntilWithRoles.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="resume"  hits="8"  signature="()V" >
-				<lines><line number="31"  hits="8" /></lines>
+			<method name="resume"  hits="10"  signature="()V" >
+				<lines><line number="31"  hits="10" /></lines>
 			</method>
-			<method name="pauseFor"  hits="23"  signature="()V" >
-				<lines><line number="42"  hits="23" /></lines>
+			<method name="pauseFor"  hits="25"  signature="()V" >
+				<lines><line number="42"  hits="25" /></lines>
 			</method>
 			<method name="pauseUntil"  hits="3"  signature="()V" >
 				<lines><line number="53"  hits="3" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="32"  hits="8"  branch="false" />
-			<line number="43"  hits="23"  branch="false" />
+			<line number="32"  hits="10"  branch="false" />
+			<line number="43"  hits="25"  branch="false" />
 			<line number="54"  hits="3"  branch="false" />
 		</lines>
 		</class>
@@ -4881,10 +4891,10 @@
 			<line number="168"  hits="1"  branch="false" />
 			<line number="169"  hits="1"  branch="false" />
 			<line number="171"  hits="1"  branch="false" />
-			<line number="172"  hits="26"  branch="false" />
-			<line number="173"  hits="26"  branch="false" />
-			<line number="175"  hits="26"  branch="false" />
-			<line number="176"  hits="26"  branch="false" />
+			<line number="172"  hits="11"  branch="false" />
+			<line number="173"  hits="11"  branch="false" />
+			<line number="175"  hits="11"  branch="false" />
+			<line number="176"  hits="11"  branch="false" />
 			<line number="182"  hits="3"  branch="true"  condition-coverage="50% (1/2)" />
 			<line number="183"  hits="0"  branch="false" />
 			<line number="185"  hits="3"  branch="false" />
@@ -7120,8 +7130,8 @@
 			<method name="isGuardian"  hits="6"  signature="()V" >
 				<lines><line number="265"  hits="6" /></lines>
 			</method>
-			<method name="_isGuardian"  hits="282"  signature="()V" >
-				<lines><line number="269"  hits="282" /></lines>
+			<method name="_isGuardian"  hits="283"  signature="()V" >
+				<lines><line number="269"  hits="283" /></lines>
 			</method>
 			<method name="getGuardianIndex"  hits="24"  signature="()V" >
 				<lines><line number="279"  hits="24" /></lines>
@@ -7165,8 +7175,8 @@
 			<method name="_verifyAttestSignatures"  hits="14"  signature="()V" >
 				<lines><line number="490"  hits="14" /></lines>
 			</method>
-			<method name="_isValidGuardianSignature"  hits="56"  signature="()V" >
-				<lines><line number="525"  hits="56" /></lines>
+			<method name="_isValidGuardianSignature"  hits="57"  signature="()V" >
+				<lines><line number="525"  hits="57" /></lines>
 			</method>
 			<method name="unvetSigningKeys"  hits="32"  signature="()V" >
 				<lines><line number="554"  hits="32" /></lines>
@@ -7208,7 +7218,7 @@
 			<line number="248"  hits="30"  branch="false" />
 			<line number="257"  hits="77"  branch="false" />
 			<line number="266"  hits="6"  branch="false" />
-			<line number="270"  hits="282"  branch="false" />
+			<line number="270"  hits="283"  branch="false" />
 			<line number="280"  hits="24"  branch="false" />
 			<line number="284"  hits="24"  branch="false" />
 			<line number="295"  hits="39"  branch="false" />
@@ -7271,15 +7281,15 @@
 			<line number="487"  hits="9"  branch="false" />
 			<line number="498"  hits="14"  branch="false" />
 			<line number="500"  hits="14"  branch="false" />
-			<line number="501"  hits="23"  branch="false" />
-			<line number="502"  hits="23"  branch="false" />
-			<line number="503"  hits="23"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="505"  hits="21"  branch="false" />
-			<line number="516"  hits="21"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="517"  hits="18"  branch="false" />
-			<line number="519"  hits="18"  branch="false" />
-			<line number="520"  hits="18"  branch="false" />
-			<line number="530"  hits="56"  branch="false" />
+			<line number="501"  hits="24"  branch="false" />
+			<line number="502"  hits="24"  branch="false" />
+			<line number="503"  hits="24"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="505"  hits="22"  branch="false" />
+			<line number="516"  hits="22"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="517"  hits="19"  branch="false" />
+			<line number="519"  hits="19"  branch="false" />
+			<line number="520"  hits="19"  branch="false" />
+			<line number="530"  hits="57"  branch="false" />
 			<line number="564"  hits="32"  branch="false" />
 			<line number="565"  hits="32"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="567"  hits="31"  branch="false" />
@@ -10987,50 +10997,50 @@
 			<method name="whenResumed"  hits="1367"  signature="()V" >
 				<lines><line number="32"  hits="1367" /></lines>
 			</method>
-			<method name="isPaused"  hits="1520"  signature="()V" >
-				<lines><line number="38"  hits="1520" /></lines>
+			<method name="isPaused"  hits="1526"  signature="()V" >
+				<lines><line number="38"  hits="1526" /></lines>
 			</method>
 			<method name="getResumeSinceTimestamp"  hits="6"  signature="()V" >
 				<lines><line number="46"  hits="6" /></lines>
 			</method>
-			<method name="_checkPaused"  hits="17"  signature="()V" >
-				<lines><line number="50"  hits="17" /></lines>
+			<method name="_checkPaused"  hits="19"  signature="()V" >
+				<lines><line number="50"  hits="19" /></lines>
 			</method>
-			<method name="_checkResumed"  hits="1457"  signature="()V" >
-				<lines><line number="56"  hits="1457" /></lines>
+			<method name="_checkResumed"  hits="1459"  signature="()V" >
+				<lines><line number="56"  hits="1459" /></lines>
 			</method>
-			<method name="_resume"  hits="17"  signature="()V" >
-				<lines><line number="62"  hits="17" /></lines>
+			<method name="_resume"  hits="19"  signature="()V" >
+				<lines><line number="62"  hits="19" /></lines>
 			</method>
-			<method name="_pauseFor"  hits="50"  signature="()V" >
-				<lines><line number="68"  hits="50" /></lines>
+			<method name="_pauseFor"  hits="52"  signature="()V" >
+				<lines><line number="68"  hits="52" /></lines>
 			</method>
 			<method name="_pauseUntil"  hits="40"  signature="()V" >
 				<lines><line number="81"  hits="40" /></lines>
 			</method>
-			<method name="_setPausedState"  hits="79"  signature="()V" >
-				<lines><line number="94"  hits="79" /></lines>
+			<method name="_setPausedState"  hits="81"  signature="()V" >
+				<lines><line number="94"  hits="81" /></lines>
 			</method>
 		</methods>
 		<lines>
 			<line number="33"  hits="1367"  branch="false" />
 			<line number="34"  hits="1336"  branch="false" />
-			<line number="39"  hits="1520"  branch="false" />
+			<line number="39"  hits="1526"  branch="false" />
 			<line number="47"  hits="6"  branch="false" />
-			<line number="51"  hits="17"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="51"  hits="19"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="52"  hits="4"  branch="false" />
-			<line number="57"  hits="1457"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="57"  hits="1459"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="58"  hits="36"  branch="false" />
-			<line number="63"  hits="17"  branch="false" />
-			<line number="64"  hits="13"  branch="false" />
-			<line number="65"  hits="13"  branch="false" />
-			<line number="69"  hits="50"  branch="false" />
-			<line number="70"  hits="47"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="72"  hits="44"  branch="false" />
-			<line number="73"  hits="44"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="63"  hits="19"  branch="false" />
+			<line number="64"  hits="15"  branch="false" />
+			<line number="65"  hits="15"  branch="false" />
+			<line number="69"  hits="52"  branch="false" />
+			<line number="70"  hits="49"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="72"  hits="46"  branch="false" />
+			<line number="73"  hits="46"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="74"  hits="4"  branch="false" />
-			<line number="76"  hits="40"  branch="false" />
-			<line number="78"  hits="44"  branch="false" />
+			<line number="76"  hits="42"  branch="false" />
+			<line number="78"  hits="46"  branch="false" />
 			<line number="82"  hits="40"  branch="false" />
 			<line number="83"  hits="38"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="85"  hits="35"  branch="false" />
@@ -11038,10 +11048,10 @@
 			<line number="87"  hits="11"  branch="false" />
 			<line number="89"  hits="24"  branch="false" />
 			<line number="91"  hits="35"  branch="false" />
-			<line number="95"  hits="79"  branch="false" />
-			<line number="96"  hits="79"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="95"  hits="81"  branch="false" />
+			<line number="96"  hits="81"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="97"  hits="28"  branch="false" />
-			<line number="99"  hits="51"  branch="false" />
+			<line number="99"  hits="53"  branch="false" />
 		</lines>
 		</class>
 	</classes>
