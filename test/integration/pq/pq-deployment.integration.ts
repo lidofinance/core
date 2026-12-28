@@ -73,7 +73,11 @@ describe("Integration: PQ registration deployment", () => {
       expect(await adapter.STAKING_MODULE()).to.equal(module!.stakingModuleAddress);
       expect(await adapter.SWEEP_THRESHOLD()).to.equal(sweepThreshold);
     }
-    expect(PQ_REGISTRATION_ADAPTERS.flatMap(({ contract }) => ctx.contracts[contract] ?? [])).to.not.be.empty;
+    // Only a scratch deployment can come without the staking modules
+    if (!ctx.isScratch) {
+      const adapters = PQ_REGISTRATION_ADAPTERS.flatMap(({ contract }) => ctx.contracts[contract] ?? []);
+      expect(adapters).to.have.lengthOf(PQ_REGISTRATION_ADAPTERS.length);
+    }
   });
 
   it("deploys the PQConsolidationAdapter only with CMv2, bound to CMv2", async () => {

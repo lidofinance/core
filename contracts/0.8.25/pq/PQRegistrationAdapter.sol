@@ -17,7 +17,7 @@ interface IBaseModule is IStakingModule {
 /// @notice Entry point for node operators of a staking module to register PQ material for their validators
 contract PQRegistrationAdapter is IPQRegistrationAdapter, PausableUntilWithRoles {
     IPQRequestGateway public immutable PQ_REQUEST_GATEWAY;
-    IBaseModule public immutable STAKING_MODULE;
+    IStakingModule public immutable STAKING_MODULE;
     /// @inheritdoc IPQRegistrationAdapter
     uint16 public immutable SWEEP_THRESHOLD;
 
@@ -30,7 +30,7 @@ contract PQRegistrationAdapter is IPQRegistrationAdapter, PausableUntilWithRoles
         if (sweepThreshold == 0) revert ZeroArgument("sweepThreshold");
 
         PQ_REQUEST_GATEWAY = IPQRequestGateway(pqRequestGateway);
-        STAKING_MODULE = IBaseModule(stakingModule);
+        STAKING_MODULE = IStakingModule(stakingModule);
         SWEEP_THRESHOLD = sweepThreshold;
 
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
@@ -89,7 +89,7 @@ contract PQRegistrationAdapter is IPQRegistrationAdapter, PausableUntilWithRoles
     }
 
     function _getNodeOperatorOwner(uint256 nodeOperatorId) internal view returns (address owner) {
-        owner = STAKING_MODULE.getNodeOperatorOwner(nodeOperatorId);
+        owner = IBaseModule(address(STAKING_MODULE)).getNodeOperatorOwner(nodeOperatorId);
         if (owner == address(0)) revert NodeOperatorDoesNotExist();
     }
 }

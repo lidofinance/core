@@ -1,4 +1,5 @@
 import { ethers } from "hardhat";
+import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
   LidoLocator,
@@ -90,6 +91,11 @@ export async function main() {
     newConsolidationBusImpl: state[Sk.consolidationBus].implementation.address,
     withdrawalVault: getAddress(Sk.withdrawalVault, state),
     newWithdrawalVaultImpl: state[Sk.withdrawalVault].implementation.address,
+    pqRequestGateway: getAddress(Sk.pqRequestGateway, state),
+    pqRegistrationRequestSetter: nonZeroAddress(
+      readUpgradeParameters().consolidationMigrator.consolidationCommittee,
+      "pqRegistrationRequestSetter",
+    ),
 
     oldValidatorExitDelayVerifier: await locator.validatorExitDelayVerifier(),
     newValidatorExitDelayVerifier: getAddress(Sk.validatorExitDelayVerifier, state),

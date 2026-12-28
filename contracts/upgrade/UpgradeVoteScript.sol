@@ -11,7 +11,7 @@ import {IOssifiableProxy} from "contracts/common/interfaces/IOssifiableProxy.sol
 
 import {UpgradeConfig} from "./UpgradeConfig.sol";
 import {UpgradeTemplate} from "./UpgradeTemplate.sol";
-import {IWithdrawalsManagerProxy} from "./UpgradeTypes.sol";
+import {IWithdrawalsManagerProxy, IWithdrawalVault} from "./UpgradeTypes.sol";
 import {IForwarder} from "./interfaces/IForwarder.sol";
 import {CallsScriptBuilder} from "./utils/CallScriptBuilder.sol";
 import {OmnibusBase} from "./utils/OmnibusBase.sol";
@@ -113,11 +113,14 @@ contract UpgradeVoteScript is OmnibusBase {
             config.CONSOLIDATION_BUS(),
             abi.encodeCall(IOssifiableProxy.proxy__upgradeTo, (config.NEW_CONSOLIDATION_BUS_IMPL()))
         );
-        // No setup calldata: `finalizeUpgrade_v4` is called separately, after this upgrade.
+        // `finalizeUpgrade_v4` has no caller check, so it must run in the same call as the upgrade.
         items[i++] = _item(
-            "Upgrade WithdrawalVault implementation",
+            "Upgrade WithdrawalVault implementation and finalize v4",
             config.WITHDRAWAL_VAULT(),
-            abi.encodeCall(IWithdrawalsManagerProxy.proxy_upgradeTo, (config.NEW_WITHDRAWAL_VAULT_IMPL(), ""))
+            abi.encodeCall(
+                IWithdrawalsManagerProxy.proxy_upgradeTo,
+                (config.NEW_WITHDRAWAL_VAULT_IMPL(), abi.encodeCall(IWithdrawalVault.finalizeUpgrade_v4, ()))
+            )
         );
 
         // --- New ValidatorExitDelayVerifier ---

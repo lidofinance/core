@@ -32,6 +32,9 @@ struct UpgradeParameters {
     address newConsolidationBusImpl;
     address withdrawalVault;
     address newWithdrawalVaultImpl;
+    // immutables of the new WithdrawalVault implementation
+    address pqRequestGateway;
+    address pqRegistrationRequestSetter;
     // non-upgradeable contracts replaced by a fresh deployment
     address oldValidatorExitDelayVerifier;
     address newValidatorExitDelayVerifier;
@@ -86,15 +89,23 @@ interface IConsolidationGateway {
         );
 }
 
-/// @dev The two contracts this upgrade redeploys only because they hold the consolidation gateway
-///      in an immutable. Both expose it, so the template can prove the new implementations point at
-///      the replacement rather than trusting the deployment step.
+/// @dev These two hold the consolidation gateway in an immutable, and `WithdrawalVault` also holds
+///      the PQ addresses. Both expose them, so the template can prove the new implementations point
+///      at the right contracts rather than trusting the deployment step.
 interface IConsolidationBus {
     function getConsolidationGateway() external view returns (address);
 }
 
 interface IWithdrawalVault {
     function CONSOLIDATION_GATEWAY() external view returns (address);
+
+    function PQ_REQUEST_GATEWAY() external view returns (address);
+
+    function PQ_REGISTRATION_REQUEST_SETTER() external view returns (address);
+
+    function getContractVersion() external view returns (uint256);
+
+    function finalizeUpgrade_v4() external;
 }
 
 /// @dev Implemented by every contract whose Gloas fork switch this upgrade introduces:

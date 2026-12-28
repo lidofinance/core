@@ -1,15 +1,22 @@
 import { ethers } from "hardhat";
 
-export async function getNetworkName(): Promise<string> {
-  let clientVersion = await ethers.provider.send("web3_clientVersion");
+async function findDevelopmentClient(): Promise<string | undefined> {
+  const clientVersion = await ethers.provider.send("web3_clientVersion");
 
   if (typeof clientVersion !== "string") {
     throw new Error("Failed to retrieve client version!");
   }
 
-  clientVersion = clientVersion.toLowerCase();
-  if (clientVersion.includes("hardhat")) return "hardhat";
-  if (clientVersion.includes("anvil")) return "anvil";
+  return ["hardhat", "anvil"].find((client) => clientVersion.toLowerCase().includes(client));
+}
 
-  throw new Error("Unexpected client!");
+/** Hardhat and Anvil can impersonate accounts, a live network cannot. */
+export async function isDevelopmentNode(): Promise<boolean> {
+  return (await findDevelopmentClient()) !== undefined;
+}
+
+export async function getNetworkName(): Promise<string> {
+  const client = await findDevelopmentClient();
+  if (!client) throw new Error("Unexpected client!");
+  return client;
 }

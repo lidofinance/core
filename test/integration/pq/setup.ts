@@ -101,18 +101,26 @@ const csmAddUndepositedKey = async (ctx: ProtocolContext, moduleName: string): P
   return { operatorId, keyIndex: 0n };
 };
 
-const csmEnsureDepositedKey = async (ctx: ProtocolContext): Promise<OperatorKey> => {
-  const module = getStakingModule(ctx, "Community Staking");
+const findDepositedKey = async (module: ReturnType<typeof getStakingModule>): Promise<OperatorKey | undefined> => {
   const operatorsCount: bigint = await module.getNodeOperatorsCount();
   for (let operatorId = 0n; operatorId < operatorsCount; operatorId++) {
     const { totalDepositedValidators } = await module.getNodeOperatorSummary(operatorId);
     if (totalDepositedValidators > 0n) return { operatorId, keyIndex: totalDepositedValidators - 1n };
   }
+};
 
-  const key = await csmAddUndepositedKey(ctx, "Community Staking");
+const csmEnsureDepositedKey = async (ctx: ProtocolContext): Promise<OperatorKey> => {
+  const module = getStakingModule(ctx, "Community Staking");
+  const depositedKey = await findDepositedKey(module);
+  if (depositedKey) return depositedKey;
+
+  await csmAddUndepositedKey(ctx, "Community Staking");
   await depositAndReportValidators(ctx, ctx.modules.csm!.id, 1n);
 
-  return key;
+  // The deposit goes to the first key in the queue, which can belong to another operator
+  const newDepositedKey = await findDepositedKey(module);
+  if (!newDepositedKey) throw new Error("CSM has no deposited key after a deposit");
+  return newDepositedKey;
 };
 
 export const PQ_REGISTRATION_ADAPTERS = [

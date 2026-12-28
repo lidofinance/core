@@ -5,6 +5,8 @@ import { ICircuitBreaker, PQConsolidationAdapter, PQRegistrationAdapter, PQReque
 import { impersonate } from "lib/account";
 import { loadContract, LoadedContract } from "lib/contract";
 import { deployWithoutProxy, makeTx } from "lib/deploy";
+import { log } from "lib/log";
+import { isDevelopmentNode } from "lib/network";
 import { readNetworkState, Sk } from "lib/state-file";
 import { ether } from "lib/units";
 
@@ -22,22 +24,28 @@ export async function main() {
   const gateway = await loadContract<PQRequestGateway>("PQRequestGateway", state[Sk.pqRequestGateway].address);
 
   const circuitBreakerAddress = state[Sk.circuitBreaker]?.address;
-  const circuitBreaker = circuitBreakerAddress
-    ? await loadContract<ICircuitBreaker>(
-        "ICircuitBreaker",
-        circuitBreakerAddress,
-        await impersonate(agent, ether("1")),
-      )
-    : undefined;
+  // Only the Agent registers pausers, and only a development node can impersonate it
+  const circuitBreaker =
+    circuitBreakerAddress && (await isDevelopmentNode())
+      ? await loadContract<ICircuitBreaker>(
+          "ICircuitBreaker",
+          circuitBreakerAddress,
+          await impersonate(agent, ether("1")),
+        )
+      : undefined;
 
   const grantPauseRoles = async (
     contract: LoadedContract<PQRequestGateway | PQRegistrationAdapter | PQConsolidationAdapter>,
   ) => {
     await makeTx(contract, "grantRole", [await contract.PAUSE_ROLE(), agent], { from: deployer });
     await makeTx(contract, "grantRole", [await contract.RESUME_ROLE(), agent], { from: deployer });
-    if (!circuitBreaker) return;
-    await makeTx(contract, "grantRole", [await contract.PAUSE_ROLE(), circuitBreaker.address], { from: deployer });
-    await makeTx(circuitBreaker, "registerPauser", [contract.address, agent], { from: agent });
+    if (!circuitBreakerAddress) return;
+    await makeTx(contract, "grantRole", [await contract.PAUSE_ROLE(), circuitBreakerAddress], { from: deployer });
+    if (circuitBreaker) {
+      await makeTx(circuitBreaker, "registerPauser", [contract.address, agent], { from: agent });
+    } else {
+      log.warning(`The Agent has to register a CircuitBreaker pauser for ${contract.name} at ${contract.address}`);
+    }
   };
 
   await grantPauseRoles(gateway);

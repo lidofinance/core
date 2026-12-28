@@ -4,6 +4,7 @@
 /* See contracts/COMPILERS.md */
 pragma solidity 0.8.25;
 
+import {IStakingModule} from "contracts/common/interfaces/IStakingModule.sol";
 import {IPQRequestGateway} from "./IPQRequestGateway.sol";
 
 interface IPQRegistrationAdapter {
@@ -33,6 +34,8 @@ interface IPQRegistrationAdapter {
     error InvalidKeyIndicesSortOrder();
 
     function PQ_REQUEST_GATEWAY() external view returns (IPQRequestGateway);
+
+    function STAKING_MODULE() external view returns (IStakingModule);
 
     /// @notice Sweep threshold in ETH that the adapter sends with every request
     function SWEEP_THRESHOLD() external view returns (uint16);
