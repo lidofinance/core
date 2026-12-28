@@ -3,7 +3,7 @@ import { ZeroAddress } from "ethers";
 import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
-import { setBalance } from "@nomicfoundation/hardhat-network-helpers";
+import { setBalance, setStorageAt } from "@nomicfoundation/hardhat-network-helpers";
 
 import {
   EIP7002WithdrawalRequest__Mock,
@@ -16,13 +16,19 @@ import {
 
 import {
   certainAddress,
+  deployEIP7002WithdrawalRequestContract,
+  deployEIP7251ConsolidationRequestContract,
   EIP7002_ADDRESS,
   EIP7002_MIN_WITHDRAWAL_REQUEST_FEE,
   EIP7251_ADDRESS,
   EIP7251_MIN_CONSOLIDATION_FEE,
   EIP8483_ADDRESS,
+  ensureEIP8483PQRegistrationRequestContractPresent,
   MAX_UINT256,
   proxify,
+  readConsolidationRequests,
+  readPQRegistrationRequests,
+  readWithdrawalRequests,
 } from "lib";
 
 import { Snapshot } from "test/suite";
@@ -39,6 +45,7 @@ import {
   findEIP7251MockEvents,
   testEIP7251Mock,
 } from "./eip7251Mock";
+import { consolidationPayload } from "./pqRegistrations";
 import { generateConsolidationRequestPayload, generateWithdrawalRequestPayload } from "./utils";
 
 const PETRIFIED_VERSION = MAX_UINT256;
@@ -341,6 +348,58 @@ describe("WithdrawalVault.sol", () => {
 
       expect(await token.ownerOf(1)).to.equal(treasury.address);
     });
+  });
+
+  // A request contract takes its caller as the source of a request,
+  // and both recover functions call an address that their caller chooses
+  context("recovery calls to the request contracts", () => {
+    const SOURCE = "0x" + "11".repeat(48);
+    const TARGET = "0x" + "22".repeat(48);
+
+    const requestContracts = [
+      {
+        name: "EIP-7002 withdrawal",
+        address: EIP7002_ADDRESS,
+        deploy: deployEIP7002WithdrawalRequestContract,
+        request: encodeEIP7002Payload(SOURCE, 0n),
+        fee: EIP7002_MIN_WITHDRAWAL_REQUEST_FEE,
+        readRequests: readWithdrawalRequests,
+      },
+      {
+        name: "EIP-7251 consolidation",
+        address: EIP7251_ADDRESS,
+        deploy: deployEIP7251ConsolidationRequestContract,
+        request: encodeEIP7251Payload(SOURCE, TARGET),
+        fee: EIP7251_MIN_CONSOLIDATION_FEE,
+        readRequests: readConsolidationRequests,
+      },
+      {
+        name: "EIP-8483 PQ registration",
+        address: EIP8483_ADDRESS,
+        deploy: ensureEIP8483PQRegistrationRequestContractPresent,
+        request: consolidationPayload(SOURCE, TARGET),
+        fee: 0n,
+        readRequests: readPQRegistrationRequests,
+      },
+    ];
+
+    for (const { name, address, deploy, request, fee, readRequests } of requestContracts) {
+      it(`Cannot add a request to the ${name} request contract`, async () => {
+        // The real contract, with an empty queue and the minimal fee
+        await deploy();
+        for (const slot of [0, 1, 2, 3]) await setStorageAt(address, slot, 0);
+
+        await expect(vault.connect(stranger).recoverERC20(address, 1)).to.be.revertedWith(
+          "SafeERC20: low-level call failed",
+        );
+        await expect(vault.connect(stranger).recoverERC721(address, 1)).to.be.revertedWithoutReason();
+
+        // The contract works: it queues a request of the right length, with the sender as its source
+        await stranger.sendTransaction({ to: address, data: request, value: fee });
+        const queued = await readRequests();
+        expect(queued.map((queuedRequest) => queuedRequest.address)).to.deep.equal([stranger.address.toLowerCase()]);
+      });
+    }
   });
 
   context("get triggerable withdrawal request fee", () => {
