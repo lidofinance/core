@@ -48,6 +48,8 @@ export async function main() {
   const resealManagerAddress = getAddress(Sk.resealManager, state);
   const committee = parameters.consolidationMigrator.consolidationCommittee;
   if (!committee) throw new Error("consolidationMigrator.consolidationCommittee is not set in the upgrade parameters");
+  const circuitBreakerCommittee = state[Sk.gateSeal]?.sealingCommittee;
+  if (!circuitBreakerCommittee) throw new Error("gateSeal.sealingCommittee is not set in the network state");
 
   const locator = await loadContract<LidoLocator>("LidoLocator", getAddress(Sk.lidoLocator, state));
 
@@ -141,6 +143,9 @@ export async function main() {
     from: deployer,
   });
   await grantRolesAndHandOver(adapter);
+
+  // The committee holds the role on the gateway itself: a shutdown does not go through CircuitBreaker
+  await makeTx(gateway, "grantRole", [await gateway.SHUTDOWN_ROLE(), circuitBreakerCommittee], { from: deployer });
 
   // After the adapters: granting their roles on the gateway needs the deployer to be its admin
   await grantRolesAndHandOver(gateway);

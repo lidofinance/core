@@ -6,7 +6,7 @@ import { getProtocolContext, ProtocolContext } from "lib/protocol";
 
 import { Snapshot } from "test/suite";
 
-import { getCommittee, PQ_REGISTRATION_ADAPTERS } from "./setup";
+import { getCircuitBreakerCommittee, getCommittee, PQ_REGISTRATION_ADAPTERS } from "./setup";
 
 describe("Integration: PQ registration deployment", () => {
   let ctx: ProtocolContext;
@@ -103,6 +103,7 @@ describe("Integration: PQ registration deployment", () => {
     }
     await expectHolders(gateway, await gateway.ADD_PQ_REGISTRATION_REQUEST_ROLE(), addresses(registrationAdapters));
     await expectHolders(gateway, await gateway.ADD_PQ_CONSOLIDATION_REQUEST_ROLE(), addresses(consolidationAdapters));
+    await expectHolders(gateway, await gateway.SHUTDOWN_ROLE(), [await getCircuitBreakerCommittee(ctx)]);
     for (const adapter of consolidationAdapters) {
       await expectHolders(adapter, await adapter.REGISTER_PQ_CONSOLIDATION_ROLE(), [committee]);
     }

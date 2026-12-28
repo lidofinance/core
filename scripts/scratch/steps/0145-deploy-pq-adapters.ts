@@ -41,6 +41,8 @@ export async function main() {
   };
 
   await grantPauseRoles(gateway);
+  // Stands in for the CircuitBreaker committee, which scratch deployments do not have
+  await makeTx(gateway, "grantRole", [await gateway.SHUTDOWN_ROLE(), agent], { from: deployer });
 
   for (const { adapterKey, moduleKey, sweepThreshold } of PQ_REGISTRATION_ADAPTERS) {
     const stakingModule = state[moduleKey]?.proxy?.address;

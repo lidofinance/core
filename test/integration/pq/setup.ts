@@ -4,7 +4,7 @@ import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
-import { certainAddress, ether, impersonate, signPQRegistration } from "lib";
+import { certainAddress, ether, impersonate, readNetworkState, signPQRegistration, Sk } from "lib";
 import { ProtocolContext } from "lib/protocol";
 import {
   cmv2CreateOperatorWithKeys,
@@ -156,6 +156,10 @@ export const getCommittee = async (ctx: ProtocolContext): Promise<string> => {
   expect(members, "DISALLOW_PAIR_ROLE holders of ConsolidationMigrator").to.have.lengthOf(1);
   return members[0];
 };
+
+// Scratch deployments have no CircuitBreaker committee, the Agent stands in for it
+export const getCircuitBreakerCommittee = async (ctx: ProtocolContext): Promise<string> =>
+  ctx.isScratch ? (await ctx.getSigner("agent")).address : readNetworkState()[Sk.gateSeal].sealingCommittee;
 
 export const getRoleSigner = async (
   contract: { getRoleMember: (role: string, index: number) => Promise<string> },
