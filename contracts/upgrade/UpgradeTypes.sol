@@ -4,9 +4,9 @@
 pragma solidity 0.8.25;
 
 /// @notice Every address the Gloas upgrade touches.
-/// @dev `old*` entries are the live contracts the vote replaces; `new*` entries are deployed by
-///      `0400-deploy-gloas-contracts` before the vote script is built, except the `WithdrawalVault`
-///      implementation, which `0400-deploy-pq-registration` deploys.
+/// @dev `old*` entries are the live contracts the vote replaces; `new*` entries are deployed before
+///      the vote script is built: the `WithdrawalVault` implementation by `0400-deploy-pq-registration`,
+///      the other ones by the Gloas deployment (commit 2c93b1ba4 for mainnet).
 struct UpgradeParameters {
     uint256 chainId;
     // governance
