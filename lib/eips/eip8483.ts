@@ -43,12 +43,14 @@ export type EIP8483PQRegistrationRequest = {
 };
 
 // Dequeues up to the per-block maximum, as the system call at the end of a block does.
-export const readPQRegistrationRequests = async (): Promise<EIP8483PQRegistrationRequest[]> => {
+export const readPQRegistrationRequests = async (
+  requestContract = EIP8483_ADDRESS,
+): Promise<EIP8483PQRegistrationRequest[]> => {
   const sysAddress = await impersonate("0xfffffffffffffffffffffffffffffffffffffffe", 999999999999999999999999999n);
 
-  const callResult = await ethers.provider.call({ to: EIP8483_ADDRESS, from: sysAddress.address, data: "0x" });
+  const callResult = await ethers.provider.call({ to: requestContract, from: sysAddress.address, data: "0x" });
 
-  await (await sysAddress.sendTransaction({ to: EIP8483_ADDRESS })).wait();
+  await (await sysAddress.sendTransaction({ to: requestContract })).wait();
 
   const buf = Buffer.from(callResult.slice(2), "hex");
   const REQUEST_SIZE = 150;

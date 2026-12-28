@@ -124,7 +124,7 @@ describe("WithdrawalVault.sol: PQ requests", () => {
       );
     });
 
-    it("Sets the address, and the requests go to it", async () => {
+    it("Sets the address", async () => {
       await expect(unsetVault.connect(setter).setPQRegistrationRequest(EIP8483_ADDRESS))
         .to.emit(unsetVault, "PQRegistrationRequestSet")
         .withArgs(EIP8483_ADDRESS);
@@ -133,11 +133,20 @@ describe("WithdrawalVault.sol: PQ requests", () => {
       expect(
         await ethers.provider.getStorage(unsetVault, streccak("lido.WithdrawalVaultEIP7685.pqRegistrationRequest")),
       ).to.equal(zeroPadValue(EIP8483_ADDRESS, 32).toLowerCase());
+    });
 
+    it("Sends the requests to the address that was set", async () => {
+      // A second registration contract, at an address that no deployment uses
+      const other = certainAddress("anotherRegistrationContract");
+      await ethers.provider.send("hardhat_setCode", [other, await ethers.provider.getCode(EIP8483_ADDRESS)]);
+
+      await unsetVault.connect(setter).setPQRegistrationRequest(other);
       await unsetVault.connect(gateway).addPQConsolidationRequests([SOURCE], [TARGET]);
-      expect((await readPQRegistrationRequests()).map(({ address }) => address)).to.deep.equal([
+
+      expect((await readPQRegistrationRequests(other)).map(({ address }) => address)).to.deep.equal([
         (await unsetVault.getAddress()).toLowerCase(),
       ]);
+      expect(await readPQRegistrationRequests()).to.deep.equal([]);
     });
 
     it("Reverts if the address is already set", async () => {
@@ -149,6 +158,11 @@ describe("WithdrawalVault.sol: PQ requests", () => {
           "PQRegistrationRequestAlreadySet",
         );
       }
+      // The zero address does not clear it
+      await expect(unsetVault.connect(setter).setPQRegistrationRequest(ZeroAddress)).to.be.revertedWithCustomError(
+        unsetVault,
+        "ZeroAddress",
+      );
       expect(await unsetVault.getPQRegistrationRequest()).to.equal(EIP8483_ADDRESS);
     });
   });

@@ -10,10 +10,12 @@ import { EIP8483_ADDRESS, findEventsWithInterfaces } from "lib";
 
 import {
   consolidationPayload,
+  deployPQVault,
   getSignedRegistration,
   registrationArgs,
   registrationPayload,
 } from "test/0.8.9/withdrawalVault/pqRegistrations";
+import { updateLidoLocatorImplementation } from "test/deploy";
 import { Snapshot } from "test/suite";
 
 import { deployPQStack } from "./pqStack";
@@ -165,6 +167,16 @@ describe("PQRequestGateway.sol", () => {
       for (const { logs } of [receipt, consolidationReceipt]) {
         expect(logs.filter((log) => log.address === gateway.target)).to.deep.equal([]);
       }
+    });
+
+    it("Reverts the whole call while the vault has no address of the registration contract", async () => {
+      const unsetVault = await deployPQVault(await gateway.getAddress(), stranger.address);
+      await updateLidoLocatorImplementation(await locator.getAddress(), {
+        withdrawalVault: await unsetVault.getAddress(),
+      });
+
+      await expect(register()).to.be.revertedWithCustomError(unsetVault, "PQRegistrationRequestNotSet");
+      await expect(consolidate()).to.be.revertedWithCustomError(unsetVault, "PQRegistrationRequestNotSet");
     });
 
     it("Reverts the whole call if a request cannot be added", async () => {

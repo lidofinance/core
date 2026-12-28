@@ -8,7 +8,6 @@ import { ICircuitBreaker, PQConsolidationAdapter, PQRegistrationAdapter, PQReque
 
 import {
   advanceChainTime,
-  ensureEIP8483PQRegistrationRequestContractPresent,
   ether,
   getAddress,
   impersonate,
@@ -24,6 +23,7 @@ import { LoadedContract } from "lib/protocol/types";
 import { Snapshot } from "test/suite";
 
 import {
+  ensurePQRegistrationRequest,
   getCircuitBreakerCommittee,
   getCommittee,
   getRoleSigner,
@@ -55,7 +55,7 @@ describe("Integration: PQ registration freeze", () => {
     ctx = await getProtocolContext();
     snapshot = await Snapshot.take();
     if (!ctx.contracts.pqConsolidationAdapter) return this.skip();
-    await ensureEIP8483PQRegistrationRequestContractPresent();
+    await ensurePQRegistrationRequest(ctx);
 
     gateway = ctx.contracts.pqRequestGateway!;
     pqConsolidationAdapter = ctx.contracts.pqConsolidationAdapter;
@@ -152,7 +152,7 @@ describe("Integration: PQ registration freeze", () => {
   it("lets the registered pauser pause each PQ contract through CircuitBreaker", async () => {
     const state = readNetworkState();
     const circuitBreaker = await loadContract<ICircuitBreaker>("ICircuitBreaker", getAddress(Sk.circuitBreaker, state));
-    const pauserAddress = await getCircuitBreakerCommittee(ctx);
+    const pauserAddress = ctx.isScratch ? (await ctx.getSigner("agent")).address : state[Sk.gateSeal].sealingCommittee;
     const pauser = await impersonate(pauserAddress, ether("100"));
 
     for (const contract of [gateway, ...adapters, pqConsolidationAdapter]) {

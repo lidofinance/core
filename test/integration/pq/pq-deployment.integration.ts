@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { ZeroHash } from "ethers";
+import { ZeroAddress, ZeroHash } from "ethers";
 
 import { EIP7002_ADDRESS, EIP7251_ADDRESS, EIP8483_ADDRESS, getAddress, readNetworkState, Sk, toBool } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
@@ -42,11 +42,19 @@ describe("Integration: PQ registration deployment", () => {
   });
 
   it("has the address of the registration contract set in WithdrawalVault", async () => {
-    expect(await ctx.contracts.withdrawalVault.getPQRegistrationRequest()).to.equal(EIP8483_ADDRESS);
+    // A scratch deployment and the upgrade steps set it. On a plain fork its setter may not have set it yet
+    const mustBeSet = ctx.isScratch || toBool(process.env.UPGRADE);
+    const allowed = mustBeSet ? [EIP8483_ADDRESS] : [EIP8483_ADDRESS, ZeroAddress];
+
+    expect(allowed).to.include(await ctx.contracts.withdrawalVault.getPQRegistrationRequest());
   });
 
   it("binds the PQRequestGateway to the LidoLocator", async () => {
     expect(await ctx.contracts.pqRequestGateway!.LOCATOR()).to.equal(ctx.contracts.locator.address);
+  });
+
+  it("has the PQRequestGateway not shut down", async () => {
+    expect(await ctx.contracts.pqRequestGateway!.isShutdown()).to.be.false;
   });
 
   it("has WithdrawalVault at version 4", async () => {

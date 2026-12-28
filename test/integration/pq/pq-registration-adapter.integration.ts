@@ -4,13 +4,13 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
 import { PQRegistrationAdapter } from "typechain-types";
 
-import { ensureEIP8483PQRegistrationRequestContractPresent, ether, impersonate, readPQRegistrationRequests } from "lib";
+import { ether, impersonate, readPQRegistrationRequests } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import { LoadedContract } from "lib/protocol/types";
 
 import { Snapshot } from "test/suite";
 
-import { getStakingModule, PQ_REGISTRATION_ADAPTERS, signRegistration } from "./setup";
+import { ensurePQRegistrationRequest, getStakingModule, PQ_REGISTRATION_ADAPTERS, signRegistration } from "./setup";
 
 describe("Integration: PQ registration adapter", () => {
   let ctx: ProtocolContext;
@@ -44,7 +44,7 @@ describe("Integration: PQ registration adapter", () => {
         if (!deployed) return this.skip();
         adapter = deployed;
         // A fork has no EIP-8483 contract yet: provisioning places it on scratch deployments only
-        await ensureEIP8483PQRegistrationRequestContractPresent();
+        await ensurePQRegistrationRequest(ctx);
 
         module = getStakingModule(ctx, moduleName);
         ({ operatorId, keyIndex } = await ensureDepositedKey(ctx));
