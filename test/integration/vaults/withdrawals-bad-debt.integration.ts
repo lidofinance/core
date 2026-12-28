@@ -8,6 +8,7 @@ import { setBalance } from "@nomicfoundation/hardhat-network-helpers";
 import { advanceChainTime, ether } from "lib";
 import { LIMITER_PRECISION_BASE } from "lib/constants";
 import {
+  finalizeWQViaSubmit,
   getProtocolContext,
   ProtocolContext,
   queueBadDebtInternalization,
@@ -254,6 +255,10 @@ describe("Integration: Withdrawals finalization with bad debt internalization", 
     [, owner, nodeOperator, , , stranger] = await ethers.getSigners();
 
     await setupLidoForVaults(ctx);
+
+    // A fork has a queue of requests made at older share rates. Finalizing them burns more shares than their ether is
+    // worth, which can trigger the smoothing without any bad debt. Leave only the requests of the tests.
+    await finalizeWQViaSubmit(ctx);
 
     const { oracleReportSanityChecker, operatorGrid, lido, vaultHub } = ctx.contracts;
 
