@@ -12,9 +12,9 @@ contract WithdrawalVault__Harness is WithdrawalVault {
         address _triggerableWithdrawalsGateway,
         address _consolidationGateway,
         address _pqRequestGateway,
+        address _pqRegistrationRequestSetter,
         address _withdrawalRequest,
-        address _consolidationRequest,
-        address _pqRegistrationRequest
+        address _consolidationRequest
     )
         WithdrawalVault(
             _lido,
@@ -22,9 +22,9 @@ contract WithdrawalVault__Harness is WithdrawalVault {
             _triggerableWithdrawalsGateway,
             _consolidationGateway,
             _pqRequestGateway,
+            _pqRegistrationRequestSetter,
             _withdrawalRequest,
-            _consolidationRequest,
-            _pqRegistrationRequest
+            _consolidationRequest
         )
     {}
 

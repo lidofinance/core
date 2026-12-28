@@ -5,14 +5,14 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
 import { PQConsolidationAdapter } from "typechain-types";
 
-import { ensureEIP8483PQRegistrationRequestContractPresent, readPQRegistrationRequests } from "lib";
+import { readPQRegistrationRequests } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import { cmv2CreateOperatorWithKeys, cmv2EnsureDepositedOperatorKeys, CMv2OperatorKeys } from "lib/protocol/helpers";
 import { LoadedContract } from "lib/protocol/types";
 
 import { Snapshot } from "test/suite";
 
-import { getRoleSigner } from "./setup";
+import { ensurePQRegistrationRequest, getRoleSigner } from "./setup";
 
 describe("Integration: PQ consolidation adapter", () => {
   let ctx: ProtocolContext;
@@ -30,7 +30,7 @@ describe("Integration: PQ consolidation adapter", () => {
     const deployed = ctx.contracts.pqConsolidationAdapter;
     if (!deployed) return this.skip();
     adapter = deployed;
-    await ensureEIP8483PQRegistrationRequestContractPresent();
+    await ensurePQRegistrationRequest(ctx);
 
     consolidator = await getRoleSigner(adapter, await adapter.REGISTER_PQ_CONSOLIDATION_ROLE());
     cmv2 = await cmv2EnsureDepositedOperatorKeys(ctx, 3n);

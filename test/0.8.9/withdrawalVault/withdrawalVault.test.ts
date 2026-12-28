@@ -50,6 +50,7 @@ import { generateConsolidationRequestPayload, generateWithdrawalRequestPayload }
 
 const PETRIFIED_VERSION = MAX_UINT256;
 const PQ_REQUEST_GATEWAY = certainAddress("pqRequestGateway");
+const PQ_REGISTRATION_REQUEST_SETTER = certainAddress("pqRegistrationRequestSetter");
 
 describe("WithdrawalVault.sol", () => {
   let owner: HardhatEthersSigner;
@@ -94,9 +95,9 @@ describe("WithdrawalVault.sol", () => {
         triggerableWithdrawalsGateway.address,
         consolidationGateway.address,
         PQ_REQUEST_GATEWAY,
+        PQ_REGISTRATION_REQUEST_SETTER,
         EIP7002_ADDRESS,
         EIP7251_ADDRESS,
-        EIP8483_ADDRESS,
       ],
       owner,
     );
@@ -119,9 +120,9 @@ describe("WithdrawalVault.sol", () => {
           triggerableWithdrawalsGateway.address,
           consolidationGateway.address,
           PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           EIP7251_ADDRESS,
-          EIP8483_ADDRESS,
         ]),
       ).to.be.revertedWithCustomError(vault, "ZeroAddress");
     });
@@ -134,9 +135,9 @@ describe("WithdrawalVault.sol", () => {
           triggerableWithdrawalsGateway.address,
           consolidationGateway.address,
           PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           EIP7251_ADDRESS,
-          EIP8483_ADDRESS,
         ]),
       ).to.be.revertedWithCustomError(vault, "ZeroAddress");
     });
@@ -149,9 +150,9 @@ describe("WithdrawalVault.sol", () => {
           ZeroAddress,
           consolidationGateway.address,
           PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           EIP7251_ADDRESS,
-          EIP8483_ADDRESS,
         ]),
       ).to.be.revertedWithCustomError(vault, "ZeroAddress");
     });
@@ -164,9 +165,9 @@ describe("WithdrawalVault.sol", () => {
           triggerableWithdrawalsGateway.address,
           ZeroAddress,
           PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           EIP7251_ADDRESS,
-          EIP8483_ADDRESS,
         ]),
       ).to.be.revertedWithCustomError(vault, "ZeroAddress");
     });
@@ -179,9 +180,9 @@ describe("WithdrawalVault.sol", () => {
           triggerableWithdrawalsGateway.address,
           consolidationGateway.address,
           PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           ZeroAddress,
           EIP7251_ADDRESS,
-          EIP8483_ADDRESS,
         ]),
       ).to.be.revertedWithCustomError(vault, "ZeroAddress");
     });
@@ -194,9 +195,9 @@ describe("WithdrawalVault.sol", () => {
           triggerableWithdrawalsGateway.address,
           consolidationGateway.address,
           PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           ZeroAddress,
-          EIP8483_ADDRESS,
         ]),
       ).to.be.revertedWithCustomError(vault, "ZeroAddress");
     });
@@ -211,6 +212,11 @@ describe("WithdrawalVault.sol", () => {
       expect(await vault.CONSOLIDATION_GATEWAY()).to.equal(
         consolidationGateway.address,
         "Consolidation Gateway address",
+      );
+      expect(await vault.PQ_REQUEST_GATEWAY()).to.equal(PQ_REQUEST_GATEWAY, "PQ Request Gateway address");
+      expect(await vault.PQ_REGISTRATION_REQUEST_SETTER()).to.equal(
+        PQ_REGISTRATION_REQUEST_SETTER,
+        "PQ Registration Request setter address",
       );
       expect(await vault.WITHDRAWAL_REQUEST()).to.equal(EIP7002_ADDRESS, "Withdrawal Request address");
       expect(await vault.CONSOLIDATION_REQUEST()).to.equal(EIP7251_ADDRESS, "Consolidation Request address");

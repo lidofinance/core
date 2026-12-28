@@ -7,6 +7,7 @@ import {
   StakingRouter,
   TopUpGateway,
   TriggerableWithdrawalsGateway,
+  WithdrawalVault,
 } from "typechain-types";
 
 import { MAX_TOP_UP_PER_BLOCK_GWEI } from "lib";
@@ -527,9 +528,9 @@ export async function main() {
     triggerableWithdrawalsGateway.address,
     consolidationGateway.address,
     pqRequestGateway.address,
+    deployer,
     EIP7002_ADDRESS,
     EIP7251_ADDRESS,
-    EIP8483_ADDRESS,
   ]);
 
   await makeTx(
@@ -538,6 +539,10 @@ export async function main() {
     [withdrawalVaultImpl.address, await encodeFunctionCall("WithdrawalVault", "initialize", [])],
     { from: deployer },
   );
+
+  // The deployer is the setter: a scratch deployment has no committee that sets the address later
+  const withdrawalVault = await loadContract<WithdrawalVault>("WithdrawalVault", withdrawalsManagerProxy.address);
+  await makeTx(withdrawalVault, "setPQRegistrationRequest", [EIP8483_ADDRESS], { from: deployer });
 
   //
   // Deploy Burner

@@ -1,10 +1,23 @@
 import { expect } from "chai";
-import { concat, hexlify, id, randomBytes } from "ethers";
+import { concat, hexlify, id, randomBytes, ZeroAddress } from "ethers";
 import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
-import { certainAddress, ether, impersonate, signPQRegistration } from "lib";
+import { ICircuitBreaker } from "typechain-types";
+
+import {
+  certainAddress,
+  EIP8483_ADDRESS,
+  ensureEIP8483PQRegistrationRequestContractPresent,
+  ether,
+  getAddress,
+  impersonate,
+  loadContract,
+  readNetworkState,
+  signPQRegistration,
+  Sk,
+} from "lib";
 import { ProtocolContext } from "lib/protocol";
 import {
   cmv2CreateOperatorWithKeys,
@@ -155,6 +168,26 @@ export const getCommittee = async (ctx: ProtocolContext): Promise<string> => {
   const members = await consolidationMigrator.getRoleMembers(await consolidationMigrator.DISALLOW_PAIR_ROLE());
   expect(members, "DISALLOW_PAIR_ROLE holders of ConsolidationMigrator").to.have.lengthOf(1);
   return members[0];
+};
+
+// The CircuitBreaker committee of the gateway is the pauser that CircuitBreaker holds for it
+export const getCircuitBreakerCommittee = async (ctx: ProtocolContext): Promise<string> => {
+  const circuitBreaker = await loadContract<ICircuitBreaker>(
+    "ICircuitBreaker",
+    getAddress(Sk.circuitBreaker, readNetworkState()),
+  );
+  return circuitBreaker.getPauser(ctx.contracts.pqRequestGateway!.address);
+};
+
+// The setter sets the address of the registration contract after the upgrade vote, so a fork can have none yet
+export const ensurePQRegistrationRequest = async (ctx: ProtocolContext) => {
+  await ensureEIP8483PQRegistrationRequestContractPresent();
+
+  const { withdrawalVault } = ctx.contracts;
+  if ((await withdrawalVault.getPQRegistrationRequest()) !== ZeroAddress) return;
+
+  const setter = await impersonate(await withdrawalVault.PQ_REGISTRATION_REQUEST_SETTER(), ether("100"));
+  await withdrawalVault.connect(setter).setPQRegistrationRequest(EIP8483_ADDRESS);
 };
 
 export const getRoleSigner = async (

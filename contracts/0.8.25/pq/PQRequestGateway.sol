@@ -24,8 +24,17 @@ interface IWithdrawalVault {
 contract PQRequestGateway is IPQRequestGateway, PausableUntilWithRoles {
     bytes32 public constant ADD_PQ_REGISTRATION_REQUEST_ROLE = keccak256("ADD_PQ_REGISTRATION_REQUEST_ROLE");
     bytes32 public constant ADD_PQ_CONSOLIDATION_REQUEST_ROLE = keccak256("ADD_PQ_CONSOLIDATION_REQUEST_ROLE");
+    bytes32 public constant SHUTDOWN_ROLE = keccak256("SHUTDOWN_ROLE");
 
     ILidoLocator public immutable LOCATOR;
+
+    /// @inheritdoc IPQRequestGateway
+    bool public isShutdown;
+
+    modifier whenNotShutdown() {
+        if (isShutdown) revert GatewayShutdown();
+        _;
+    }
 
     constructor(address admin, address lidoLocator) {
         if (admin == address(0)) revert AdminCannotBeZero();
@@ -42,7 +51,7 @@ contract PQRequestGateway is IPQRequestGateway, PausableUntilWithRoles {
         bytes[] calldata pqData,
         uint16[] calldata sweepThresholds,
         bytes[] calldata signatures
-    ) external onlyRole(ADD_PQ_REGISTRATION_REQUEST_ROLE) whenResumed {
+    ) external onlyRole(ADD_PQ_REGISTRATION_REQUEST_ROLE) whenNotShutdown whenResumed {
         IWithdrawalVault withdrawalVault = IWithdrawalVault(LOCATOR.withdrawalVault());
 
         withdrawalVault.addPQRegistrationRequests({
@@ -57,9 +66,16 @@ contract PQRequestGateway is IPQRequestGateway, PausableUntilWithRoles {
     function addPQConsolidationRequests(
         bytes[] calldata sourceBLSPubkeys,
         bytes[] calldata targetBLSPubkeys
-    ) external onlyRole(ADD_PQ_CONSOLIDATION_REQUEST_ROLE) whenResumed {
+    ) external onlyRole(ADD_PQ_CONSOLIDATION_REQUEST_ROLE) whenNotShutdown whenResumed {
         IWithdrawalVault withdrawalVault = IWithdrawalVault(LOCATOR.withdrawalVault());
 
         withdrawalVault.addPQConsolidationRequests(sourceBLSPubkeys, targetBLSPubkeys);
+    }
+
+    /// @inheritdoc IPQRequestGateway
+    function shutdown() external onlyRole(SHUTDOWN_ROLE) whenNotShutdown {
+        isShutdown = true;
+
+        emit Shutdown();
     }
 }

@@ -1,12 +1,12 @@
 import { expect } from "chai";
-import { ZeroHash } from "ethers";
+import { ZeroAddress, ZeroHash } from "ethers";
 
 import { EIP7002_ADDRESS, EIP7251_ADDRESS, EIP8483_ADDRESS, getAddress, readNetworkState, Sk, toBool } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 
 import { Snapshot } from "test/suite";
 
-import { getCommittee, PQ_REGISTRATION_ADAPTERS } from "./setup";
+import { getCircuitBreakerCommittee, getCommittee, PQ_REGISTRATION_ADAPTERS } from "./setup";
 
 describe("Integration: PQ registration deployment", () => {
   let ctx: ProtocolContext;
@@ -26,6 +26,8 @@ describe("Integration: PQ registration deployment", () => {
 
   it("sets all immutables of WithdrawalVault", async () => {
     const { locator, lido, withdrawalVault, pqRequestGateway } = ctx.contracts;
+    // Scratch deployments have no committee, their deployer sets the address of the registration contract
+    const setter = ctx.isScratch ? readNetworkState()[Sk.deployer] : await getCommittee(ctx);
 
     expect(await withdrawalVault.LIDO()).to.equal(lido.address);
     expect(await withdrawalVault.TREASURY()).to.equal(await locator.treasury());
@@ -36,11 +38,23 @@ describe("Integration: PQ registration deployment", () => {
     expect(await withdrawalVault.WITHDRAWAL_REQUEST()).to.equal(EIP7002_ADDRESS);
     expect(await withdrawalVault.CONSOLIDATION_REQUEST()).to.equal(EIP7251_ADDRESS);
     expect(await withdrawalVault.PQ_REQUEST_GATEWAY()).to.equal(pqRequestGateway!.address);
-    expect(await withdrawalVault.PQ_REGISTRATION_REQUEST()).to.equal(EIP8483_ADDRESS);
+    expect(await withdrawalVault.PQ_REGISTRATION_REQUEST_SETTER()).to.equal(setter);
+  });
+
+  it("has the address of the registration contract set in WithdrawalVault", async () => {
+    // A scratch deployment and the upgrade steps set it. On a plain fork its setter may not have set it yet
+    const mustBeSet = ctx.isScratch || toBool(process.env.UPGRADE);
+    const allowed = mustBeSet ? [EIP8483_ADDRESS] : [EIP8483_ADDRESS, ZeroAddress];
+
+    expect(allowed).to.include(await ctx.contracts.withdrawalVault.getPQRegistrationRequest());
   });
 
   it("binds the PQRequestGateway to the LidoLocator", async () => {
     expect(await ctx.contracts.pqRequestGateway!.LOCATOR()).to.equal(ctx.contracts.locator.address);
+  });
+
+  it("has the PQRequestGateway not shut down", async () => {
+    expect(await ctx.contracts.pqRequestGateway!.isShutdown()).to.be.false;
   });
 
   it("has WithdrawalVault at version 4", async () => {
@@ -97,6 +111,7 @@ describe("Integration: PQ registration deployment", () => {
     }
     await expectHolders(gateway, await gateway.ADD_PQ_REGISTRATION_REQUEST_ROLE(), addresses(registrationAdapters));
     await expectHolders(gateway, await gateway.ADD_PQ_CONSOLIDATION_REQUEST_ROLE(), addresses(consolidationAdapters));
+    await expectHolders(gateway, await gateway.SHUTDOWN_ROLE(), [await getCircuitBreakerCommittee(ctx)]);
     for (const adapter of consolidationAdapters) {
       await expectHolders(adapter, await adapter.REGISTER_PQ_CONSOLIDATION_ROLE(), [committee]);
     }

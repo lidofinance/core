@@ -8,7 +8,6 @@ import { ICircuitBreaker, PQConsolidationAdapter, PQRegistrationAdapter, PQReque
 
 import {
   advanceChainTime,
-  ensureEIP8483PQRegistrationRequestContractPresent,
   ether,
   getAddress,
   impersonate,
@@ -23,7 +22,15 @@ import { LoadedContract } from "lib/protocol/types";
 
 import { Snapshot } from "test/suite";
 
-import { getCommittee, getRoleSigner, getStakingModule, PQ_REGISTRATION_ADAPTERS, signRegistration } from "./setup";
+import {
+  ensurePQRegistrationRequest,
+  getCircuitBreakerCommittee,
+  getCommittee,
+  getRoleSigner,
+  getStakingModule,
+  PQ_REGISTRATION_ADAPTERS,
+  signRegistration,
+} from "./setup";
 
 const PAUSE_DURATION = 3600n;
 
@@ -48,7 +55,7 @@ describe("Integration: PQ registration freeze", () => {
     ctx = await getProtocolContext();
     snapshot = await Snapshot.take();
     if (!ctx.contracts.pqConsolidationAdapter) return this.skip();
-    await ensureEIP8483PQRegistrationRequestContractPresent();
+    await ensurePQRegistrationRequest(ctx);
 
     gateway = ctx.contracts.pqRequestGateway!;
     pqConsolidationAdapter = ctx.contracts.pqConsolidationAdapter;
@@ -153,5 +160,19 @@ describe("Integration: PQ registration freeze", () => {
       await circuitBreaker.connect(pauser).pause(contract.address);
       expect(await contract.isPaused(), contract.address).to.be.true;
     }
+  });
+
+  it("lets the CircuitBreaker committee shut the gateway down, and a resume does not undo it", async () => {
+    const circuitBreakerCommittee = await impersonate(await getCircuitBreakerCommittee(ctx), ether("100"));
+
+    await pause([gateway]);
+    await expect(gateway.connect(circuitBreakerCommittee).shutdown()).to.emit(gateway, "Shutdown");
+
+    const agent = await ctx.getSigner("agent");
+    await gateway.connect(agent).resume();
+    expect(await gateway.isPaused()).to.be.false;
+
+    await expect(register()).to.be.revertedWithCustomError(gateway, "GatewayShutdown");
+    await expect(consolidate()).to.be.revertedWithCustomError(gateway, "GatewayShutdown");
   });
 });
