@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">
-<coverage lines-valid="6124"  lines-covered="5913"  line-rate="0.9655"  branches-valid="2890"  branches-covered="2672"  branch-rate="0.9246"  timestamp="1798466708296" complexity="0" version="0.1">
+<coverage lines-valid="6124"  lines-covered="5913"  line-rate="0.9655"  branches-valid="2890"  branches-covered="2672"  branch-rate="0.9246"  timestamp="1798468121199" complexity="0" version="0.1">
 <sources>
 	<source>/home/runner/work/core/core</source>
 </sources>
@@ -2861,33 +2861,33 @@
 		</class>
 		<class name="PQRequestGateway.sol"  filename="contracts/0.8.25/pq/PQRequestGateway.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="whenNotShutdown"  hits="29"  signature="()V" >
-				<lines><line number="34"  hits="29" /></lines>
+			<method name="whenNotShutdown"  hits="31"  signature="()V" >
+				<lines><line number="34"  hits="31" /></lines>
 			</method>
 			<method name="constructor"  hits="6"  signature="()V" >
 				<lines><line number="39"  hits="6" /></lines>
 			</method>
-			<method name="addPQRegistrationRequests"  hits="11"  signature="()V" >
-				<lines><line number="54"  hits="11" /></lines>
+			<method name="addPQRegistrationRequests"  hits="12"  signature="()V" >
+				<lines><line number="54"  hits="12" /></lines>
 			</method>
-			<method name="addPQConsolidationRequests"  hits="6"  signature="()V" >
-				<lines><line number="69"  hits="6" /></lines>
+			<method name="addPQConsolidationRequests"  hits="7"  signature="()V" >
+				<lines><line number="69"  hits="7" /></lines>
 			</method>
 			<method name="shutdown"  hits="3"  signature="()V" >
 				<lines><line number="76"  hits="3" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="35"  hits="29"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="36"  hits="22"  branch="false" />
+			<line number="35"  hits="31"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="36"  hits="24"  branch="false" />
 			<line number="40"  hits="6"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="41"  hits="5"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="43"  hits="4"  branch="false" />
 			<line number="45"  hits="4"  branch="false" />
-			<line number="55"  hits="11"  branch="false" />
-			<line number="57"  hits="11"  branch="false" />
-			<line number="70"  hits="6"  branch="false" />
-			<line number="72"  hits="6"  branch="false" />
+			<line number="55"  hits="12"  branch="false" />
+			<line number="57"  hits="12"  branch="false" />
+			<line number="70"  hits="7"  branch="false" />
+			<line number="72"  hits="7"  branch="false" />
 			<line number="77"  hits="3"  branch="false" />
 			<line number="79"  hits="3"  branch="false" />
 		</lines>
@@ -4891,10 +4891,10 @@
 			<line number="168"  hits="1"  branch="false" />
 			<line number="169"  hits="1"  branch="false" />
 			<line number="171"  hits="1"  branch="false" />
-			<line number="172"  hits="11"  branch="false" />
-			<line number="173"  hits="11"  branch="false" />
-			<line number="175"  hits="11"  branch="false" />
-			<line number="176"  hits="11"  branch="false" />
+			<line number="172"  hits="34"  branch="false" />
+			<line number="173"  hits="34"  branch="false" />
+			<line number="175"  hits="34"  branch="false" />
+			<line number="176"  hits="34"  branch="false" />
 			<line number="182"  hits="3"  branch="true"  condition-coverage="50% (1/2)" />
 			<line number="183"  hits="0"  branch="false" />
 			<line number="185"  hits="3"  branch="false" />
@@ -7377,8 +7377,8 @@
 		</class>
 		<class name="LidoLocator.sol"  filename="contracts/0.8.9/LidoLocator.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="constructor"  hits="576"  signature="()V" >
-				<lines><line number="77"  hits="576" /></lines>
+			<method name="constructor"  hits="577"  signature="()V" >
+				<lines><line number="77"  hits="577" /></lines>
 			</method>
 			<method name="coreComponents"  hits="1"  signature="()V" >
 				<lines><line number="104"  hits="1" /></lines>
@@ -7386,39 +7386,39 @@
 			<method name="oracleReportComponents"  hits="18"  signature="()V" >
 				<lines><line number="122"  hits="18" /></lines>
 			</method>
-			<method name="_assertNonZero"  hits="12995"  signature="()V" >
-				<lines><line number="142"  hits="12995" /></lines>
+			<method name="_assertNonZero"  hits="13018"  signature="()V" >
+				<lines><line number="142"  hits="13018" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="78"  hits="576"  branch="false" />
-			<line number="79"  hits="575"  branch="false" />
-			<line number="80"  hits="574"  branch="false" />
-			<line number="81"  hits="573"  branch="false" />
-			<line number="82"  hits="572"  branch="false" />
-			<line number="83"  hits="571"  branch="false" />
-			<line number="84"  hits="571"  branch="false" />
-			<line number="85"  hits="570"  branch="false" />
-			<line number="86"  hits="569"  branch="false" />
-			<line number="87"  hits="568"  branch="false" />
-			<line number="88"  hits="567"  branch="false" />
-			<line number="89"  hits="566"  branch="false" />
-			<line number="90"  hits="565"  branch="false" />
-			<line number="91"  hits="564"  branch="false" />
-			<line number="92"  hits="563"  branch="false" />
-			<line number="93"  hits="562"  branch="false" />
-			<line number="94"  hits="561"  branch="false" />
-			<line number="95"  hits="560"  branch="false" />
-			<line number="96"  hits="559"  branch="false" />
-			<line number="97"  hits="558"  branch="false" />
-			<line number="98"  hits="557"  branch="false" />
-			<line number="99"  hits="556"  branch="false" />
-			<line number="100"  hits="555"  branch="false" />
-			<line number="101"  hits="554"  branch="false" />
+			<line number="78"  hits="577"  branch="false" />
+			<line number="79"  hits="576"  branch="false" />
+			<line number="80"  hits="575"  branch="false" />
+			<line number="81"  hits="574"  branch="false" />
+			<line number="82"  hits="573"  branch="false" />
+			<line number="83"  hits="572"  branch="false" />
+			<line number="84"  hits="572"  branch="false" />
+			<line number="85"  hits="571"  branch="false" />
+			<line number="86"  hits="570"  branch="false" />
+			<line number="87"  hits="569"  branch="false" />
+			<line number="88"  hits="568"  branch="false" />
+			<line number="89"  hits="567"  branch="false" />
+			<line number="90"  hits="566"  branch="false" />
+			<line number="91"  hits="565"  branch="false" />
+			<line number="92"  hits="564"  branch="false" />
+			<line number="93"  hits="563"  branch="false" />
+			<line number="94"  hits="562"  branch="false" />
+			<line number="95"  hits="561"  branch="false" />
+			<line number="96"  hits="560"  branch="false" />
+			<line number="97"  hits="559"  branch="false" />
+			<line number="98"  hits="558"  branch="false" />
+			<line number="99"  hits="557"  branch="false" />
+			<line number="100"  hits="556"  branch="false" />
+			<line number="101"  hits="555"  branch="false" />
 			<line number="112"  hits="1"  branch="false" />
 			<line number="131"  hits="18"  branch="false" />
-			<line number="143"  hits="12995"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="144"  hits="12972"  branch="false" />
+			<line number="143"  hits="13018"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="144"  hits="12995"  branch="false" />
 		</lines>
 		</class>
 		<class name="OracleDaemonConfig.sol"  filename="contracts/0.8.9/OracleDaemonConfig.sol"  line-rate="1"  branch-rate="1" >
@@ -8236,8 +8236,8 @@
 		</class>
 		<class name="WithdrawalVault.sol"  filename="contracts/0.8.9/WithdrawalVault.sol"  line-rate="1"  branch-rate="0.9" >
 		<methods>
-			<method name="constructor"  hits="12"  signature="()V" >
-				<lines><line number="76"  hits="12" /></lines>
+			<method name="constructor"  hits="13"  signature="()V" >
+				<lines><line number="76"  hits="13" /></lines>
 			</method>
 			<method name="preservesEthBalance"  hits="52"  signature="()V" >
 				<lines><line number="93"  hits="52" /></lines>
@@ -8263,14 +8263,14 @@
 			<method name="addConsolidationRequests"  hits="26"  signature="()V" >
 				<lines><line number="214"  hits="26" /></lines>
 			</method>
-			<method name="addPQRegistrationRequests"  hits="38"  signature="()V" >
-				<lines><line number="228"  hits="38" /></lines>
+			<method name="addPQRegistrationRequests"  hits="39"  signature="()V" >
+				<lines><line number="228"  hits="39" /></lines>
 			</method>
-			<method name="addPQConsolidationRequests"  hits="22"  signature="()V" >
-				<lines><line number="243"  hits="22" /></lines>
+			<method name="addPQConsolidationRequests"  hits="23"  signature="()V" >
+				<lines><line number="243"  hits="23" /></lines>
 			</method>
-			<method name="setPQRegistrationRequest"  hits="12"  signature="()V" >
-				<lines><line number="253"  hits="12" /></lines>
+			<method name="setPQRegistrationRequest"  hits="14"  signature="()V" >
+				<lines><line number="253"  hits="14" /></lines>
 			</method>
 			<method name="getWithdrawalRequestFee"  hits="15"  signature="()V" >
 				<lines><line number="265"  hits="15" /></lines>
@@ -8278,23 +8278,23 @@
 			<method name="getConsolidationRequestFee"  hits="10"  signature="()V" >
 				<lines><line number="273"  hits="10" /></lines>
 			</method>
-			<method name="_onlyPQRequestGateway"  hits="60"  signature="()V" >
-				<lines><line number="277"  hits="60" /></lines>
+			<method name="_onlyPQRequestGateway"  hits="62"  signature="()V" >
+				<lines><line number="277"  hits="62" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="77"  hits="12"  branch="false" />
-			<line number="78"  hits="11"  branch="false" />
-			<line number="79"  hits="10"  branch="false" />
-			<line number="80"  hits="9"  branch="false" />
-			<line number="81"  hits="8"  branch="false" />
-			<line number="82"  hits="7"  branch="false" />
-			<line number="84"  hits="6"  branch="false" />
-			<line number="85"  hits="6"  branch="false" />
-			<line number="86"  hits="6"  branch="false" />
-			<line number="87"  hits="6"  branch="false" />
-			<line number="88"  hits="6"  branch="false" />
-			<line number="89"  hits="6"  branch="false" />
+			<line number="77"  hits="13"  branch="false" />
+			<line number="78"  hits="12"  branch="false" />
+			<line number="79"  hits="11"  branch="false" />
+			<line number="80"  hits="10"  branch="false" />
+			<line number="81"  hits="9"  branch="false" />
+			<line number="82"  hits="8"  branch="false" />
+			<line number="84"  hits="7"  branch="false" />
+			<line number="85"  hits="7"  branch="false" />
+			<line number="86"  hits="7"  branch="false" />
+			<line number="87"  hits="7"  branch="false" />
+			<line number="88"  hits="7"  branch="false" />
+			<line number="89"  hits="7"  branch="false" />
 			<line number="94"  hits="52"  branch="false" />
 			<line number="95"  hits="52"  branch="false" />
 			<line number="96"  hits="22"  branch="false" />
@@ -8322,26 +8322,26 @@
 			<line number="215"  hits="26"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="216"  hits="1"  branch="false" />
 			<line number="219"  hits="25"  branch="false" />
-			<line number="234"  hits="38"  branch="false" />
-			<line number="236"  hits="35"  branch="false" />
-			<line number="244"  hits="22"  branch="false" />
-			<line number="246"  hits="19"  branch="false" />
-			<line number="254"  hits="12"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="234"  hits="39"  branch="false" />
+			<line number="236"  hits="36"  branch="false" />
+			<line number="244"  hits="23"  branch="false" />
+			<line number="246"  hits="20"  branch="false" />
+			<line number="254"  hits="14"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="255"  hits="3"  branch="false" />
-			<line number="258"  hits="9"  branch="false" />
+			<line number="258"  hits="11"  branch="false" />
 			<line number="266"  hits="15"  branch="false" />
 			<line number="274"  hits="10"  branch="false" />
-			<line number="278"  hits="60"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="278"  hits="62"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="279"  hits="6"  branch="false" />
 		</lines>
 		</class>
 		<class name="WithdrawalVaultEIP7685.sol"  filename="contracts/0.8.9/WithdrawalVaultEIP7685.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="constructor"  hits="14"  signature="()V" >
-				<lines><line number="58"  hits="14" /></lines>
+			<method name="constructor"  hits="15"  signature="()V" >
+				<lines><line number="58"  hits="15" /></lines>
 			</method>
-			<method name="getPQRegistrationRequest"  hits="59"  signature="()V" >
-				<lines><line number="68"  hits="59" /></lines>
+			<method name="getPQRegistrationRequest"  hits="62"  signature="()V" >
+				<lines><line number="68"  hits="62" /></lines>
 			</method>
 			<method name="_addWithdrawalRequests"  hits="25"  signature="()V" >
 				<lines><line number="72"  hits="25" /></lines>
@@ -8349,11 +8349,11 @@
 			<method name="_addConsolidationRequests"  hits="25"  signature="()V" >
 				<lines><line number="86"  hits="25" /></lines>
 			</method>
-			<method name="_addPQRegistrationRequests"  hits="35"  signature="()V" >
-				<lines><line number="105"  hits="35" /></lines>
+			<method name="_addPQRegistrationRequests"  hits="36"  signature="()V" >
+				<lines><line number="105"  hits="36" /></lines>
 			</method>
-			<method name="_addPQConsolidationRequests"  hits="19"  signature="()V" >
-				<lines><line number="128"  hits="19" /></lines>
+			<method name="_addPQConsolidationRequests"  hits="20"  signature="()V" >
+				<lines><line number="128"  hits="20" /></lines>
 			</method>
 			<method name="_getWithdrawalRequestFee"  hits="37"  signature="()V" >
 				<lines><line number="145"  hits="37" /></lines>
@@ -8364,8 +8364,8 @@
 			<method name="_getFeeFromContract"  hits="69"  signature="()V" >
 				<lines><line number="153"  hits="69" /></lines>
 			</method>
-			<method name="_validatePublicKey"  hits="552"  signature="()V" >
-				<lines><line number="167"  hits="552" /></lines>
+			<method name="_validatePublicKey"  hits="555"  signature="()V" >
+				<lines><line number="167"  hits="555" /></lines>
 			</method>
 			<method name="_callAddWithdrawalRequest"  hits="154"  signature="()V" >
 				<lines><line number="173"  hits="154" /></lines>
@@ -8373,31 +8373,31 @@
 			<method name="_callAddConsolidationRequest"  hits="153"  signature="()V" >
 				<lines><line number="183"  hits="153" /></lines>
 			</method>
-			<method name="_callAddPQRegistrationRequest"  hits="29"  signature="()V" >
-				<lines><line number="193"  hits="29" /></lines>
+			<method name="_callAddPQRegistrationRequest"  hits="30"  signature="()V" >
+				<lines><line number="193"  hits="30" /></lines>
 			</method>
-			<method name="_callAddPQConsolidationRequest"  hits="19"  signature="()V" >
-				<lines><line number="205"  hits="19" /></lines>
+			<method name="_callAddPQConsolidationRequest"  hits="20"  signature="()V" >
+				<lines><line number="205"  hits="20" /></lines>
 			</method>
-			<method name="_callPQRequest"  hits="48"  signature="()V" >
-				<lines><line number="212"  hits="48" /></lines>
+			<method name="_callPQRequest"  hits="50"  signature="()V" >
+				<lines><line number="212"  hits="50" /></lines>
 			</method>
-			<method name="_setPQRegistrationRequest"  hits="9"  signature="()V" >
-				<lines><line number="224"  hits="9" /></lines>
+			<method name="_setPQRegistrationRequest"  hits="11"  signature="()V" >
+				<lines><line number="224"  hits="11" /></lines>
 			</method>
 			<method name="_requireExactFee"  hits="34"  signature="()V" >
 				<lines><line number="233"  hits="34" /></lines>
 			</method>
-			<method name="_onlyNonZeroAddress"  hits="93"  signature="()V" >
-				<lines><line number="239"  hits="93" /></lines>
+			<method name="_onlyNonZeroAddress"  hits="103"  signature="()V" >
+				<lines><line number="239"  hits="103" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="59"  hits="14"  branch="false" />
-			<line number="60"  hits="13"  branch="false" />
-			<line number="62"  hits="12"  branch="false" />
-			<line number="63"  hits="12"  branch="false" />
-			<line number="69"  hits="59"  branch="false" />
+			<line number="59"  hits="15"  branch="false" />
+			<line number="60"  hits="14"  branch="false" />
+			<line number="62"  hits="13"  branch="false" />
+			<line number="63"  hits="13"  branch="false" />
+			<line number="69"  hits="62"  branch="false" />
 			<line number="73"  hits="25"  branch="false" />
 			<line number="74"  hits="25"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="75"  hits="24"  branch="true"  condition-coverage="100% (2/2)" />
@@ -8416,27 +8416,27 @@
 			<line number="99"  hits="155"  branch="false" />
 			<line number="100"  hits="154"  branch="false" />
 			<line number="101"  hits="153"  branch="false" />
-			<line number="111"  hits="35"  branch="false" />
-			<line number="112"  hits="35"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="113"  hits="34"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="114"  hits="32"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="115"  hits="30"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="117"  hits="28"  branch="false" />
-			<line number="118"  hits="41"  branch="false" />
-			<line number="119"  hits="39"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="120"  hits="35"  branch="true"  condition-coverage="100% (4/4)" />
+			<line number="111"  hits="36"  branch="false" />
+			<line number="112"  hits="36"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="113"  hits="35"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="114"  hits="33"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="115"  hits="31"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="117"  hits="29"  branch="false" />
+			<line number="118"  hits="42"  branch="false" />
+			<line number="119"  hits="40"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="120"  hits="36"  branch="true"  condition-coverage="100% (4/4)" />
 			<line number="121"  hits="2"  branch="false" />
-			<line number="123"  hits="33"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="124"  hits="29"  branch="false" />
-			<line number="132"  hits="19"  branch="false" />
-			<line number="133"  hits="19"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="134"  hits="18"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="123"  hits="34"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="124"  hits="30"  branch="false" />
+			<line number="132"  hits="20"  branch="false" />
+			<line number="133"  hits="20"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="134"  hits="19"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="135"  hits="2"  branch="false" />
-			<line number="137"  hits="16"  branch="false" />
-			<line number="138"  hits="24"  branch="false" />
-			<line number="139"  hits="22"  branch="false" />
-			<line number="140"  hits="20"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="141"  hits="19"  branch="false" />
+			<line number="137"  hits="17"  branch="false" />
+			<line number="138"  hits="25"  branch="false" />
+			<line number="139"  hits="23"  branch="false" />
+			<line number="140"  hits="21"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="141"  hits="20"  branch="false" />
 			<line number="146"  hits="37"  branch="false" />
 			<line number="150"  hits="32"  branch="false" />
 			<line number="154"  hits="69"  branch="false" />
@@ -8445,7 +8445,7 @@
 			<line number="160"  hits="65"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="161"  hits="16"  branch="false" />
 			<line number="164"  hits="49"  branch="false" />
-			<line number="168"  hits="552"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="168"  hits="555"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="169"  hits="10"  branch="false" />
 			<line number="174"  hits="154"  branch="false" />
 			<line number="175"  hits="154"  branch="false" />
@@ -8457,24 +8457,24 @@
 			<line number="186"  hits="153"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="187"  hits="1"  branch="false" />
 			<line number="190"  hits="152"  branch="false" />
-			<line number="199"  hits="29"  branch="false" />
-			<line number="200"  hits="29"  branch="false" />
+			<line number="199"  hits="30"  branch="false" />
+			<line number="200"  hits="30"  branch="false" />
 			<line number="202"  hits="23"  branch="false" />
-			<line number="206"  hits="19"  branch="false" />
-			<line number="207"  hits="19"  branch="false" />
+			<line number="206"  hits="20"  branch="false" />
+			<line number="207"  hits="20"  branch="false" />
 			<line number="209"  hits="14"  branch="false" />
-			<line number="213"  hits="48"  branch="false" />
-			<line number="214"  hits="48"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="213"  hits="50"  branch="false" />
+			<line number="214"  hits="50"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="217"  hits="46"  branch="false" />
 			<line number="219"  hits="46"  branch="true"  condition-coverage="100% (4/4)" />
 			<line number="220"  hits="9"  branch="false" />
-			<line number="225"  hits="9"  branch="false" />
-			<line number="226"  hits="8"  branch="true"  condition-coverage="100% (2/2)" />
-			<line number="228"  hits="6"  branch="false" />
-			<line number="230"  hits="6"  branch="false" />
+			<line number="225"  hits="11"  branch="false" />
+			<line number="226"  hits="9"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="228"  hits="7"  branch="false" />
+			<line number="230"  hits="7"  branch="false" />
 			<line number="234"  hits="34"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="235"  hits="6"  branch="false" />
-			<line number="240"  hits="93"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="240"  hits="103"  branch="true"  condition-coverage="100% (2/2)" />
 		</lines>
 		</class>
 	</classes>
@@ -9971,8 +9971,8 @@
 	<classes>
 		<class name="OssifiableProxy.sol"  filename="contracts/0.8.9/proxy/OssifiableProxy.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="constructor"  hits="607"  signature="()V" >
-				<lines><line number="23"  hits="607" /></lines>
+			<method name="constructor"  hits="608"  signature="()V" >
+				<lines><line number="23"  hits="608" /></lines>
 			</method>
 			<method name="proxy__getAdmin"  hits="3"  signature="()V" >
 				<lines><line number="28"  hits="3" /></lines>
@@ -9989,18 +9989,18 @@
 			<method name="proxy__changeAdmin"  hits="2"  signature="()V" >
 				<lines><line number="53"  hits="2" /></lines>
 			</method>
-			<method name="proxy__upgradeTo"  hits="189"  signature="()V" >
-				<lines><line number="59"  hits="189" /></lines>
+			<method name="proxy__upgradeTo"  hits="190"  signature="()V" >
+				<lines><line number="59"  hits="190" /></lines>
 			</method>
 			<method name="proxy__upgradeToAndCall"  hits="2"  signature="()V" >
 				<lines><line number="73"  hits="2" /></lines>
 			</method>
-			<method name="onlyAdmin"  hits="206"  signature="()V" >
-				<lines><line number="79"  hits="206" /></lines>
+			<method name="onlyAdmin"  hits="207"  signature="()V" >
+				<lines><line number="79"  hits="207" /></lines>
 			</method>
 		</methods>
 		<lines>
-			<line number="24"  hits="607"  branch="false" />
+			<line number="24"  hits="608"  branch="false" />
 			<line number="29"  hits="3"  branch="false" />
 			<line number="34"  hits="4"  branch="false" />
 			<line number="39"  hits="5"  branch="false" />
@@ -10009,14 +10009,14 @@
 			<line number="47"  hits="5"  branch="false" />
 			<line number="48"  hits="5"  branch="false" />
 			<line number="54"  hits="2"  branch="false" />
-			<line number="60"  hits="189"  branch="false" />
+			<line number="60"  hits="190"  branch="false" />
 			<line number="74"  hits="2"  branch="false" />
-			<line number="80"  hits="206"  branch="false" />
-			<line number="81"  hits="206"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="80"  hits="207"  branch="false" />
+			<line number="81"  hits="207"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="82"  hits="3"  branch="false" />
-			<line number="84"  hits="203"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="84"  hits="204"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="85"  hits="5"  branch="false" />
-			<line number="87"  hits="198"  branch="false" />
+			<line number="87"  hits="199"  branch="false" />
 		</lines>
 		</class>
 		<class name="WithdrawalsManagerProxy.sol"  filename="contracts/0.8.9/proxy/WithdrawalsManagerProxy.sol"  line-rate="1"  branch-rate="1" >
@@ -10850,8 +10850,8 @@
 		</class>
 		<class name="Versioned.sol"  filename="contracts/0.8.9/utils/Versioned.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="constructor"  hits="84"  signature="()V" >
-				<lines><line number="28"  hits="84" /></lines>
+			<method name="constructor"  hits="85"  signature="()V" >
+				<lines><line number="28"  hits="85" /></lines>
 			</method>
 			<method name="getContractVersion"  hits="543"  signature="()V" >
 				<lines><line number="34"  hits="543" /></lines>
@@ -10870,7 +10870,7 @@
 			</method>
 		</methods>
 		<lines>
-			<line number="30"  hits="84"  branch="false" />
+			<line number="30"  hits="85"  branch="false" />
 			<line number="35"  hits="543"  branch="false" />
 			<line number="39"  hits="242"  branch="false" />
 			<line number="40"  hits="242"  branch="true"  condition-coverage="100% (2/2)" />
@@ -10994,11 +10994,11 @@
 	<classes>
 		<class name="PausableUntil.sol"  filename="contracts/common/utils/PausableUntil.sol"  line-rate="1"  branch-rate="1" >
 		<methods>
-			<method name="whenResumed"  hits="1367"  signature="()V" >
-				<lines><line number="32"  hits="1367" /></lines>
+			<method name="whenResumed"  hits="1369"  signature="()V" >
+				<lines><line number="32"  hits="1369" /></lines>
 			</method>
-			<method name="isPaused"  hits="1526"  signature="()V" >
-				<lines><line number="38"  hits="1526" /></lines>
+			<method name="isPaused"  hits="1528"  signature="()V" >
+				<lines><line number="38"  hits="1528" /></lines>
 			</method>
 			<method name="getResumeSinceTimestamp"  hits="6"  signature="()V" >
 				<lines><line number="46"  hits="6" /></lines>
@@ -11006,8 +11006,8 @@
 			<method name="_checkPaused"  hits="19"  signature="()V" >
 				<lines><line number="50"  hits="19" /></lines>
 			</method>
-			<method name="_checkResumed"  hits="1459"  signature="()V" >
-				<lines><line number="56"  hits="1459" /></lines>
+			<method name="_checkResumed"  hits="1461"  signature="()V" >
+				<lines><line number="56"  hits="1461" /></lines>
 			</method>
 			<method name="_resume"  hits="19"  signature="()V" >
 				<lines><line number="62"  hits="19" /></lines>
@@ -11023,13 +11023,13 @@
 			</method>
 		</methods>
 		<lines>
-			<line number="33"  hits="1367"  branch="false" />
-			<line number="34"  hits="1336"  branch="false" />
-			<line number="39"  hits="1526"  branch="false" />
+			<line number="33"  hits="1369"  branch="false" />
+			<line number="34"  hits="1338"  branch="false" />
+			<line number="39"  hits="1528"  branch="false" />
 			<line number="47"  hits="6"  branch="false" />
 			<line number="51"  hits="19"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="52"  hits="4"  branch="false" />
-			<line number="57"  hits="1459"  branch="true"  condition-coverage="100% (2/2)" />
+			<line number="57"  hits="1461"  branch="true"  condition-coverage="100% (2/2)" />
 			<line number="58"  hits="36"  branch="false" />
 			<line number="63"  hits="19"  branch="false" />
 			<line number="64"  hits="15"  branch="false" />
