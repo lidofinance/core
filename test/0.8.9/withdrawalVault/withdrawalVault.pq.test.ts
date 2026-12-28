@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { concat, dataSlice, ZeroAddress, ZeroHash } from "ethers";
+import { concat, dataSlice, ZeroAddress, ZeroHash, zeroPadValue } from "ethers";
 import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
@@ -7,12 +7,14 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import { WithdrawalVault } from "typechain-types";
 
 import {
+  certainAddress,
   EIP8483_ADDRESS,
   EIP8483_VERIFIER_ADDRESS,
   ensureEIP8483PQRegistrationRequestContractPresent,
   findEventsWithInterfaces,
   impersonate,
   readPQRegistrationRequests,
+  streccak,
 } from "lib";
 
 import { Snapshot } from "test/suite";
@@ -31,8 +33,10 @@ const SOURCE = bytes(48, "11");
 const TARGET = bytes(48, "22");
 
 describe("WithdrawalVault.sol: PQ requests", () => {
+  let admin: HardhatEthersSigner;
   let gateway: HardhatEthersSigner;
   let stranger: HardhatEthersSigner;
+  let setter: HardhatEthersSigner;
 
   let vault: WithdrawalVault;
   let vaultAddress: string;
@@ -49,7 +53,7 @@ describe("WithdrawalVault.sol: PQ requests", () => {
   const dummy = () => ({ blsPubkey: bytes(48), pqData: bytes(80), signature: bytes(2264) });
 
   before(async () => {
-    [, gateway, stranger] = await ethers.getSigners();
+    [admin, gateway, stranger, setter] = await ethers.getSigners();
 
     await ensureEIP8483PQRegistrationRequestContractPresent();
 
@@ -83,6 +87,69 @@ describe("WithdrawalVault.sol: PQ requests", () => {
           "NotPQRequestGateway",
         );
       }
+    });
+  });
+
+  context("address of the registration contract", () => {
+    let unsetVault: WithdrawalVault;
+
+    before(async () => {
+      unsetVault = await deployPQVault(gateway.address, setter.address);
+    });
+
+    it("Is zero after the deployment, and the requests revert", async () => {
+      expect(await unsetVault.PQ_REGISTRATION_REQUEST_SETTER()).to.equal(setter.address);
+      expect(await unsetVault.getPQRegistrationRequest()).to.equal(ZeroAddress);
+
+      await expect(
+        unsetVault.connect(gateway).addPQRegistrationRequests(...registrationArgs([dummy()], [32])),
+      ).to.be.revertedWithCustomError(unsetVault, "PQRegistrationRequestNotSet");
+      await expect(
+        unsetVault.connect(gateway).addPQConsolidationRequests([SOURCE], [TARGET]),
+      ).to.be.revertedWithCustomError(unsetVault, "PQRegistrationRequestNotSet");
+    });
+
+    it("Reverts if the caller is not the setter", async () => {
+      for (const sender of [admin, gateway, stranger]) {
+        await expect(
+          unsetVault.connect(sender).setPQRegistrationRequest(EIP8483_ADDRESS),
+        ).to.be.revertedWithCustomError(unsetVault, "NotPQRegistrationRequestSetter");
+      }
+    });
+
+    it("Reverts if the address is zero", async () => {
+      await expect(unsetVault.connect(setter).setPQRegistrationRequest(ZeroAddress)).to.be.revertedWithCustomError(
+        unsetVault,
+        "ZeroAddress",
+      );
+    });
+
+    it("Sets the address, and the requests go to it", async () => {
+      await expect(unsetVault.connect(setter).setPQRegistrationRequest(EIP8483_ADDRESS))
+        .to.emit(unsetVault, "PQRegistrationRequestSet")
+        .withArgs(EIP8483_ADDRESS);
+
+      expect(await unsetVault.getPQRegistrationRequest()).to.equal(EIP8483_ADDRESS);
+      expect(
+        await ethers.provider.getStorage(unsetVault, streccak("lido.WithdrawalVaultEIP7685.pqRegistrationRequest")),
+      ).to.equal(zeroPadValue(EIP8483_ADDRESS, 32).toLowerCase());
+
+      await unsetVault.connect(gateway).addPQConsolidationRequests([SOURCE], [TARGET]);
+      expect((await readPQRegistrationRequests()).map(({ address }) => address)).to.deep.equal([
+        (await unsetVault.getAddress()).toLowerCase(),
+      ]);
+    });
+
+    it("Reverts if the address is already set", async () => {
+      await unsetVault.connect(setter).setPQRegistrationRequest(EIP8483_ADDRESS);
+
+      for (const address of [EIP8483_ADDRESS, certainAddress("anotherRegistrationContract")]) {
+        await expect(unsetVault.connect(setter).setPQRegistrationRequest(address)).to.be.revertedWithCustomError(
+          unsetVault,
+          "PQRegistrationRequestAlreadySet",
+        );
+      }
+      expect(await unsetVault.getPQRegistrationRequest()).to.equal(EIP8483_ADDRESS);
     });
   });
 

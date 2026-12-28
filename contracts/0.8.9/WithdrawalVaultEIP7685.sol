@@ -4,6 +4,7 @@
 /* See contracts/COMPILERS.md */
 pragma solidity 0.8.9;
 
+import {UnstructuredStorage} from "./lib/UnstructuredStorage.sol";
 
 /**
  * @title Withdrawal Vault EIP-7685 Support
@@ -15,9 +16,16 @@ pragma solidity 0.8.9;
  *      - EIP-8483: PQ registration and fork-consolidation requests
  */
 abstract contract WithdrawalVaultEIP7685 {
+    using UnstructuredStorage for bytes32;
+
     address public immutable WITHDRAWAL_REQUEST;
     address public immutable CONSOLIDATION_REQUEST;
-    address public immutable PQ_REGISTRATION_REQUEST;
+
+    /// @dev Storage slot: address pqRegistrationRequest
+    /// The EIP-8483 validator registration request predeploy address.
+    /// It is zero until `_setPQRegistrationRequest` sets it, and it cannot change afterwards.
+    bytes32 internal constant PQ_REGISTRATION_REQUEST_POSITION =
+        keccak256("lido.WithdrawalVaultEIP7685.pqRegistrationRequest");
 
     uint256 internal constant PUBLIC_KEY_LENGTH = 48;
     uint256 internal constant PQ_DATA_LENGTH = 80;
@@ -30,6 +38,7 @@ abstract contract WithdrawalVaultEIP7685 {
     event ConsolidationRequestAdded(bytes request);
     event PQRegistrationRequestAdded(bytes request);
     event PQConsolidationRequestAdded(bytes request);
+    event PQRegistrationRequestSet(address pqRegistrationRequest);
 
     error ZeroAddress();
     error ZeroArgument(string name);
@@ -43,15 +52,21 @@ abstract contract WithdrawalVaultEIP7685 {
     error InvalidPQDataLength(bytes pqData);
     error InvalidPQSignatureLength(bytes signature);
     error InvalidSweepThreshold(uint16 sweepThreshold);
+    error PQRegistrationRequestAlreadySet();
+    error PQRegistrationRequestNotSet();
 
-    constructor(address _withdrawalRequest, address _consolidationRequest, address _pqRegistrationRequest) {
+    constructor(address _withdrawalRequest, address _consolidationRequest) {
         _onlyNonZeroAddress(_withdrawalRequest);
         _onlyNonZeroAddress(_consolidationRequest);
-        _onlyNonZeroAddress(_pqRegistrationRequest);
 
         WITHDRAWAL_REQUEST = _withdrawalRequest;
         CONSOLIDATION_REQUEST = _consolidationRequest;
-        PQ_REGISTRATION_REQUEST = _pqRegistrationRequest;
+    }
+
+    /// @notice Returns the EIP-8483 validator registration request predeploy address
+    /// @return The address, or the zero address while it is not set
+    function getPQRegistrationRequest() public view returns (address) {
+        return PQ_REGISTRATION_REQUEST_POSITION.getStorageAddress();
     }
 
     function _addWithdrawalRequests(bytes[] calldata pubkeys, uint64[] calldata amounts) internal {
@@ -195,12 +210,24 @@ abstract contract WithdrawalVaultEIP7685 {
     }
 
     function _callPQRequest(bytes memory request) internal {
+        address pqRegistrationRequest = getPQRegistrationRequest();
+        if (pqRegistrationRequest == address(0)) revert PQRegistrationRequestNotSet();
+
         // solhint-disable-next-line avoid-low-level-calls
-        (bool success,) = PQ_REGISTRATION_REQUEST.call(request);
+        (bool success,) = pqRegistrationRequest.call(request);
         // A call to an address without code succeeds, so the request would be silently lost.
-        if (!success || PQ_REGISTRATION_REQUEST.code.length == 0) {
+        if (!success || pqRegistrationRequest.code.length == 0) {
             revert RequestAdditionFailed(request);
         }
+    }
+
+    function _setPQRegistrationRequest(address pqRegistrationRequest) internal {
+        _onlyNonZeroAddress(pqRegistrationRequest);
+        if (getPQRegistrationRequest() != address(0)) revert PQRegistrationRequestAlreadySet();
+
+        PQ_REGISTRATION_REQUEST_POSITION.setStorageAddress(pqRegistrationRequest);
+
+        emit PQRegistrationRequestSet(pqRegistrationRequest);
     }
 
     function _requireExactFee(uint256 requiredFee) internal view {

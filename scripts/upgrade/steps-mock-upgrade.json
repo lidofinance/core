@@ -4,6 +4,7 @@
     "upgrade/steps/0400-deploy-pq-registration",
     "upgrade/steps/0410-deploy-gloas-vote-script",
     "upgrade/steps/0500-mock-upgrade",
-    "upgrade/steps/0500-mock-pq-upgrade"
+    "upgrade/steps/0500-mock-pq-upgrade",
+    "upgrade/steps/0510-mock-set-pq-registration-request"
   ]
 }

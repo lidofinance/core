@@ -31,7 +31,9 @@ export const registrationPayload = ({ blsPubkey, pqData, signature }: SignedPQRe
 
 export const consolidationPayload = (source: string, target: string) => concat([source, ZeroHash, target]);
 
-export const deployPQVault = async (pqRequestGateway: string, pqRegistrationRequest = EIP8483_ADDRESS) => {
+// Without a setter, the first signer is the setter and sets the address of the registration contract.
+// With a setter, the address stays unset.
+export const deployPQVault = async (pqRequestGateway: string, pqRegistrationRequestSetter?: string) => {
   const [admin] = await ethers.getSigners();
   const impl = await ethers.deployContract("WithdrawalVault", [
     certainAddress("lido"),
@@ -39,10 +41,11 @@ export const deployPQVault = async (pqRequestGateway: string, pqRegistrationRequ
     certainAddress("triggerableWithdrawalsGateway"),
     certainAddress("consolidationGateway"),
     pqRequestGateway,
+    pqRegistrationRequestSetter ?? admin.address,
     EIP7002_ADDRESS,
     EIP7251_ADDRESS,
-    pqRegistrationRequest,
   ]);
   const [vault] = await proxify({ impl, admin });
+  if (pqRegistrationRequestSetter === undefined) await vault.setPQRegistrationRequest(EIP8483_ADDRESS);
   return vault;
 };

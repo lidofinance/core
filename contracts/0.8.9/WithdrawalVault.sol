@@ -30,6 +30,7 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
     address public immutable TRIGGERABLE_WITHDRAWALS_GATEWAY;
     address public immutable CONSOLIDATION_GATEWAY;
     address public immutable PQ_REQUEST_GATEWAY;
+    address public immutable PQ_REGISTRATION_REQUEST_SETTER;
 
     // Events
     /**
@@ -49,6 +50,7 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
     error NotTriggerableWithdrawalsGateway();
     error NotConsolidationGateway();
     error NotPQRequestGateway();
+    error NotPQRegistrationRequestSetter();
     error NotEnoughEther(uint256 requested, uint256 balance);
     error ZeroAmount();
 
@@ -58,9 +60,9 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
      * @param _triggerableWithdrawalsGateway the TriggerableWithdrawalsGateway address, the only caller allowed to submit EIP-7002 withdrawal requests
      * @param _consolidationGateway the ConsolidationGateway address, the only caller allowed to submit EIP-7251 consolidation requests
      * @param _pqRequestGateway the PQRequestGateway address, the only caller allowed to submit EIP-8483 requests
+     * @param _pqRegistrationRequestSetter the only caller allowed to set the EIP-8483 validator registration request predeploy address
      * @param _withdrawalRequest the EIP-7002 withdrawal request predeploy address
      * @param _consolidationRequest the EIP-7251 consolidation request predeploy address
-     * @param _pqRegistrationRequest the EIP-8483 validator registration request predeploy address
      */
     constructor(
         address _lido,
@@ -68,21 +70,23 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
         address _triggerableWithdrawalsGateway,
         address _consolidationGateway,
         address _pqRequestGateway,
+        address _pqRegistrationRequestSetter,
         address _withdrawalRequest,
-        address _consolidationRequest,
-        address _pqRegistrationRequest
-    ) WithdrawalVaultEIP7685(_withdrawalRequest, _consolidationRequest, _pqRegistrationRequest) {
+        address _consolidationRequest
+    ) WithdrawalVaultEIP7685(_withdrawalRequest, _consolidationRequest) {
         _onlyNonZeroAddress(_lido);
         _onlyNonZeroAddress(_treasury);
         _onlyNonZeroAddress(_triggerableWithdrawalsGateway);
         _onlyNonZeroAddress(_consolidationGateway);
         _onlyNonZeroAddress(_pqRequestGateway);
+        _onlyNonZeroAddress(_pqRegistrationRequestSetter);
 
         LIDO = ILido(_lido);
         TREASURY = _treasury;
         TRIGGERABLE_WITHDRAWALS_GATEWAY = _triggerableWithdrawalsGateway;
         CONSOLIDATION_GATEWAY = _consolidationGateway;
         PQ_REQUEST_GATEWAY = _pqRequestGateway;
+        PQ_REGISTRATION_REQUEST_SETTER = _pqRegistrationRequestSetter;
     }
 
     /// @dev Ensures the contract’s ETH balance is unchanged.
@@ -240,6 +244,18 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
         _onlyPQRequestGateway();
 
         _addPQConsolidationRequests(sourceBLSPubkeys, targetBLSPubkeys);
+    }
+
+    /// @notice Sets the address of the registration contract. Can be called only once.
+    /// @dev Can be called only by `PQ_REGISTRATION_REQUEST_SETTER`.
+    ///      Until the address is set, `addPQRegistrationRequests` and `addPQConsolidationRequests` revert.
+    /// @param pqRegistrationRequest the EIP-8483 validator registration request predeploy address
+    function setPQRegistrationRequest(address pqRegistrationRequest) external {
+        if (msg.sender != PQ_REGISTRATION_REQUEST_SETTER) {
+            revert NotPQRegistrationRequestSetter();
+        }
+
+        _setPQRegistrationRequest(pqRegistrationRequest);
     }
 
     /**

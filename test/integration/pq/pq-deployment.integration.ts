@@ -26,6 +26,8 @@ describe("Integration: PQ registration deployment", () => {
 
   it("sets all immutables of WithdrawalVault", async () => {
     const { locator, lido, withdrawalVault, pqRequestGateway } = ctx.contracts;
+    // Scratch deployments have no committee, their deployer sets the address of the registration contract
+    const setter = ctx.isScratch ? readNetworkState()[Sk.deployer] : await getCommittee(ctx);
 
     expect(await withdrawalVault.LIDO()).to.equal(lido.address);
     expect(await withdrawalVault.TREASURY()).to.equal(await locator.treasury());
@@ -36,7 +38,11 @@ describe("Integration: PQ registration deployment", () => {
     expect(await withdrawalVault.WITHDRAWAL_REQUEST()).to.equal(EIP7002_ADDRESS);
     expect(await withdrawalVault.CONSOLIDATION_REQUEST()).to.equal(EIP7251_ADDRESS);
     expect(await withdrawalVault.PQ_REQUEST_GATEWAY()).to.equal(pqRequestGateway!.address);
-    expect(await withdrawalVault.PQ_REGISTRATION_REQUEST()).to.equal(EIP8483_ADDRESS);
+    expect(await withdrawalVault.PQ_REGISTRATION_REQUEST_SETTER()).to.equal(setter);
+  });
+
+  it("has the address of the registration contract set in WithdrawalVault", async () => {
+    expect(await ctx.contracts.withdrawalVault.getPQRegistrationRequest()).to.equal(EIP8483_ADDRESS);
   });
 
   it("binds the PQRequestGateway to the LidoLocator", async () => {

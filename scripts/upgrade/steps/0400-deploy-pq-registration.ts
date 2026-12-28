@@ -151,9 +151,10 @@ export async function main() {
     await locator.triggerableWithdrawalsGateway(),
     consolidationGateway.address,
     gatewayAddress,
+    // The committee sets the address of the registration contract once, after the upgrade
+    committee,
     parameters.withdrawalVault.withdrawalRequestContract,
     parameters.withdrawalVault.consolidationRequestContract,
-    parameters.withdrawalVault.pqRegistrationRequestContract,
   ];
 
   logStartReview();
