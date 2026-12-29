@@ -1,4 +1,6 @@
 import { ethers } from "hardhat";
+import { isGloasUpgradeEnacted } from "scripts/upgrade/gloas/gloas-enacted";
+import { isSRPhase2Deployed } from "scripts/utils/sr-phase-2-enacted";
 import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
@@ -36,27 +38,12 @@ import {
   readNetworkState,
   Sk,
 } from "lib";
-import { OracleReportSanityCheckerSchema } from "lib/config-schemas";
+import { OracleReportSanityCheckerLiveLimitsSchema, OracleReportSanityCheckerSchema } from "lib/config-schemas";
 import { encodeFunctionCall, InitializeArgs } from "lib/contract";
 
 // The live checker predates LIP-39 and LIP-38: read it with the ABI of its own version
 const LIVE_CHECKER_ABI = [
   "function getOracleReportLimits() external view returns ((uint256 exitedEthAmountPerDayLimit, uint256 appearedEthAmountPerDayLimit, uint256 annualBalanceIncreaseBPLimit, uint256 simulatedShareRateDeviationBPLimit, uint256 maxBalanceExitRequestedPerReportInEth, uint256 maxEffectiveBalanceWeightWCType01, uint256 maxEffectiveBalanceWeightWCType02, uint256 maxItemsPerExtraDataTransaction, uint256 maxNodeOperatorsPerExtraDataItem, uint256 requestTimestampMargin, uint256 maxPositiveTokenRebase, uint256 maxCLBalanceDecreaseBP, uint256 clBalanceOraclesErrorUpperBPLimit, uint256 consolidationEthAmountPerDayLimit, uint256 exitedValidatorEthAmountLimit, uint256 externalPendingBalanceCapEth))",
-] as const;
-
-// Limits the new checker copies from the live one, so earlier votes stay in force. The LIP-39 rebase limits and
-// the LIP-38 maxBalanceWithdrawalRequestedPerReportInEth come from the upgrade parameters instead.
-const LIVE_LIMITS = [
-  "exitedEthAmountPerDayLimit",
-  "simulatedShareRateDeviationBPLimit",
-  "maxEffectiveBalanceWeightWCType01",
-  "maxEffectiveBalanceWeightWCType02",
-  "maxItemsPerExtraDataTransaction",
-  "maxNodeOperatorsPerExtraDataItem",
-  "requestTimestampMargin",
-  "consolidationEthAmountPerDayLimit",
-  "exitedValidatorEthAmountLimit",
-  "externalPendingBalanceCapEth",
 ] as const;
 
 /**
@@ -76,18 +63,25 @@ const LIVE_LIMITS = [
  * `SecondOpinionOracle` and the new `Accounting` implementation that calls it. The Agent is the admin of both.
  *
  * `DepositSecurityModule` is not upgradeable either: the new one adds optimistic top-ups. It copies the
- * guardians and the quorum of the live DSM, takes the top-up caller from the parameters, and is handed
- * to the Agent before the vote. On mainnet the operator sends these deployer transactions.
+ * guardians, the quorum and the parameters of the live DSM, takes the top-up caller from the upgrade parameters,
+ * and is handed to the Agent before the vote. On mainnet the operator sends these deployer transactions.
  *
- * @dev No `skip()`: the state entries touched here are already filled by earlier releases. The outgoing
- *      addresses are read from the live locator rather than from the state file, which this step overwrites.
+ * @dev The state entries touched here are already filled by earlier releases, so they do not show whether this step
+ *      has run. The outgoing addresses are read from the live locator rather than from the state file, which this step
+ *      overwrites.
  */
+export const skip = isSRPhase2Deployed;
+
 export async function main() {
   const state = readNetworkState();
   const parameters = readUpgradeParameters();
   const deployer = (await getDeployerSigner()).address;
 
   await logScriptHeader("SR phase 2 (LIP-38) — Deploy contracts", deployer);
+
+  // The new implementations copy the addresses and the limits that the Gloas vote (LIP-43) changes, and the vote pins
+  // the live locator implementation: contracts deployed before that vote would make a vote that can never execute
+  if (!(await isGloasUpgradeEnacted())) throw new Error("The Gloas vote must be enacted before this deployment");
 
   const chainSpec = state[Sk.chainSpec];
   const depositContractAddress = chainSpec.depositContract ?? chainSpec.depositContractAddress;
@@ -117,8 +111,8 @@ export async function main() {
   const dsmConstructorArgs: ConstructorArgs<DepositSecurityModule__factory> = [
     await liveDsm.DEPOSIT_CONTRACT(),
     await locator.stakingRouter(),
-    parameters.depositSecurityModule.pauseIntentValidityPeriodBlocks,
-    parameters.depositSecurityModule.maxOperatorsPerUnvetting,
+    await liveDsm.getPauseIntentValidityPeriodBlocks(),
+    await liveDsm.getMaxOperatorsPerUnvetting(),
     topUpDepositor,
   ];
 
@@ -291,17 +285,17 @@ export async function main() {
   // OracleReportSanityChecker of LIP-39 with the LIP-38 names, its SecondOpinionOracle, and the Accounting
   // implementation that calls the new checker. The checker is not upgradeable; the new locator points to it.
   //
-  const secondOpinionCommittee = parameters.secondOpinionOracle?.committee;
-  if (!secondOpinionCommittee) throw new Error("secondOpinionOracle.committee is missing in the upgrade parameters");
-
   const liveChecker = new ethers.Contract(await locator.oracleReportSanityChecker(), LIVE_CHECKER_ABI, ethers.provider);
   const liveLimits = await liveChecker.getOracleReportLimits();
+  // The live limits stay, so earlier votes stay in force. Only the limits of LIP-39 and LIP-38 come from the parameters.
   const checkerLimits = OracleReportSanityCheckerSchema.parse({
     ...parameters.oracleReportSanityChecker,
-    ...Object.fromEntries(LIVE_LIMITS.map((name) => [name, Number(liveLimits[name])])),
+    ...Object.fromEntries(
+      Object.keys(OracleReportSanityCheckerLiveLimitsSchema.shape).map((name) => [name, Number(liveLimits[name])]),
+    ),
   });
 
-  const secondOpinionOracleConstructorArgs = [agentAddress, secondOpinionCommittee];
+  const secondOpinionOracleConstructorArgs = [agentAddress, parameters.secondOpinionOracle.committee];
   const checkerConstructorArgs = (secondOpinionOracleAddress: string) => [
     locatorAddress,
     agentAddress,
@@ -331,8 +325,7 @@ export async function main() {
   const newLimits = await (
     await loadContract<OracleReportSanityChecker>("OracleReportSanityChecker", checker.address)
   ).getOracleReportLimits();
-  // Every field: the five LIP-39 rebase limits and the LIP-38 limit from the parameters, the rest from the live
-  // checker. The post-upgrade checks verify only the LIP-38 limit and the live values, for lack of contract size.
+  // The post-upgrade checks compare every field again when the vote executes
   for (const [name, expected] of Object.entries(checkerLimits)) {
     const actual = newLimits[name as keyof typeof newLimits];
     if (actual !== BigInt(expected)) {

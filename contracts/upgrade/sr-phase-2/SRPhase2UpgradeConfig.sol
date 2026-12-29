@@ -35,7 +35,6 @@ contract SRPhase2UpgradeConfig {
     address public immutable DUAL_GOVERNANCE;
 
     address public immutable LOCATOR;
-    address public immutable LOCATOR_ADMIN;
     address public immutable OLD_LOCATOR_IMPLEMENTATION;
     address public immutable NEW_LOCATOR_IMPLEMENTATION;
 
@@ -97,6 +96,12 @@ contract SRPhase2UpgradeConfig {
 
     /// @notice The sanity limit of the replacement checker, in whole ETH
     uint256 public immutable MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH;
+    /// @notice The rebase limits of the replacement checker (LIP-39), in basis points
+    uint256 public immutable ANNUAL_CL_REBASE_INCREASE_SOFT_BP_LIMIT;
+    uint256 public immutable ANNUAL_CL_REBASE_INCREASE_HARD_BP_LIMIT;
+    uint256 public immutable CL_REBASE_DECREASE_SOFT_BP_LIMIT;
+    uint256 public immutable CL_REBASE_DECREASE_HARD_BP_LIMIT;
+    uint256 public immutable DAILY_CL_REBASE_DECREASE_HARD_BP_LIMIT;
 
     /// @notice The only staking module with partial withdrawals allowed after the vote
     uint256 public immutable CMV2_STAKING_MODULE_ID;
@@ -123,7 +128,6 @@ contract SRPhase2UpgradeConfig {
         DUAL_GOVERNANCE = _nonZero(params.dualGovernance, "dualGovernance");
 
         LOCATOR = _nonZero(params.locator, "locator");
-        LOCATOR_ADMIN = _nonZero(params.locatorAdmin, "locatorAdmin");
         OLD_LOCATOR_IMPLEMENTATION = _nonZero(params.oldLocatorImplementation, "oldLocatorImplementation");
         NEW_LOCATOR_IMPLEMENTATION = _nonZero(params.newLocatorImplementation, "newLocatorImplementation");
 
@@ -194,6 +198,12 @@ contract SRPhase2UpgradeConfig {
             params.maxBalanceWithdrawalRequestedPerReportInEth, params.gatewayConsumers[0].pwrLimit.maxLimit
         );
         MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH = params.maxBalanceWithdrawalRequestedPerReportInEth;
+        // Zero is a valid rebase limit, and the checker itself validates how the limits relate to each other
+        ANNUAL_CL_REBASE_INCREASE_SOFT_BP_LIMIT = params.annualCLRebaseIncreaseSoftBPLimit;
+        ANNUAL_CL_REBASE_INCREASE_HARD_BP_LIMIT = params.annualCLRebaseIncreaseHardBPLimit;
+        CL_REBASE_DECREASE_SOFT_BP_LIMIT = params.clRebaseDecreaseSoftBPLimit;
+        CL_REBASE_DECREASE_HARD_BP_LIMIT = params.clRebaseDecreaseHardBPLimit;
+        DAILY_CL_REBASE_DECREASE_HARD_BP_LIMIT = params.dailyCLRebaseDecreaseHardBPLimit;
         CMV2_STAKING_MODULE_ID = _nonZeroUint(params.cmv2StakingModuleId, "cmv2StakingModuleId");
         _exitIterationChunk = params.exitIterationChunk;
         CURATED_MODULE_COMMITTEE = _nonZero(params.curatedModuleCommittee, "curatedModuleCommittee");

@@ -5,9 +5,7 @@ pragma solidity 0.8.25;
 
 import {IAccessControlEnumerable} from "@openzeppelin/contracts-v5.2/access/extensions/IAccessControlEnumerable.sol";
 
-import {ICircuitBreaker} from "contracts/common/interfaces/ICircuitBreaker.sol";
 import {ILidoLocator} from "contracts/common/interfaces/ILidoLocator.sol";
-import {IOssifiableProxy} from "contracts/common/interfaces/IOssifiableProxy.sol";
 
 import {SRPhase2UpgradeChecksBase} from "./SRPhase2UpgradeChecksBase.sol";
 import {SRPhase2UpgradeConfig} from "./SRPhase2UpgradeConfig.sol";
@@ -43,10 +41,7 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         address withdrawalsOracle = config.WITHDRAWALS_ORACLE();
 
         // --- Locator ---
-        IOssifiableProxy locatorProxy = IOssifiableProxy(locatorAddr);
-        _assertAddress(
-            "locator-implementation", locatorProxy.proxy__getImplementation(), config.NEW_LOCATOR_IMPLEMENTATION()
-        );
+        _assertImplementation("locator-implementation", locatorAddr, config.NEW_LOCATOR_IMPLEMENTATION());
 
         // The pre-upgrade checks tie the new implementation to the live locator and to the new gateway, bus and DSM;
         // its members are immutables, so the pinned implementation is enough here.
@@ -54,10 +49,8 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
 
         // --- Proxies that got a new implementation ---
         address stakingRouterAddr = config.STAKING_ROUTER();
-        _assertAddress(
-            "staking-router-implementation",
-            IOssifiableProxy(stakingRouterAddr).proxy__getImplementation(),
-            config.NEW_STAKING_ROUTER_IMPL()
+        _assertImplementation(
+            "staking-router-implementation", stakingRouterAddr, config.NEW_STAKING_ROUTER_IMPL()
         );
         _assertUint(
             "staking-router-version",
@@ -69,16 +62,10 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
             IWithdrawalsManagerProxy(config.WITHDRAWAL_VAULT()).implementation(),
             config.NEW_WITHDRAWAL_VAULT_IMPL()
         );
-        _assertAddress(
-            "withdrawal-queue-implementation",
-            IOssifiableProxy(config.WITHDRAWAL_QUEUE()).proxy__getImplementation(),
-            config.NEW_WITHDRAWAL_QUEUE_IMPL()
+        _assertImplementation(
+            "withdrawal-queue-implementation", config.WITHDRAWAL_QUEUE(), config.NEW_WITHDRAWAL_QUEUE_IMPL()
         );
-        _assertAddress(
-            "wo-implementation",
-            IOssifiableProxy(withdrawalsOracle).proxy__getImplementation(),
-            config.NEW_WITHDRAWALS_ORACLE_IMPL()
-        );
+        _assertImplementation("wo-implementation", withdrawalsOracle, config.NEW_WITHDRAWALS_ORACLE_IMPL());
         _assertUint(
             "wo-version",
             IWithdrawalsOracle(withdrawalsOracle).getContractVersion(),
@@ -103,35 +90,24 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         // The vote revokes them from the old gateway and the verifier of the config; a wrong address or a second
         // holder leaves a member here.
         IAccessControlEnumerable stakingRouter = IAccessControlEnumerable(stakingRouterAddr);
-        _assertUint(
-            "sr-exit-role-members",
-            stakingRouter.getRoleMemberCount(REPORT_VALIDATOR_EXIT_TRIGGERED_ROLE) +
-                stakingRouter.getRoleMemberCount(REPORT_VALIDATOR_EXITING_STATUS_ROLE),
-            0
-        );
+        _assertNoRoleHolder("sr-exit-triggered-role", stakingRouter, REPORT_VALIDATOR_EXIT_TRIGGERED_ROLE);
+        _assertNoRoleHolder("sr-exiting-status-role", stakingRouter, REPORT_VALIDATOR_EXITING_STATUS_ROLE);
 
         // --- Deposit security module: the new DSM holds the unvetting role and the TopUpGateway is retired ---
         // The pre-upgrade checks verify its owner and top-up depositor; no vote item calls it.
         _assertSingleRoleHolder(
             "sr-unvetting-role", stakingRouter, STAKING_MODULE_UNVETTING_ROLE, config.NEW_DEPOSIT_SECURITY_MODULE()
         );
-        _assertAddress(
-            "top-up-gateway-pauser-cleared",
-            ICircuitBreaker(circuitBreaker).getPauser(config.TOP_UP_GATEWAY()),
-            address(0)
-        );
+        _assertPauser("top-up-gateway-pauser-cleared", circuitBreaker, config.TOP_UP_GATEWAY(), address(0));
 
         // --- WithdrawalsOracle: the roles of the removed exit request hash delivery and VEBO limits are gone ---
-        // The vote revokes the hash role from its live holder; LIP-38 L386 removes the limit role, which has no
+        // The vote revokes the hash role from its live holder; LIP-38 removes the limit role, which has no
         // holder: a Gloas vote grants it to the Agent only within that vote. No pre-check: a wrong or second holder
         // leaves a member here. The Easy Track factories need no check: removing an unknown factory reverts, and
         // the Aragon Voting removes them in the transaction that submits this proposal.
         IAccessControlEnumerable woAcl = IAccessControlEnumerable(withdrawalsOracle);
-        _assertUint(
-            "wo-removed-role-members",
-            woAcl.getRoleMemberCount(SUBMIT_REPORT_HASH_ROLE) + woAcl.getRoleMemberCount(EXIT_REQUEST_LIMIT_MANAGER_ROLE),
-            0
-        );
+        _assertNoRoleHolder("wo-hash-role", woAcl, SUBMIT_REPORT_HASH_ROLE);
+        _assertNoRoleHolder("wo-limit-role", woAcl, EXIT_REQUEST_LIMIT_MANAGER_ROLE);
 
         // --- LIP-39: the replacement OracleReportSanityChecker, its Accounting and AccountingOracle ---
         _assertSanityCheckerReplacement(config, locator, agent);
@@ -161,9 +137,12 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
                     epochsPerFrame,
                 0
             );
-            if (IAccessControlEnumerable(address(withdrawalsOracleConsensus)).hasRole(MANAGE_FRAME_CONFIG_ROLE, agent)) {
-                revert InvalidFlag("wo-frame-config-agent", agent);
-            }
+            _assertNoRole(
+                "wo-frame-config-agent",
+                IAccessControlEnumerable(address(withdrawalsOracleConsensus)),
+                MANAGE_FRAME_CONFIG_ROLE,
+                agent
+            );
         }
 
         // --- OracleDaemonConfig: the new key holds the configured value ---
@@ -172,9 +151,7 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertDaemonConfigValue(
             IOracleDaemonConfig(daemonConfig), EXIT_ITERATION_CHUNK, config.getExitIterationChunk()
         );
-        if (IAccessControlEnumerable(daemonConfig).hasRole(CONFIG_MANAGER_ROLE, agent)) {
-            revert InvalidFlag("daemon-config-agent", agent);
-        }
+        _assertNoRole("daemon-config-agent", IAccessControlEnumerable(daemonConfig), CONFIG_MANAGER_ROLE, agent);
 
         // --- New gateway ---
         IAccessControlEnumerable gatewayAcl = IAccessControlEnumerable(newGateway);
@@ -182,12 +159,8 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertTwoRoleHolders("new-gateway-pause", gatewayAcl, PAUSE_ROLE, circuitBreaker, resealManager);
         _assertSingleRoleHolder("new-gateway-resume", gatewayAcl, RESUME_ROLE, resealManager);
         _assertSingleRoleHolder("new-gateway-limit-manager", gatewayAcl, TW_EXIT_LIMIT_MANAGER_ROLE, agent);
-        _assertAddress(
-            "new-gateway-pauser",
-            ICircuitBreaker(circuitBreaker).getPauser(newGateway),
-            config.CIRCUIT_BREAKER_COMMITTEE()
-        );
-        _assertAddress("old-gateway-pauser-cleared", ICircuitBreaker(circuitBreaker).getPauser(oldGateway), address(0));
+        _assertPauser("new-gateway-pauser", circuitBreaker, newGateway, config.CIRCUIT_BREAKER_COMMITTEE());
+        _assertPauser("old-gateway-pauser-cleared", circuitBreaker, oldGateway, address(0));
 
         // Every consumer got exactly the configured limits, and its quota is still full
         GatewayConsumerLimits[] memory consumers = config.getGatewayConsumers();
@@ -211,10 +184,10 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(bus);
         _assertSingleRoleHolder("bus-publisher", busAcl, ADD_WITHDRAWAL_INTENTS_ROLE, withdrawalsOracle);
         // Only a DAO vote that clears the queue may hold this role, and only within that vote
-        _assertUint("bus-clear-members", busAcl.getRoleMemberCount(CLEAR_WITHDRAWAL_INTENTS_ROLE), 0);
+        _assertNoRoleHolder("bus-clear-members", busAcl, CLEAR_WITHDRAWAL_INTENTS_ROLE);
     }
 
-    /// @dev The roles the vote grants: the controller publishes to the bus next to the other publishers,
+    /// @dev The controller publishes to the bus in place of the CMv2 to CMv2 migrator, next to the other publishers,
     ///      and the CMC is its only operator manager.
     function _assertConsolidationController(SRPhase2UpgradeConfig config) private view {
         address controller = config.CONSOLIDATION_CONTROLLER();
@@ -225,11 +198,12 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertSingleRoleHolder("cons-controller-disallow-role", controllerAcl, DISALLOW_OPERATOR_ROLE, committee);
 
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(config.CONSOLIDATION_BUS());
-        if (!busAcl.hasRole(PUBLISH_ROLE, controller)) revert InvalidFlag("cons-bus-controller-publisher", controller);
+        _assertRole("cons-bus-controller-publisher", busAcl, PUBLISH_ROLE, controller);
+        _assertNoRole("cons-bus-cmv2-migrator", busAcl, PUBLISH_ROLE, config.CONSOLIDATION_MIGRATOR_CMV2());
     }
 
-    /// @dev The locator lists the replacement checker. It carries the LIP-38 sanity limit, keeps the live values of
-    ///      the limits that neither LIP-39 nor LIP-38 sets, and reads the new SecondOpinionOracle. The Accounting
+    /// @dev The locator lists the replacement checker. It carries the sanity limit of LIP-38 and the rebase limits of
+    ///      LIP-39, keeps the live values of all other limits, and reads the new SecondOpinionOracle. The Accounting
     ///      calls it, and the AccountingOracle runs the consensus version of the new report rules.
     function _assertSanityCheckerReplacement(SRPhase2UpgradeConfig config, ILidoLocator locator, address agent)
         private
@@ -252,12 +226,33 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         );
         ILiveOracleReportSanityChecker.LimitsList memory live = oldChecker.getOracleReportLimits();
         // The vote does not touch the old checker, so this reads its last report: Withdrawal Vault value deferred by
-        // the outgoing smoother would count as CL growth in the first report under the new ranges (LIP-39 L194)
+        // the outgoing smoother would count as CL growth in the first report under the new ranges (LIP-39)
         _assertUint("old-checker-deferred-vault", oldChecker.lastVaultBalanceAfterTransfer(), 0);
         _assertUint(
             "checker-withdrawal-limit",
             limits.maxBalanceWithdrawalRequestedPerReportInEth,
             config.MAX_BALANCE_WITHDRAWAL_REQUESTED_PER_REPORT_IN_ETH()
+        );
+        _assertUint(
+            "checker-increase-soft",
+            limits.annualCLRebaseIncreaseSoftBPLimit,
+            config.ANNUAL_CL_REBASE_INCREASE_SOFT_BP_LIMIT()
+        );
+        _assertUint(
+            "checker-increase-hard",
+            limits.annualCLRebaseIncreaseHardBPLimit,
+            config.ANNUAL_CL_REBASE_INCREASE_HARD_BP_LIMIT()
+        );
+        _assertUint(
+            "checker-decrease-soft", limits.clRebaseDecreaseSoftBPLimit, config.CL_REBASE_DECREASE_SOFT_BP_LIMIT()
+        );
+        _assertUint(
+            "checker-decrease-hard", limits.clRebaseDecreaseHardBPLimit, config.CL_REBASE_DECREASE_HARD_BP_LIMIT()
+        );
+        _assertUint(
+            "checker-decrease-daily-hard",
+            limits.dailyCLRebaseDecreaseHardBPLimit,
+            config.DAILY_CL_REBASE_DECREASE_HARD_BP_LIMIT()
         );
         _assertUint("checker-exited-per-day", limits.exitedEthAmountPerDayLimit, live.exitedEthAmountPerDayLimit);
         _assertUint(
@@ -295,11 +290,7 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         );
 
         _assertAddress("locator-accounting", locator.accounting(), config.ACCOUNTING());
-        _assertAddress(
-            "accounting-implementation",
-            IOssifiableProxy(config.ACCOUNTING()).proxy__getImplementation(),
-            config.NEW_ACCOUNTING_IMPL()
-        );
+        _assertImplementation("accounting-implementation", config.ACCOUNTING(), config.NEW_ACCOUNTING_IMPL());
         address accountingOracle = config.ACCOUNTING_ORACLE();
         _assertAddress("locator-accounting-oracle", locator.accountingOracle(), accountingOracle);
         _assertUint(
@@ -307,9 +298,12 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
             IAccountingOracle(accountingOracle).getConsensusVersion(),
             config.ACCOUNTING_ORACLE_CONSENSUS_VERSION()
         );
-        if (IAccessControlEnumerable(accountingOracle).hasRole(MANAGE_CONSENSUS_VERSION_ROLE, agent)) {
-            revert InvalidFlag("ao-consensus-version-agent", agent);
-        }
+        _assertNoRole(
+            "ao-consensus-version-agent",
+            IAccessControlEnumerable(accountingOracle),
+            MANAGE_CONSENSUS_VERSION_ROLE,
+            agent
+        );
     }
 
     function _assertDaemonConfigValue(
@@ -318,18 +312,6 @@ contract SRPhase2PostUpgradeChecks is SRPhase2UpgradeChecksBase {
         bytes memory expected
     ) private view {
         if (keccak256(daemonConfig.get(key)) != keccak256(expected)) revert InvalidOracleDaemonConfigValue(key);
-    }
-
-    function _assertTwoRoleHolders(
-        bytes32 field,
-        IAccessControlEnumerable acl,
-        bytes32 role,
-        address first,
-        address second
-    ) private view {
-        _assertUint(field, acl.getRoleMemberCount(role), 2);
-        if (!acl.hasRole(role, first)) revert InvalidFlag(field, first);
-        if (!acl.hasRole(role, second)) revert InvalidFlag(field, second);
     }
 
     function _isFullLimit(

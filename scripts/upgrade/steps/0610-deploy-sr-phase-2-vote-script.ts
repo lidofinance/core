@@ -1,10 +1,16 @@
+import { decodeBytes32String, Interface, isHexString } from "ethers";
 import { ethers } from "hardhat";
+import { isSRPhase2Deployed } from "scripts/utils/sr-phase-2-enacted";
+import { getStakingModulesUpgradeParameters } from "scripts/utils/staking-modules-upgrade";
 import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
   ConsolidationMigrator__factory,
   LidoLocator,
   OssifiableProxy__factory,
+  SRPhase2PreUpgradeChecks__factory,
+  SRPhase2StakingModulesChecks__factory,
+  SRPhase2StakingModulesUpgrade__factory,
   SRPhase2UpgradeTemplate__factory,
   SRPhase2UpgradeVoteScript__factory,
 } from "typechain-types";
@@ -22,6 +28,7 @@ import {
   getContractPath,
   getDeployerSigner,
   loadContract,
+  log,
   logArgs,
   logConfirmReview,
   logScriptHeader,
@@ -38,11 +45,14 @@ function nonZeroAddress(value: string | undefined, field: string): string {
 
 /**
  * Deploys the pre/post upgrade checks, `SRPhase2UpgradeTemplate` (which builds `SRPhase2UpgradeConfig` in its
- * constructor) and the `SRPhase2UpgradeVoteScript` omnibus on top of it.
+ * constructor), `SRPhase2StakingModulesUpgrade` with the actions and the checks of CSM, CSM 0x02 and CMv2, and the
+ * `SRPhase2UpgradeVoteScript` omnibus on top of them.
  *
  * @dev The outgoing gateway, verifier, DSM, TopUpGateway, sanity checker and locator implementation are read from the live
  *      locator, not from the state file: `0600` has already overwritten those entries with the incoming addresses.
  */
+export const skip = isSRPhase2Deployed;
+
 export async function main() {
   const state = readNetworkState();
   const parameters = readUpgradeParameters();
@@ -67,14 +77,21 @@ export async function main() {
   // so the ejectors are picked by name rather than by their order in the parameters file
   const triggerableWithdrawalsBusAddress = getAddress(Sk.triggerableWithdrawalsBus, state);
   const { busLimits, ejectors } = parameters.triggerableWithdrawalsGateway;
-  const ejectorNames = ["CSM", "CSM 0x02", "CMv2"];
+  // The vote replaces the ejectors together with the staking modules, so the consumers are the new ones
+  const { csm, csm0x02, curated } = getStakingModulesUpgradeParameters(state);
+  const newEjectors: Record<string, string> = {
+    "CSM": csm.upgrade.newEjector,
+    "CSM 0x02": csm0x02.upgrade.newEjector,
+    "CMv2": curated.upgrade.newEjector,
+  };
+  const ejectorNames = Object.keys(newEjectors);
   if (ejectors.length !== ejectorNames.length) {
     throw new Error(`Expected ejectors ${ejectorNames.join(", ")}, got ${ejectors.map((e) => e.name).join(", ")}`);
   }
   const ejectorLimits = (name: string): GatewayConsumerLimitsStruct => {
     const ejector = ejectors.find((e) => e.name === name);
     if (!ejector) throw new Error(`Missing ejector "${name}" in the upgrade parameters`);
-    return { consumer: ejector.address, pwrLimit: ejector.pwr, fwrLimit: ejector.fwr };
+    return { consumer: newEjectors[name], pwrLimit: ejector.pwr, fwrLimit: ejector.fwr };
   };
   const gatewayConsumers: GatewayConsumerLimitsStruct[] = [
     { consumer: triggerableWithdrawalsBusAddress, pwrLimit: busLimits.pwr, fwrLimit: busLimits.fwr },
@@ -187,40 +204,6 @@ export async function main() {
     throw new Error(`${timeConstraintsContract} is not the Dual Governance TimeConstraints`);
   }
 
-  // The new Accounting implementation calls the replacement checker: it must be the one 0600 deployed for this
-  // locator, not the live one, which the post-upgrade checks alone would not tell apart
-  const accounting = await locator.accounting();
-  const newAccountingImpl = state[Sk.accounting].implementation.address;
-  const liveAccountingImpl = await OssifiableProxy__factory.connect(
-    accounting,
-    await getDeployerSigner(),
-  ).proxy__getImplementation();
-  if (newAccountingImpl.toLowerCase() === liveAccountingImpl.toLowerCase()) {
-    throw new Error("The state file holds the live Accounting implementation; run 0600 first");
-  }
-  const newAccounting = new ethers.Contract(
-    newAccountingImpl,
-    ["function LIDO_LOCATOR() view returns (address)", "function LIDO() view returns (address)"],
-    ethers.provider,
-  );
-  if (
-    (await newAccounting.LIDO_LOCATOR()).toLowerCase() !== locatorAddress.toLowerCase() ||
-    (await newAccounting.LIDO()).toLowerCase() !== (await locator.lido()).toLowerCase()
-  ) {
-    throw new Error("The new Accounting implementation does not read the live locator and Lido");
-  }
-
-  // A vote that sets the live queue implementation again would change nothing, and the upgrade checks would still pass
-  const withdrawalQueue = getAddress(Sk.withdrawalQueueERC721, state);
-  const newWithdrawalQueueImpl = state[Sk.withdrawalQueueERC721].implementation.address;
-  const liveWithdrawalQueueImpl = await OssifiableProxy__factory.connect(
-    withdrawalQueue,
-    await getDeployerSigner(),
-  ).proxy__getImplementation();
-  if (newWithdrawalQueueImpl.toLowerCase() === liveWithdrawalQueueImpl.toLowerCase()) {
-    throw new Error("The state file holds the live WithdrawalQueueERC721 implementation; run 0600 first");
-  }
-
   // Two migrators publish to the bus: the vote retires the CMv2 to CMv2 one and must not touch the CMv1 to CMv2 one
   const consolidationMigratorCMv2 = getAddress(Sk.consolidationMigratorCMv2, state);
   const migratorSourceModuleId = await ConsolidationMigrator__factory.connect(
@@ -239,7 +222,6 @@ export async function main() {
     dualGovernance: nonZeroAddress(getAddress(Sk.dgDualGovernance, state), "dualGovernance"),
 
     locator: locatorAddress,
-    locatorAdmin: await locatorProxy.proxy__getAdmin(),
     oldLocatorImplementation: await locatorProxy.proxy__getImplementation(),
     newLocatorImplementation: state[Sk.lidoLocator].implementation.address,
 
@@ -253,9 +235,9 @@ export async function main() {
     oldOracleReportSanityChecker: await locator.oracleReportSanityChecker(),
     newOracleReportSanityChecker: getAddress(Sk.oracleReportSanityChecker, state),
     secondOpinionOracle: getAddress(Sk.secondOpinionOracle, state),
-    secondOpinionCommittee: nonZeroAddress(parameters.secondOpinionOracle?.committee, "secondOpinionCommittee"),
-    accounting,
-    newAccountingImpl,
+    secondOpinionCommittee: parameters.secondOpinionOracle.committee,
+    accounting: await locator.accounting(),
+    newAccountingImpl: state[Sk.accounting].implementation.address,
     accountingOracle,
     accountingOracleConsensusVersion: parameters.accountingOracle.consensusVersion,
     oracleDaemonConfig: await locator.oracleDaemonConfig(),
@@ -267,8 +249,8 @@ export async function main() {
     newStakingRouterImpl: state[Sk.stakingRouter].implementation.address,
     withdrawalVault: getAddress(Sk.withdrawalVault, state),
     newWithdrawalVaultImpl: state[Sk.withdrawalVault].implementation.address,
-    withdrawalQueue,
-    newWithdrawalQueueImpl,
+    withdrawalQueue: getAddress(Sk.withdrawalQueueERC721, state),
+    newWithdrawalQueueImpl: state[Sk.withdrawalQueueERC721].implementation.address,
 
     oldTriggerableWithdrawalsGateway: await locator.triggerableWithdrawalsGateway(),
     newTriggerableWithdrawalsGateway: getAddress(Sk.triggerableWithdrawalsGateway, state),
@@ -288,8 +270,7 @@ export async function main() {
 
     gatewayConsumers,
     cmv2StakingModuleId: parameters.srPhase2UpgradeVoteScript.cmv2StakingModuleId,
-    maxBalanceWithdrawalRequestedPerReportInEth:
-      parameters.oracleReportSanityChecker.maxBalanceWithdrawalRequestedPerReportInEth,
+    ...parameters.oracleReportSanityChecker,
     exitIterationChunk: en0x(parameters.srPhase2UpgradeVoteScript.oracleDaemonConfig.EXIT_ITERATION_CHUNK),
     curatedModuleCommittee: nonZeroAddress(
       parameters.consolidationMigrator.consolidationCommittee,
@@ -314,10 +295,34 @@ export async function main() {
     [],
   );
 
+  const stakingModulesUpgradeArgs: ConstructorArgs<SRPhase2StakingModulesUpgrade__factory> = [
+    upgradeParams.agent,
+    [csm.upgrade, csm0x02.upgrade, curated.upgrade],
+    curated.metaRegistry,
+  ];
+
+  logStartReview();
+  await logArgs("SRPhase2StakingModulesUpgrade", stakingModulesUpgradeArgs);
+  await logConfirmReview();
+
+  const stakingModulesUpgrade = await deployWithoutProxy(
+    Sk.srPhase2StakingModulesUpgrade,
+    "SRPhase2StakingModulesUpgrade",
+    deployer,
+    stakingModulesUpgradeArgs,
+  );
+  const stakingModulesChecks = await deployWithoutProxy(
+    Sk.srPhase2StakingModulesChecks,
+    "SRPhase2StakingModulesChecks",
+    deployer,
+    [stakingModulesUpgrade.address],
+  );
+
   const templateConstructorArgs: ConstructorArgs<SRPhase2UpgradeTemplate__factory> = [
     upgradeParams,
     preUpgradeChecks.address,
     postUpgradeChecks.address,
+    stakingModulesChecks.address,
     parameters.srPhase2UpgradeVoteScript.expiryTimestamp,
   ];
 
@@ -357,4 +362,31 @@ export async function main() {
     deployer,
     voteScriptConstructorArgs,
   );
+
+  // The checks `startUpgrade` runs, against the current state: a wrong address, or a state file mixed from two runs of
+  // 0600, stops here and not at the execution of the proposal
+  const modulesChecks = SRPhase2StakingModulesChecks__factory.connect(stakingModulesChecks.address, ethers.provider);
+  await modulesChecks.validateBefore
+    .staticCall(configAddress)
+    .catch((error) => throwCheckError(error, modulesChecks.interface));
+  const coreChecks = SRPhase2PreUpgradeChecks__factory.connect(preUpgradeChecks.address, ethers.provider);
+  await coreChecks.validate.staticCall(configAddress).catch((error) => throwCheckError(error, coreChecks.interface));
+  log.success("Ran the pre-upgrade checks of the vote on the current state");
+}
+
+/** The revert data of a failed call: a live node returns it in `data`, the Hardhat node only in the message. */
+function getRevertData(error: unknown): string | undefined {
+  const { data, message } = error as { data?: unknown; message?: string };
+  // "0x" is a call to a contract without the getter: there is no reason to decode
+  return isHexString(data) && data !== "0x" ? data : message?.match(/return data: (0x[0-9a-fA-F]+)/)?.[1];
+}
+
+function throwCheckError(error: unknown, checks: Interface): never {
+  const data = getRevertData(error);
+  const reason = data ? checks.parseError(data) : null;
+  if (!reason) throw error;
+
+  const [subject, ...details] = [...reason.args];
+  const field = isHexString(subject, 32) ? decodeBytes32String(subject) : subject;
+  throw new Error(`The pre-upgrade checks of the vote fail: ${reason.name}(${[field, ...details]})`);
 }

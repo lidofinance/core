@@ -59,7 +59,9 @@ export async function deployUpgrade(networkName: string, stepsFile: string): Pro
     if (error instanceof StepsFileNotFoundError) {
       log.warning(`Upgrade steps not found in ${stepsFile}, assuming the protocol is already deployed`);
     } else {
+      // The tests must not run on a half-upgraded fork
       log.error("Upgrade failed:", (error as Error).message);
+      throw error;
     }
   }
 }

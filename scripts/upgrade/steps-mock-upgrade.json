@@ -4,6 +4,7 @@
     "upgrade/gloas/0400-deploy-gloas-contracts",
     "upgrade/gloas/0410-deploy-gloas-vote-script",
     "upgrade/gloas/0500-mock-upgrade",
+    "upgrade/steps/0590-staking-modules-upgrade",
     "upgrade/steps/0600-deploy-sr-phase-2-contracts",
     "upgrade/steps/0610-deploy-sr-phase-2-vote-script",
     "upgrade/steps/0620-mock-sr-phase-2-upgrade"
