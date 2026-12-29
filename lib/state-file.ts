@@ -142,6 +142,8 @@ export enum Sk {
   srPhase2UpgradeConfig = "srPhase2UpgradeConfig",
   srPhase2PreUpgradeChecks = "srPhase2PreUpgradeChecks",
   srPhase2PostUpgradeChecks = "srPhase2PostUpgradeChecks",
+  srPhase2StakingModulesUpgrade = "srPhase2StakingModulesUpgrade",
+  srPhase2StakingModulesChecks = "srPhase2StakingModulesChecks",
   srPhase2UpgradeTemplate = "srPhase2UpgradeTemplate",
   srPhase2UpgradeVoteScript = "srPhase2UpgradeVoteScript",
   // Staking modules

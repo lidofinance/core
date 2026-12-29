@@ -12,7 +12,7 @@ import { Snapshot } from "test/suite";
 
 const PAUSE_DURATION = 3600n;
 
-// The cutover of the SR phase 2 vote: the new triggerable withdrawals gateway and the new DSM start unpaused.
+// The cutover of the SR phase 2 vote: the new triggerable withdrawals gateway and the new DSM do not take over a pause.
 // The pre-upgrade checks keep the vote from lifting a pause of a replaced route.
 describe("SRPhase2PreUpgradeChecks.sol: cutover", () => {
   let checks: SRPhase2PreUpgradeChecks__Harness;

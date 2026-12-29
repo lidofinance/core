@@ -55,6 +55,7 @@
     "deploy:upgrade": "UPGRADE=true yarn deploy:helper:run",
     "deploy:upgrade:base": "STEPS_FILE=upgrade/steps-deploy-base.json yarn deploy:upgrade",
     "deploy:upgrade:template": "STEPS_FILE=upgrade/steps-deploy-template.json yarn deploy:upgrade",
+    "deploy:upgrade:sr-phase-2": "STEPS_FILE=upgrade/steps-sr-phase-2-upgrade.json yarn deploy:upgrade",
     "deploy:upgrade:base:local": "NETWORK=local yarn deploy:upgrade:base",
     "deploy:upgrade:template:local": "NETWORK=local yarn deploy:upgrade:template",
     "postinstall": "husky"

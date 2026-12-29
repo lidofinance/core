@@ -116,7 +116,6 @@ const TriggerableWithdrawalsGatewayUpgradeSchema = z.object({
   ejectors: z.array(
     TriggerableWithdrawalsConsumerLimitsSchema.extend({
       name: z.string(),
-      address: EthereumAddressSchema,
     }),
   ),
 });
@@ -387,22 +386,24 @@ const DepositSecurityModuleSchema = z.object({
   usePredefinedAddressInstead: z.string().optional(),
 });
 
-// Oracle report sanity checker schema
-export const OracleReportSanityCheckerBaseScheme = z.object({
+// Limits of the live OracleReportSanityChecker that LIP-39 and LIP-38 leave alone. The SR phase 2 upgrade copies them
+// from the chain, so earlier votes stay in force, and the upgrade parameters do not carry them.
+export const OracleReportSanityCheckerLiveLimitsSchema = z.object({
+  exitedEthAmountPerDayLimit: PositiveIntSchema,
   simulatedShareRateDeviationBPLimit: BasisPointsSchema,
+  maxEffectiveBalanceWeightWCType01: PositiveIntSchema,
+  maxEffectiveBalanceWeightWCType02: PositiveIntSchema,
   maxItemsPerExtraDataTransaction: PositiveIntSchema,
   maxNodeOperatorsPerExtraDataItem: PositiveIntSchema,
   requestTimestampMargin: PositiveIntSchema,
-});
-
-export const OracleReportSanityCheckerUpgradeScheme = z.object({
-  exitedEthAmountPerDayLimit: PositiveIntSchema,
-  maxEffectiveBalanceWeightWCType01: PositiveIntSchema,
-  maxEffectiveBalanceWeightWCType02: PositiveIntSchema,
-  maxBalanceWithdrawalRequestedPerReportInEth: PositiveIntSchema,
-  externalPendingBalanceCapEth: NonNegativeIntSchema,
   consolidationEthAmountPerDayLimit: NonNegativeIntSchema,
   exitedValidatorEthAmountLimit: PositiveIntSchema,
+  externalPendingBalanceCapEth: NonNegativeIntSchema,
+});
+
+// Limits the SR phase 2 upgrade sets: the report limit of LIP-38 and the rebase limits of LIP-39
+const OracleReportSanityCheckerNewLimitsSchema = z.object({
+  maxBalanceWithdrawalRequestedPerReportInEth: PositiveIntSchema,
   annualCLRebaseIncreaseSoftBPLimit: BasisPointsSchema,
   annualCLRebaseIncreaseHardBPLimit: BasisPointsSchema,
   clRebaseDecreaseSoftBPLimit: BasisPointsSchema,
@@ -411,10 +412,11 @@ export const OracleReportSanityCheckerUpgradeScheme = z.object({
 });
 
 export const OracleReportSanityCheckerSchema = z.object({
-  ...OracleReportSanityCheckerBaseScheme.shape,
-  ...OracleReportSanityCheckerUpgradeScheme.shape,
+  ...OracleReportSanityCheckerLiveLimitsSchema.shape,
+  ...OracleReportSanityCheckerNewLimitsSchema.shape,
 });
 
+// The only holder of the report hash role on the SecondOpinionOracle that step 0600 deploys (LIP-39)
 const SecondOpinionOracleSchema = z.object({
   committee: NonZeroEthereumAddressSchema,
 });
@@ -498,11 +500,10 @@ export const ScratchParametersSchema = z.object({
 export const UpgradeParametersSchema = z.object({
   lido: LidoSchema,
   easyTrack: EasyTrackSchema,
-  // The SR phase 2 upgrade deploys a new DSM; only the upgrade sets its top-up depositor
-  depositSecurityModule: DepositSecurityModuleSchema.extend({ topUpDepositor: EthereumAddressSchema }),
-  oracleReportSanityChecker: OracleReportSanityCheckerUpgradeScheme,
-  // Optional until the committee address is approved. The deployment step refuses to proceed without it.
-  secondOpinionOracle: SecondOpinionOracleSchema.optional(),
+  // The SR phase 2 upgrade deploys a copy of the live DSM: only its top-up depositor is new
+  depositSecurityModule: z.object({ topUpDepositor: EthereumAddressSchema }),
+  oracleReportSanityChecker: OracleReportSanityCheckerNewLimitsSchema,
+  secondOpinionOracle: SecondOpinionOracleSchema,
   consolidationGateway: ConsolidationGatewaySchema,
   consolidationBus: ConsolidationBusSchema,
   consolidationMigrator: ConsolidationMigratorSchema,
@@ -538,7 +539,49 @@ export const UpgradeParametersSchema = z.object({
   aragonAppVersions: AragonAppVersionsSchema.optional(),
 });
 
+// One staking module of the vote file, the fields of `StakingModuleUpgrade` in SRPhase2StakingModulesTypes.sol
+const StakingModuleUpgradeSchema = z.object({
+  module: NonZeroEthereumAddressSchema,
+  moduleImpl: NonZeroEthereumAddressSchema,
+  parametersRegistry: NonZeroEthereumAddressSchema,
+  parametersRegistryImpl: NonZeroEthereumAddressSchema,
+  accounting: NonZeroEthereumAddressSchema,
+  accountingImpl: NonZeroEthereumAddressSchema,
+  feeOracle: NonZeroEthereumAddressSchema,
+  exitPenalties: NonZeroEthereumAddressSchema,
+  exitPenaltiesImpl: NonZeroEthereumAddressSchema,
+  strikes: NonZeroEthereumAddressSchema,
+  circuitBreaker: NonZeroEthereumAddressSchema,
+  resealManager: NonZeroEthereumAddressSchema,
+  oldVerifier: NonZeroEthereumAddressSchema,
+  newVerifier: NonZeroEthereumAddressSchema,
+  verifierPauser: NonZeroEthereumAddressSchema,
+  oldEjector: NonZeroEthereumAddressSchema,
+  newEjector: NonZeroEthereumAddressSchema,
+  ejectorPauser: NonZeroEthereumAddressSchema,
+  // zero if nobody holds the role that the new module drops
+  slashedWithdrawnReporter: EthereumAddressSchema,
+  slashingPenalty: BigIntStringSchema,
+  livenessThreshold: NonNegativeIntSchema,
+  consensusVersion: PositiveIntSchema,
+});
+
+// The vote file `votes/phase-2-upgrade.json` of the staking-modules repo
+export const StakingModulesUpgradeSchema = z.object({
+  csm: z.object({ upgrade: StakingModuleUpgradeSchema }),
+  csm0x02: z.object({ upgrade: StakingModuleUpgradeSchema }),
+  curated: z.object({
+    upgrade: StakingModuleUpgradeSchema,
+    metaRegistry: z.object({
+      metaRegistry: NonZeroEthereumAddressSchema,
+      metaRegistryImpl: NonZeroEthereumAddressSchema,
+      nodeOperatorStrikes: NonZeroEthereumAddressSchema,
+    }),
+  }),
+});
+
 // Inferred types from zod schemas
+export type StakingModulesUpgradeParameters = z.infer<typeof StakingModulesUpgradeSchema>;
 export type UpgradeParameters = z.infer<typeof UpgradeParametersSchema>;
 export type ScratchParameters = z.infer<typeof ScratchParametersSchema>;
 

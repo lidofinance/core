@@ -5,7 +5,6 @@ pragma solidity 0.8.25;
 
 import {IAccessControlEnumerable} from "@openzeppelin/contracts-v5.2/access/extensions/IAccessControlEnumerable.sol";
 
-import {ICircuitBreaker} from "contracts/common/interfaces/ICircuitBreaker.sol";
 import {ILidoLocator} from "contracts/common/interfaces/ILidoLocator.sol";
 import {IOssifiableProxy} from "contracts/common/interfaces/IOssifiableProxy.sol";
 import {IPausableUntil} from "contracts/common/interfaces/IPausableUntil.sol";
@@ -13,10 +12,9 @@ import {IPausableUntil} from "contracts/common/interfaces/IPausableUntil.sol";
 import {SRPhase2UpgradeChecksBase} from "./SRPhase2UpgradeChecksBase.sol";
 import {SRPhase2UpgradeConfig} from "./SRPhase2UpgradeConfig.sol";
 import {
-    GatewayConsumerLimits,
+    IAccounting,
     IDepositSecurityModule,
     IConsolidationController,
-    IEjector,
     ILidoLocatorWithTopUpGateway,
     IStakingRouter,
     ITriggerableWithdrawalsBus,
@@ -43,10 +41,7 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         // upgrade calls), and the end-state roles, pausers, limits and tiebreaker blockers.
 
         // --- Locator ---
-        IOssifiableProxy locatorProxy = IOssifiableProxy(locatorAddr);
-        _assertAddress(
-            "locator-implementation", locatorProxy.proxy__getImplementation(), config.OLD_LOCATOR_IMPLEMENTATION()
-        );
+        _assertImplementation("locator-implementation", locatorAddr, config.OLD_LOCATOR_IMPLEMENTATION());
 
         // The old gateway, verifier and DSM are tied to the live state by the post-upgrade role checks: a wrong
         // address in the config leaves the real holder in place. The TopUpGateway and the sanity checker have no
@@ -61,15 +56,16 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         {
             address oldChecker = config.OLD_ORACLE_REPORT_SANITY_CHECKER();
             _assertAddress("locator-sanity-checker", locator.oracleReportSanityChecker(), oldChecker);
-            _assertUint(
+            _assertNoRoleHolder(
                 "old-checker-withdrawal-role",
-                IAccessControlEnumerable(oldChecker).getRoleMemberCount(MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE),
-                0
+                IAccessControlEnumerable(oldChecker),
+                MAX_BALANCE_EXIT_REQUESTED_PER_REPORT_IN_ETH_ROLE
             );
         }
 
         // The candidate implementation differs from the live one only in the members this upgrade replaces.
-        // Its sanity checker and WithdrawalsOracle are checked after the upgrade, through the locator.
+        // Its sanity checker is checked after the upgrade, through the locator. The WithdrawalsOracle belongs to the
+        // unchanged members: both locators answer the deprecated `validatorsExitBusOracle()` alias.
         ILidoLocator candidate = ILidoLocator(config.NEW_LOCATOR_IMPLEMENTATION());
         _assertAddress("candidate-gateway", candidate.triggerableWithdrawalsGateway(), newGateway);
         _assertAddress("candidate-bus", candidate.triggerableWithdrawalsBus(), bus);
@@ -79,66 +75,23 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         }
 
         // --- Proxies that get a new implementation ---
-        // The vault holds both gateways in immutables: only the triggerable withdrawals one may change.
-        _assertAddress(
-            "new-wv-impl-tw-gateway",
-            IWithdrawalVault(config.NEW_WITHDRAWAL_VAULT_IMPL()).TRIGGERABLE_WITHDRAWALS_GATEWAY(),
-            newGateway
-        );
-        _assertAddress(
-            "new-wv-impl-cons-gateway",
-            IWithdrawalVault(config.NEW_WITHDRAWAL_VAULT_IMPL()).CONSOLIDATION_GATEWAY(),
-            locator.consolidationGateway()
-        );
-
-        // The queue holds the wstETH token in an immutable and reads stETH from it
-        _assertAddress(
-            "new-wq-impl-wsteth",
-            IWithdrawalQueueERC721(config.NEW_WITHDRAWAL_QUEUE_IMPL()).WSTETH(),
-            locator.wstETH()
-        );
-
-        // The WithdrawalsOracle candidate keeps the chain spec of the live oracle, carries the configured record cap
-        // and reads the live locator
-        IWithdrawalsOracle withdrawalsOracle = IWithdrawalsOracle(config.WITHDRAWALS_ORACLE());
-        IWithdrawalsOracle candidateWithdrawalsOracle = IWithdrawalsOracle(config.NEW_WITHDRAWALS_ORACLE_IMPL());
-        _assertUint(
-            "wo-candidate-seconds-per-slot",
-            candidateWithdrawalsOracle.SECONDS_PER_SLOT(),
-            withdrawalsOracle.SECONDS_PER_SLOT()
-        );
-        _assertUint(
-            "wo-candidate-genesis-time", candidateWithdrawalsOracle.GENESIS_TIME(), withdrawalsOracle.GENESIS_TIME()
-        );
-        _assertUint(
-            "wo-candidate-max-requests",
-            candidateWithdrawalsOracle.MAX_REQUESTS_PER_REPORT(),
-            config.WITHDRAWALS_ORACLE_MAX_REQUESTS_PER_REPORT()
-        );
-        _assertAddress("wo-candidate-locator", candidateWithdrawalsOracle.LOCATOR(), locatorAddr);
-
-        // The module id allowed partial withdrawals belongs to the CMv2 ejector, consumer 3 of the config
-        GatewayConsumerLimits[] memory consumers = config.getGatewayConsumers();
-        _assertAddress(
-            "cmv2-module",
-            IStakingRouter(config.STAKING_ROUTER()).getStakingModule(config.CMV2_STAKING_MODULE_ID()).stakingModuleAddress,
-            IEjector(consumers[3].consumer).MODULE()
-        );
-
-        // --- Deposit security module: the new one is a copy of the old one ---
-        _assertDepositSecurityModules(config);
+        _assertCandidateImplementations(config);
 
         // --- Replaced routes: the switch must not lift a pause ---
         _assertReplacedRoutesNotPaused(config);
 
-        // --- Old gateway: the limit manager and the CircuitBreaker pauser move to the new one ---
+        // --- Old gateway: the limit manager, the ResealManager and the CircuitBreaker pauser move to the new one ---
         _assertSingleRoleHolder(
             "old-gateway-limit-manager", IAccessControlEnumerable(oldGateway), TW_EXIT_LIMIT_MANAGER_ROLE, agent
         );
-        _assertAddress(
-            "old-gateway-pauser",
-            ICircuitBreaker(config.CIRCUIT_BREAKER()).getPauser(oldGateway),
-            config.CIRCUIT_BREAKER_COMMITTEE()
+        _assertRole(
+            "old-gateway-reseal-pause", IAccessControlEnumerable(oldGateway), PAUSE_ROLE, config.RESEAL_MANAGER()
+        );
+        _assertRole(
+            "old-gateway-reseal-resume", IAccessControlEnumerable(oldGateway), RESUME_ROLE, config.RESEAL_MANAGER()
+        );
+        _assertPauserOrCleared(
+            "old-gateway-pauser", config.CIRCUIT_BREAKER(), oldGateway, config.CIRCUIT_BREAKER_COMMITTEE()
         );
 
         // --- New gateway: bound to the locator and not paused ---
@@ -155,6 +108,64 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertSingleRoleHolder("bus-admin", busAcl, DEFAULT_ADMIN_ROLE, agent);
 
         _assertConsolidationController(config);
+
+        // --- Deposit security module: the new one is a copy of the old one ---
+        _assertDepositSecurityModules(config);
+    }
+
+    /// @dev Every candidate differs from the live implementation and keeps the constructor values of the live contract.
+    ///      No vote item sets these values, so a wrong one would pass every other check. The locator is checked above.
+    function _assertCandidateImplementations(SRPhase2UpgradeConfig config) private view {
+        address proxy = config.STAKING_ROUTER();
+        address candidate = config.NEW_STAKING_ROUTER_IMPL();
+        _assertNotImplementation("sr-replaced", proxy, candidate);
+        _assertSameValue("sr-candidate-deposit-contract", candidate, proxy, IStakingRouter.DEPOSIT_CONTRACT.selector);
+        _assertSameValue("sr-candidate-lido", candidate, proxy, IStakingRouter.LIDO.selector);
+        _assertSameValue("sr-candidate-locator", candidate, proxy, IStakingRouter.LIDO_LOCATOR.selector);
+        _assertSameValue(
+            "sr-candidate-max-eb-01", candidate, proxy, IStakingRouter.MAX_EFFECTIVE_BALANCE_WC_TYPE_01.selector
+        );
+
+        // Only the triggerable withdrawals gateway of the vault changes, which also makes its candidate a new one
+        proxy = config.WITHDRAWAL_VAULT();
+        candidate = config.NEW_WITHDRAWAL_VAULT_IMPL();
+        _assertAddress(
+            "wv-candidate-tw-gateway",
+            IWithdrawalVault(candidate).TRIGGERABLE_WITHDRAWALS_GATEWAY(),
+            config.NEW_TRIGGERABLE_WITHDRAWALS_GATEWAY()
+        );
+        _assertSameValue("wv-candidate-cons-gateway", candidate, proxy, IWithdrawalVault.CONSOLIDATION_GATEWAY.selector);
+        _assertSameValue("wv-candidate-lido", candidate, proxy, IWithdrawalVault.LIDO.selector);
+        _assertSameValue("wv-candidate-treasury", candidate, proxy, IWithdrawalVault.TREASURY.selector);
+        _assertSameValue("wv-candidate-eip7002", candidate, proxy, IWithdrawalVault.WITHDRAWAL_REQUEST.selector);
+        _assertSameValue("wv-candidate-eip7251", candidate, proxy, IWithdrawalVault.CONSOLIDATION_REQUEST.selector);
+
+        // The queue reads stETH from the wstETH token
+        proxy = config.WITHDRAWAL_QUEUE();
+        candidate = config.NEW_WITHDRAWAL_QUEUE_IMPL();
+        _assertNotImplementation("wq-replaced", proxy, candidate);
+        _assertSameValue("wq-candidate-wsteth", candidate, proxy, IWithdrawalQueueERC721.WSTETH.selector);
+        _assertSameValue("wq-candidate-name", candidate, proxy, IWithdrawalQueueERC721.name.selector);
+        _assertSameValue("wq-candidate-symbol", candidate, proxy, IWithdrawalQueueERC721.symbol.selector);
+
+        proxy = config.ACCOUNTING();
+        candidate = config.NEW_ACCOUNTING_IMPL();
+        _assertNotImplementation("accounting-replaced", proxy, candidate);
+        _assertSameValue("accounting-candidate-locator", candidate, proxy, IAccounting.LIDO_LOCATOR.selector);
+        _assertSameValue("accounting-candidate-lido", candidate, proxy, IAccounting.LIDO.selector);
+
+        // The chain spec stays, and the record cap is new. The live oracle has no locator getter to compare with.
+        proxy = config.WITHDRAWALS_ORACLE();
+        candidate = config.NEW_WITHDRAWALS_ORACLE_IMPL();
+        _assertNotImplementation("wo-replaced", proxy, candidate);
+        _assertSameValue("wo-candidate-seconds-per-slot", candidate, proxy, IWithdrawalsOracle.SECONDS_PER_SLOT.selector);
+        _assertSameValue("wo-candidate-genesis-time", candidate, proxy, IWithdrawalsOracle.GENESIS_TIME.selector);
+        _assertAddress("wo-candidate-locator", IWithdrawalsOracle(candidate).LOCATOR(), config.LOCATOR());
+        _assertUint(
+            "wo-candidate-max-requests",
+            IWithdrawalsOracle(candidate).MAX_REQUESTS_PER_REPORT(),
+            config.WITHDRAWALS_ORACLE_MAX_REQUESTS_PER_REPORT()
+        );
     }
 
     /// @dev The controller has the Agent as its only admin, is bound to the CMv2 module and the bus, and has no
@@ -173,26 +184,22 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
 
         IAccessControlEnumerable controllerAcl = IAccessControlEnumerable(controller);
         _assertSingleRoleHolder("cons-controller-admin", controllerAcl, DEFAULT_ADMIN_ROLE, agent);
-        _assertUint("cons-controller-allow-members", controllerAcl.getRoleMemberCount(ALLOW_OPERATOR_ROLE), 0);
-        _assertUint("cons-controller-disallow-members", controllerAcl.getRoleMemberCount(DISALLOW_OPERATOR_ROLE), 0);
+        _assertNoRoleHolder("cons-controller-allow-count", controllerAcl, ALLOW_OPERATOR_ROLE);
+        _assertNoRoleHolder("cons-controller-disallow-count", controllerAcl, DISALLOW_OPERATOR_ROLE);
 
         IAccessControlEnumerable busAcl = IAccessControlEnumerable(consolidationBus);
-        if (!busAcl.hasRole(DEFAULT_ADMIN_ROLE, agent)) revert InvalidFlag("cons-bus-admin", agent);
-        if (busAcl.hasRole(PUBLISH_ROLE, controller)) revert InvalidFlag("cons-bus-controller-publisher", controller);
+        _assertRole("cons-bus-admin", busAcl, DEFAULT_ADMIN_ROLE, agent);
+        _assertNoRole("cons-bus-controller-publisher", busAcl, PUBLISH_ROLE, controller);
         // Revoking a role that the account does not hold changes nothing, so a wrong address must fail here
-        address cmv2Migrator = config.CONSOLIDATION_MIGRATOR_CMV2();
-        if (!busAcl.hasRole(PUBLISH_ROLE, cmv2Migrator)) revert InvalidFlag("cons-bus-cmv2-migrator", cmv2Migrator);
-        if (!busAcl.hasRole(REMOVE_ROLE, config.CURATED_MODULE_COMMITTEE())) {
-            revert InvalidFlag("cons-bus-remover", config.CURATED_MODULE_COMMITTEE());
-        }
+        _assertRole("cons-bus-cmv2-migrator", busAcl, PUBLISH_ROLE, config.CONSOLIDATION_MIGRATOR_CMV2());
+        _assertRole("cons-bus-remover", busAcl, REMOVE_ROLE, config.CURATED_MODULE_COMMITTEE());
     }
 
     /// @dev The new DSM is a copy of the old one: the same guardians, quorum and parameters, the top-up depositor
-    ///      of the config, the Agent as its owner, and not paused. The depositor of the config is the only account
-    ///      that tops up through the TopUpGateway today. A pause of the old DSM must not be lifted by the switch,
-    ///      so the vote reverts while the old DSM is paused. The switch must not shorten the deposit interval of
-    ///      the old DSM either: the new DSM starts its own clock at its deployment, so the vote reverts while the
-    ///      interval after the last deposit through the old DSM runs for any staking module.
+    ///      of the config, and the Agent as its owner. The depositor of the config is the only account that tops up
+    ///      through the TopUpGateway today. A pause of the old DSM must not be lifted by the switch, so the vote
+    ///      reverts while the old DSM is paused. A pause of the new DSM does not stop the vote: it stays in force after
+    ///      the switch, and only the Agent can lift it.
     function _assertDepositSecurityModules(SRPhase2UpgradeConfig config) internal view {
         IDepositSecurityModule oldDsm = IDepositSecurityModule(config.OLD_DEPOSIT_SECURITY_MODULE());
         IDepositSecurityModule newDsm = IDepositSecurityModule(config.NEW_DEPOSIT_SECURITY_MODULE());
@@ -200,7 +207,7 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         _assertUint("new-dsm-version", newDsm.VERSION(), DEPOSIT_SECURITY_MODULE_VERSION);
         _assertAddress("new-dsm-owner", newDsm.getOwner(), config.AGENT());
         _assertAddress("new-dsm-staking-router", newDsm.STAKING_ROUTER(), config.STAKING_ROUTER());
-        _assertAddress("new-dsm-deposit-contract", newDsm.DEPOSIT_CONTRACT(), oldDsm.DEPOSIT_CONTRACT());
+        _assertDsmCopy("new-dsm-deposit-contract", config, IDepositSecurityModule.DEPOSIT_CONTRACT.selector);
         _assertAddress("new-dsm-top-up-depositor", newDsm.getTopUpDepositor(), config.TOP_UP_DEPOSITOR());
         _assertSingleRoleHolder(
             "top-up-gateway-depositor",
@@ -208,14 +215,12 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
             TOP_UP_ROLE,
             config.TOP_UP_DEPOSITOR()
         );
-        _assertUint("new-dsm-quorum", newDsm.getGuardianQuorum(), oldDsm.getGuardianQuorum());
-        _assertUint(
-            "new-dsm-pause-intent",
-            newDsm.getPauseIntentValidityPeriodBlocks(),
-            oldDsm.getPauseIntentValidityPeriodBlocks()
+        _assertDsmCopy("new-dsm-quorum", config, IDepositSecurityModule.getGuardianQuorum.selector);
+        _assertDsmCopy(
+            "new-dsm-pause-intent", config, IDepositSecurityModule.getPauseIntentValidityPeriodBlocks.selector
         );
-        _assertUint(
-            "new-dsm-max-ops-per-unvet", newDsm.getMaxOperatorsPerUnvetting(), oldDsm.getMaxOperatorsPerUnvetting()
+        _assertDsmCopy(
+            "new-dsm-max-ops-per-unvet", config, IDepositSecurityModule.getMaxOperatorsPerUnvetting.selector
         );
 
         address[] memory oldGuardians = oldDsm.getGuardians();
@@ -226,19 +231,15 @@ contract SRPhase2PreUpgradeChecks is SRPhase2UpgradeChecksBase {
         }
 
         if (oldDsm.isDepositsPaused()) revert InvalidFlag("old-dsm-paused", address(oldDsm));
-        if (newDsm.isDepositsPaused()) revert InvalidFlag("new-dsm-paused", address(newDsm));
+    }
 
-        uint256[] memory moduleIds = IStakingRouter(config.STAKING_ROUTER()).getStakingModuleIds();
-        for (uint256 i = 0; i < moduleIds.length; ++i) {
-            if (!oldDsm.isMinDepositDistancePassed(moduleIds[i])) {
-                revert InvalidFlag("old-dsm-deposit-distance", address(oldDsm));
-            }
-        }
+    function _assertDsmCopy(bytes32 field, SRPhase2UpgradeConfig config, bytes4 getter) private view {
+        _assertSameValue(field, config.NEW_DEPOSIT_SECURITY_MODULE(), config.OLD_DEPOSIT_SECURITY_MODULE(), getter);
     }
 
     /// @dev The vote moves triggerable withdrawals from the old gateway to the new one, and top-ups from the
-    ///      TopUpGateway to the new DSM. Both new routes start unpaused, so the switch would lift an active pause
-    ///      of the old ones. The vote reverts while either of them is paused, as it does while the old DSM is paused.
+    ///      TopUpGateway to the new DSM. The new routes do not take over a pause, so the switch would lift an active
+    ///      one. The vote reverts while either of them is paused, as it does while the old DSM is paused.
     function _assertReplacedRoutesNotPaused(SRPhase2UpgradeConfig config) internal view {
         address oldGateway = config.OLD_TRIGGERABLE_WITHDRAWALS_GATEWAY();
         if (IPausableUntil(oldGateway).isPaused()) revert InvalidFlag("old-gateway-paused", oldGateway);

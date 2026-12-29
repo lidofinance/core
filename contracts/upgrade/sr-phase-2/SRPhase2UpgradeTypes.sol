@@ -21,7 +21,6 @@ struct SRPhase2UpgradeParameters {
     address dualGovernance;
     // locator
     address locator;
-    address locatorAdmin;
     address oldLocatorImplementation;
     address newLocatorImplementation;
     // the oracle gets an implementation that publishes to the bus, finalized to v4 with a new consensus version
@@ -78,6 +77,12 @@ struct SRPhase2UpgradeParameters {
     uint256 cmv2StakingModuleId;
     // sanity limit of the new checker, in whole ETH; LIP-38 makes it equal to the bus PWR maxLimit
     uint256 maxBalanceWithdrawalRequestedPerReportInEth;
+    // the rebase limits of the new checker (LIP-39), in basis points; its other limits keep their live values
+    uint256 annualCLRebaseIncreaseSoftBPLimit;
+    uint256 annualCLRebaseIncreaseHardBPLimit;
+    uint256 clRebaseDecreaseSoftBPLimit;
+    uint256 clRebaseDecreaseHardBPLimit;
+    uint256 dailyCLRebaseDecreaseHardBPLimit;
     // value of the EXIT_ITERATION_CHUNK key the vote adds to the OracleDaemonConfig
     bytes exitIterationChunk;
     // the CM Committee multisig (CMC): the operator of the ConsolidationController
@@ -99,14 +104,8 @@ struct GatewayConsumerLimits {
 
 /// @dev `WithdrawalVault` sits behind `WithdrawalsManagerProxy`, not an `OssifiableProxy`.
 interface IWithdrawalsManagerProxy {
-    function proxy_getAdmin() external view returns (address);
     function implementation() external view returns (address);
     function proxy_upgradeTo(address newImplementation, bytes memory setupCalldata) external;
-}
-
-/// @dev The live locator before the vote still exposes the verifier this upgrade removes.
-interface ILidoLocatorWithVerifier {
-    function validatorExitDelayVerifier() external view returns (address);
 }
 
 /// @dev The live locator before the vote still exposes the TopUpGateway this upgrade retires.
@@ -114,7 +113,8 @@ interface ILidoLocatorWithTopUpGateway {
     function topUpGateway() external view returns (address);
 }
 
-/// @dev Read on both DSM versions, except `VERSION` and `getTopUpDepositor`, which only the new DSM is asked for.
+/// @dev Read on both DSM versions, except `VERSION` and `getTopUpDepositor`, which only the new DSM is asked for, and
+///      `isDepositsPaused`, which only the old one is asked for.
 interface IDepositSecurityModule {
     function VERSION() external view returns (uint256);
 
@@ -135,17 +135,34 @@ interface IDepositSecurityModule {
     function getTopUpDepositor() external view returns (address);
 
     function isDepositsPaused() external view returns (bool);
-
-    function isMinDepositDistancePassed(uint256 stakingModuleId) external view returns (bool);
 }
 
 interface IWithdrawalVault {
+    function LIDO() external view returns (address);
+
+    function TREASURY() external view returns (address);
+
+    function WITHDRAWAL_REQUEST() external view returns (address);
+
+    function CONSOLIDATION_REQUEST() external view returns (address);
+
     function TRIGGERABLE_WITHDRAWALS_GATEWAY() external view returns (address);
+
     function CONSOLIDATION_GATEWAY() external view returns (address);
+}
+
+interface IAccounting {
+    function LIDO_LOCATOR() external view returns (address);
+
+    function LIDO() external view returns (address);
 }
 
 interface IWithdrawalQueueERC721 {
     function WSTETH() external view returns (address);
+
+    function name() external view returns (string memory);
+
+    function symbol() external view returns (string memory);
 }
 
 interface ITriggerableWithdrawalsGateway {
@@ -180,25 +197,17 @@ interface ITriggerableWithdrawalsBus {
     function unprocessedIntentsCount() external view returns (uint256);
 }
 
-/// @dev The tiebreaker part of DualGovernance; its `Duration` type is a uint32.
-interface IDualGovernanceTiebreaker {
-    struct TiebreakerDetails {
-        bool isTie;
-        address tiebreakerCommittee;
-        uint32 tiebreakerActivationTimeout;
-        address[] sealableWithdrawalBlockers;
-    }
-
-    function addTiebreakerSealableWithdrawalBlocker(address sealableWithdrawalBlocker) external;
-
-    function removeTiebreakerSealableWithdrawalBlocker(address sealableWithdrawalBlocker) external;
-
-    function getTiebreakerDetails() external view returns (TiebreakerDetails memory);
-}
-
 /// @dev The live implementation returns the module state config without the partial withdrawals flag, so only
 ///      the post-upgrade checks may read it.
 interface IStakingRouter {
+    function DEPOSIT_CONTRACT() external view returns (address);
+
+    function LIDO() external view returns (address);
+
+    function LIDO_LOCATOR() external view returns (address);
+
+    function MAX_EFFECTIVE_BALANCE_WC_TYPE_01() external view returns (uint256);
+
     function getContractVersion() external view returns (uint256);
 
     function getStakingModuleIds() external view returns (uint256[] memory);
@@ -207,12 +216,12 @@ interface IStakingRouter {
 
     function getStakingModuleStateConfig(uint256 _stakingModuleId) external view returns (ModuleStateConfig memory);
 
-    function setStakingModulePartialWithdrawalsAllowed(uint256 _stakingModuleId, bool _allowed) external;
-}
+    function getDepositAllocations(uint256 _depositAmount, bool _isTopUp)
+        external
+        view
+        returns (uint256 totalAllocated, uint256[] memory allocated, uint256[] memory newAllocations);
 
-/// @dev Module ejectors keep their staking module in an immutable.
-interface IEjector {
-    function MODULE() external view returns (address);
+    function setStakingModulePartialWithdrawalsAllowed(uint256 _stakingModuleId, bool _allowed) external;
 }
 
 interface IWithdrawalsOracle {
@@ -317,16 +326,4 @@ interface IConsolidationController {
     function getConsolidationBus() external view returns (address);
 
     function moduleId() external view returns (uint256);
-}
-
-/// @dev Dual Governance TimeConstraints; `Duration` is a uint32 of seconds since 00:00 UTC
-interface ITimeConstraints {
-    function checkTimeWithinDayTimeAndEmit(uint32 startDayTime, uint32 endDayTime) external;
-}
-
-/// @dev Factory changes are gated by the Easy Track admin role, which the Aragon Voting holds, not the Agent.
-interface IEasyTrack {
-    function isEVMScriptFactory(address maybeEVMScriptFactory) external view returns (bool);
-
-    function removeEVMScriptFactory(address evmScriptFactory) external;
 }

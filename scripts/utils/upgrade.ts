@@ -649,7 +649,6 @@ async function isProposalEnacted(state: DeploymentState, proposalId: bigint): Pr
 async function execVoteItems(voteItems: VoteItem[], executor: HardhatEthersSigner) {
   for (const item of voteItems) {
     log(`Execute vote item: ${or(item.description)}`);
-    // The node's gas estimate can fall short for the nested DG item
     const tx = await executor.sendTransaction({
       to: item.call.to,
       data: ethers.hexlify(item.call.data),
