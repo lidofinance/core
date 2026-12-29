@@ -628,12 +628,11 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         // Get allocation based on target share
         uint256 smDepositableEthAmount = Math.min(_getModuleDepositAllocation(_stakingModuleId, depositableEther, true), maxTopUpWei);
 
-        // When the smDepositableEthAmount is zero we still call the module to allow module queue cursor advancement
-        // (e.g. CSM queue), but ONLY if Lido itself is in a deposit-enabled state (see the `amount == 0` branch below).
-
         // The DepositSecurityModule reads the module last deposit block for the min deposit distance
         SRLib._updateModuleLastDepositState(_stakingModuleId);
 
+        // When the smDepositableEthAmount is zero we still call the module to allow module queue cursor advancement
+        // (e.g. CSM queue), but ONLY if Lido itself is in a deposit-enabled state (see the `amount == 0` branch below).
         (bytes[] memory pubkeys, uint256[] memory allocations) = IStakingModuleV2(stateConfig.moduleAddress)
             .allocateDeposits(smDepositableEthAmount, _keyIndices, _operatorIds, _topUpLimits);
 
