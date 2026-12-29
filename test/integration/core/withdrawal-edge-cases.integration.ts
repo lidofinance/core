@@ -16,12 +16,12 @@ import {
   ProtocolContext,
   report,
   reportWithoutClActivation,
-  resetCLBalanceDecreaseWindow,
+  updateOracleReportLimits,
   waitNextAvailableReportTime,
 } from "lib/protocol";
-import { adjustReportModuleBalances } from "lib/protocol/helpers/accounting";
+import { adjustReportModuleBalances, toReportedCLGwei } from "lib/protocol/helpers/accounting";
 
-import { Snapshot } from "test/suite";
+import { SHARE_RATE_PRECISION, Snapshot } from "test/suite";
 
 describe("Integration: Withdrawal edge cases", () => {
   let ctx: ProtocolContext;
@@ -50,16 +50,7 @@ describe("Integration: Withdrawal edge cases", () => {
   };
 
   const getFreshCLWithdrawals = async () => {
-    const { oracleReportSanityChecker, withdrawalVault } = ctx.contracts;
-    const lastVaultBalanceAfterTransfer = await oracleReportSanityChecker.lastVaultBalanceAfterTransfer();
-    const withdrawalVaultBalance = await ethers.provider.getBalance(withdrawalVault.address);
-
-    expect(withdrawalVaultBalance).to.be.gte(
-      lastVaultBalanceAfterTransfer,
-      "WithdrawalVault balance should not be below ORSC baseline",
-    );
-
-    return withdrawalVaultBalance - lastVaultBalanceAfterTransfer;
+    return ethers.provider.getBalance(ctx.contracts.withdrawalVault.address);
   };
 
   const reportWithoutClActivationUsingCurrentModuleBalances = async (
@@ -80,7 +71,10 @@ describe("Integration: Withdrawal edge cases", () => {
       reportElVault: false,
       skipWithdrawals,
       waitNextReportTime: false,
-      ...adjustReportModuleBalances(await buildModuleAccountingReportParams(ctx), toGwei(postCLValidatorsBalanceWei)),
+      ...adjustReportModuleBalances(
+        await buildModuleAccountingReportParams(ctx),
+        toReportedCLGwei(postCLValidatorsBalanceWei),
+      ),
     });
   };
 
@@ -102,7 +96,7 @@ describe("Integration: Withdrawal edge cases", () => {
       clPendingBalanceGwei: toGwei(clPendingBalanceAtLastReport),
       ...adjustReportModuleBalances(
         await buildModuleAccountingReportParams(ctx, { validatorsDeltaGweiByModule }),
-        toGwei(postCLValidatorsBalanceWei),
+        toReportedCLGwei(postCLValidatorsBalanceWei),
       ),
     });
   };
@@ -119,6 +113,14 @@ describe("Integration: Withdrawal edge cases", () => {
 
     await finalizeWQViaSubmit(ctx);
 
+    // These scenarios exercise Withdrawal Queue and bunker-mode behavior rather than
+    // the exceptional-report path, which has dedicated second-opinion tests.
+    const { clRebaseDecreaseHardBPLimit } = await ctx.contracts.oracleReportSanityChecker.getOracleReportLimits();
+    await updateOracleReportLimits(ctx, {
+      dailyCLRebaseDecreaseHardBPLimit: clRebaseDecreaseHardBPLimit,
+      clRebaseDecreaseSoftBPLimit: clRebaseDecreaseHardBPLimit,
+    });
+
     const agent = await ctx.getSigner("agent");
     await lido.connect(agent).setDepositsReserveTarget(DEPOSITS_RESERVE_TARGET);
   });
@@ -129,7 +131,7 @@ describe("Integration: Withdrawal edge cases", () => {
     beforeEach(async () => (originalState = await Snapshot.take()));
     afterEach(async () => await Snapshot.restore(originalState));
     it("Should handle bunker mode with multiple batches", async () => {
-      await resetCLBalanceDecreaseWindow(ctx);
+      await reportWithoutClActivation(ctx, { reportElVault: false, skipWithdrawals: true });
 
       const amount = ether("100");
       const withdrawalAmount = ether("10");
@@ -263,6 +265,34 @@ describe("Integration: Withdrawal edge cases", () => {
     });
   });
 
+  context("Finalization batches", () => {
+    beforeEach(async () => (originalState = await Snapshot.take()));
+
+    afterEach(async () => await Snapshot.restore(originalState));
+
+    // On a fork this also shows that the vote upgraded the queue: the implementation before LIP-45 accepts the batch
+    it("should reject a batch that spans report periods", async () => {
+      const amount = ether("10");
+      await lido.connect(holder).submit(ZeroAddress, { value: ether("100") });
+      await lido.connect(holder).approve(wq.target, ether("100"));
+
+      // The report between the requests finalizes nothing, but it starts a new report period
+      await wq.connect(holder).requestWithdrawals([amount], holder.address);
+      const firstId = await wq.getLastRequestId();
+      await reportWithoutClActivationUsingCurrentModuleBalances(0n, true);
+      await wq.connect(holder).requestWithdrawals([amount], holder.address);
+      const secondId = await wq.getLastRequestId();
+      expect(await wq.getLastFinalizedRequestId()).to.equal(firstId - 1n);
+
+      const shareRate = await lido.getPooledEthByShares(SHARE_RATE_PRECISION);
+      await expect(wq.prefinalize([secondId], shareRate)).to.be.revertedWithCustomError(wq, "BatchSpansReportPeriods");
+
+      const { sharesToBurn } = await wq.prefinalize([firstId, secondId], shareRate);
+      const [first, second] = await wq.getWithdrawalStatus([firstId, secondId]);
+      expect(sharesToBurn).to.equal(first.amountOfShares + second.amountOfShares);
+    });
+  });
+
   context("Several rebases", () => {
     const requestIds: bigint[] = [];
     const withdrawalAmount = ether("10");
@@ -272,7 +302,7 @@ describe("Integration: Withdrawal edge cases", () => {
     after(async () => await Snapshot.restore(originalState));
 
     it("should handle first rebase correctly", async () => {
-      await resetCLBalanceDecreaseWindow(ctx);
+      await reportWithoutClActivation(ctx, { reportElVault: false, skipWithdrawals: true });
 
       const amount = ether("100");
 

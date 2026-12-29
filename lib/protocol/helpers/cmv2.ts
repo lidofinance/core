@@ -31,6 +31,7 @@ const CMV2_MODULE_ABI = [
   "function PARAMETERS_REGISTRY() view returns (address)",
   "function getNodeOperatorsCount() view returns (uint256)",
   "function getSigningKeys(uint256 nodeOperatorId, uint256 startIndex, uint256 keysCount) view returns (bytes)",
+  "function getNodeOperatorTotalDepositedKeys(uint256 nodeOperatorId) view returns (uint256)",
   "function getNodeOperatorSummary(uint256 nodeOperatorId) view returns (uint256 targetLimitMode, uint256 targetValidatorsCount, uint256 stuckValidatorsCount, uint256 refundedValidatorsCount, uint256 stuckPenaltyEndTimestamp, uint256 totalExitedValidators, uint256 totalDepositedValidators, uint256 depositableValidatorsCount)",
   "function addValidatorKeysETH(address from, uint256 nodeOperatorId, uint256 keysCount, bytes publicKeys, bytes signatures) payable",
   "function batchDepositInfoUpdate(uint256 maxCount) returns (uint256 operatorsLeft)",
@@ -128,6 +129,23 @@ const getCMv2Module = (ctx: ProtocolContext) => {
     throw new Error("CMv2 (curated-onchain-v2) module is not registered in StakingRouter");
   }
   return new ethers.Contract(cmv2.stakingModuleAddress, CMV2_MODULE_ABI, ethers.provider);
+};
+
+/**
+ * The WithdrawalsOracle and the ConsolidationController read deposited CMv2 keys through
+ * `getNodeOperatorTotalDepositedKeys`, so their CMv2 flows revert on a module without this getter.
+ * It is in staking-modules `phase-2` (#940) and in the scratch deploy, not yet on the live networks.
+ * Returns false (caller should this.skip()) when the deployed CMv2 lacks it.
+ * TODO: remove this check once the SR phase-2 vote ships CMv2 with the getter.
+ */
+export const cmv2HasDepositedKeysGetter = async (ctx: ProtocolContext, suiteName: string): Promise<boolean> => {
+  try {
+    await getCMv2Module(ctx).getNodeOperatorTotalDepositedKeys(0n);
+    return true;
+  } catch {
+    log.warning(`Skipping ${suiteName}: CMv2 has no getNodeOperatorTotalDepositedKeys`);
+    return false;
+  }
 };
 
 /**

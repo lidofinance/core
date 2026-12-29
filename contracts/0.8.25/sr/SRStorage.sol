@@ -43,10 +43,6 @@ library SRStorage {
         return getModuleState(_moduleId).getIStakingModule();
     }
 
-    function getIStakingModuleV2(uint256 _moduleId) internal view returns (IStakingModuleV2) {
-        return getModuleState(_moduleId).getIStakingModuleV2();
-    }
-
     /**
      * ModuleIds set helpers
      */

@@ -5,7 +5,12 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
 import { ConsolidationBus, ConsolidationGateway, ConsolidationMigrator, NodeOperatorsRegistry } from "typechain-types";
 
-import { EIP7251_MIN_CONSOLIDATION_FEE, findEventsWithInterfaces, normalizeEIP7251Excess } from "lib";
+import {
+  EIP7251_MIN_CONSOLIDATION_FEE,
+  findEventsWithInterfaces,
+  getExecutionGasUsed,
+  normalizeEIP7251Excess,
+} from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import {
   assertConsolidationTopology,
@@ -21,7 +26,7 @@ import {
 } from "lib/protocol/helpers";
 import { LoadedContract } from "lib/protocol/types";
 
-import { Snapshot } from "test/suite";
+import { MAX_EXECUTION_GAS, Snapshot } from "test/suite";
 
 /**
  * Gas measurement for a full consolidation batch (no mocks):
@@ -41,7 +46,10 @@ describe("Integration: Consolidation gas measurement (full stack via Migrator)",
   let executor: HardhatEthersSigner;
   let agentSigner: HardhatEthersSigner;
 
-  const MAX_BLOCK_GAS = 16_000_000n;
+  // The default gas limit of the consolidation bot: it sends `submitConsolidationBatch` with it, and
+  // `executeConsolidation` with its estimate plus 20% only if that is not above it. From Amsterdam the limit covers
+  // execution and state gas. The test requires both transactions to fit and reports the 20% margin.
+  const BOT_TX_GAS_LIMIT = 16_000_000n;
   const NUM_GROUPS = 5;
 
   let requestsPerGroup: number;
@@ -164,6 +172,9 @@ describe("Integration: Consolidation gas measurement (full stack via Migrator)",
       targetWitness: targetWitnesses[i],
     }));
 
+    const executeEstimate = await consolidationBus
+      .connect(executor)
+      .executeConsolidation.estimateGas(consolidationWitnessGroups, { value: totalFee });
     const executeTx = await consolidationBus.connect(executor).executeConsolidation(consolidationWitnessGroups, {
       value: totalFee,
     });
@@ -175,18 +186,33 @@ describe("Integration: Consolidation gas measurement (full stack via Migrator)",
     ]);
     expect(requestEvents.length).to.equal(totalRequests);
 
-    expect(submitReceipt!.gasUsed).to.be.lessThan(MAX_BLOCK_GAS);
-    expect(executeReceipt!.gasUsed).to.be.lessThan(MAX_BLOCK_GAS);
+    const submitExecutionGas = await getExecutionGasUsed(submitReceipt!);
+    const executeExecutionGas = await getExecutionGasUsed(executeReceipt!);
 
     const submitGas = submitReceipt!.gasUsed;
     const execGas = executeReceipt!.gasUsed;
     const totalGas = submitGas + execGas;
     const perRequest = totalGas / BigInt(totalRequests);
+    const botExecuteGasLimit = (executeEstimate * 120n) / 100n;
 
     console.log(`\n  Gas usage for ${NUM_GROUPS} x ${requestsPerGroup} (${totalRequests}) requests (NOR -> CMv2):`);
     console.log(`    submitConsolidationBatch: ${Number(submitGas).toLocaleString()}`);
     console.log(`    executeConsolidation:     ${Number(execGas).toLocaleString()}`);
     console.log(`    Total:                    ${Number(totalGas).toLocaleString()}`);
     console.log(`    Per request:              ${Number(perRequest).toLocaleString()}`);
+    console.log(`    Execution gas, submit:    ${Number(submitExecutionGas).toLocaleString()}`);
+    console.log(`    Execution gas, execute:   ${Number(executeExecutionGas).toLocaleString()}`);
+    console.log(`    Estimate, execute:        ${Number(executeEstimate).toLocaleString()}`);
+    if (botExecuteGasLimit > BOT_TX_GAS_LIMIT) {
+      console.log(
+        `    Warning: the estimate plus 20% (${Number(botExecuteGasLimit).toLocaleString()}) is above the bot ` +
+          `gas limit of ${Number(BOT_TX_GAS_LIMIT).toLocaleString()}, so the bot refuses this batch`,
+      );
+    }
+
+    expect(submitExecutionGas).to.be.lessThan(MAX_EXECUTION_GAS);
+    expect(executeExecutionGas).to.be.lessThan(MAX_EXECUTION_GAS);
+    expect(submitGas).to.be.lessThan(BOT_TX_GAS_LIMIT);
+    expect(executeEstimate).to.be.lessThan(BOT_TX_GAS_LIMIT);
   });
 });

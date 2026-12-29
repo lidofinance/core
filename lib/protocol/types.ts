@@ -8,6 +8,7 @@ import {
   ACL,
   Burner,
   ConsolidationBus,
+  ConsolidationController,
   ConsolidationGateway,
   ConsolidationMigrator,
   DepositSecurityModule,
@@ -24,15 +25,14 @@ import {
   OracleReportSanityChecker,
   PredepositGuarantee,
   StakingRouter,
-  TopUpGateway,
+  TriggerableWithdrawalsBus,
   TriggerableWithdrawalsGateway,
   UpgradeableBeacon,
   ValidatorConsolidationRequests,
-  ValidatorExitDelayVerifier,
-  ValidatorsExitBusOracle,
   VaultFactory,
   VaultHub,
   WithdrawalQueueERC721,
+  WithdrawalsOracle,
   WithdrawalVault,
   WstETH,
 } from "typechain-types";
@@ -57,13 +57,13 @@ export type ProtocolNetworkItems = {
   oracleReportSanityChecker: string;
   burner: string;
   stakingRouter: string;
-  validatorExitDelayVerifier: string;
-  validatorsExitBusOracle: string;
+  withdrawalsOracle: string;
   triggerableWithdrawalsGateway: string;
+  triggerableWithdrawalsBus: string;
   consolidationGateway: string;
   consolidationBus: string;
   consolidationMigrator: string;
-  topUpGateway: string;
+  consolidationController: string;
   withdrawalQueue: string;
   withdrawalVault: string;
   oracleDaemonConfig: string;
@@ -98,8 +98,7 @@ export interface ContractTypes {
   OracleReportSanityChecker: OracleReportSanityChecker;
   Burner: Burner;
   StakingRouter: StakingRouter;
-  ValidatorExitDelayVerifier: ValidatorExitDelayVerifier;
-  ValidatorsExitBusOracle: ValidatorsExitBusOracle;
+  WithdrawalsOracle: WithdrawalsOracle;
   WithdrawalQueueERC721: WithdrawalQueueERC721;
   WithdrawalVault: WithdrawalVault;
   OracleDaemonConfig: OracleDaemonConfig;
@@ -110,10 +109,11 @@ export interface ContractTypes {
   NodeOperatorsRegistry: NodeOperatorsRegistry;
   WstETH: WstETH;
   TriggerableWithdrawalsGateway: TriggerableWithdrawalsGateway;
+  TriggerableWithdrawalsBus: TriggerableWithdrawalsBus;
   ConsolidationGateway: ConsolidationGateway;
   ConsolidationBus: ConsolidationBus;
   ConsolidationMigrator: ConsolidationMigrator;
-  TopUpGateway: TopUpGateway;
+  ConsolidationController: ConsolidationController;
   VaultFactory: VaultFactory;
   UpgradeableBeacon: UpgradeableBeacon;
   VaultHub: VaultHub;
@@ -141,17 +141,17 @@ export type CoreContracts = {
   oracleReportSanityChecker: LoadedContract<OracleReportSanityChecker>;
   burner: LoadedContract<Burner>;
   stakingRouter: LoadedContract<StakingRouter>;
-  validatorExitDelayVerifier: LoadedContract<ValidatorExitDelayVerifier>;
-  validatorsExitBusOracle: LoadedContract<ValidatorsExitBusOracle>;
+  withdrawalsOracle: LoadedContract<WithdrawalsOracle>;
   withdrawalQueue: LoadedContract<WithdrawalQueueERC721>;
   withdrawalVault: LoadedContract<WithdrawalVault>;
   oracleDaemonConfig: LoadedContract<OracleDaemonConfig>;
   wstETH: LoadedContract<WstETH>;
   triggerableWithdrawalsGateway: LoadedContract<TriggerableWithdrawalsGateway>;
+  triggerableWithdrawalsBus: LoadedContract<TriggerableWithdrawalsBus>;
   consolidationGateway: LoadedContract<ConsolidationGateway>;
   consolidationBus: LoadedContract<ConsolidationBus>;
   consolidationMigrator: LoadedContract<ConsolidationMigrator>;
-  topUpGateway: LoadedContract<TopUpGateway>;
+  consolidationController: LoadedContract<ConsolidationController>;
 };
 
 export type AragonContracts = {

@@ -15,6 +15,7 @@ import {
   ether,
   findEventsWithInterfaces,
   getCurrentBlockTimestamp,
+  getGasUsage,
   getSignerOrImpersonate,
   impersonate,
   isContractDeployed,
@@ -35,7 +36,7 @@ import {
   updateObjectInState,
 } from "lib/state-file";
 
-import { FUSAKA_TX_GAS_LIMIT, ONE_HOUR } from "test/suite";
+import { FUSAKA_TX_GAS_LIMIT, MAX_EXECUTION_GAS, ONE_HOUR } from "test/suite";
 
 import { encodeCallScript, VoteItem } from "./omnibus";
 
@@ -308,9 +309,7 @@ async function mockEnactAragonVoting(state: DeploymentState, voteId: bigint, hol
     const receipt = await txWaitAndLog(execTx);
     log.success("executed voteId:", voteId);
 
-    if (receipt.gasUsed > FUSAKA_TX_GAS_LIMIT) {
-      throw new Error("Gas used exceeds FUSAKA_TX_GAS_LIMIT");
-    }
+    await checkExecutionGas(receipt);
 
     return receipt;
   } else {
@@ -319,7 +318,10 @@ async function mockEnactAragonVoting(state: DeploymentState, voteId: bigint, hol
 }
 
 async function mockEnactDGProposal(state: DeploymentState, proposalId: bigint, executor: HardhatEthersSigner) {
-  const { dg, timelock } = await upgCtx(state);
+  const [dg, timelock] = await Promise.all([
+    loadContract<IDualGovernance>("IDualGovernance", getAddress(Sk.dgDualGovernance, state)),
+    loadContract<ITimelock>("ITimelock", getAddress(Sk.dgEmergencyProtectedTimelock, state)),
+  ]);
 
   const afterSubmitDelay = await timelock.getAfterSubmitDelay();
   const afterScheduleDelay = await timelock.getAfterScheduleDelay();
@@ -367,19 +369,10 @@ async function mockEnactDGProposal(state: DeploymentState, proposalId: bigint, e
       try {
         execTx = await timelock.connect(executor).execute(proposalId);
         revertedDueToTimeConstraints = false;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } catch (e: any) {
-        // const data = e?.data ?? e?.error?.data ?? e?.revert?.data;
-        // if (data) {
-        //   try {
-        //     const { name, args } = template.interface.parseError(data)!;
-        //     log.error("Error name:", name);
-        //     log.error("Error args:", args);
-        //   } catch {
-        //     log.error("Can't parse error:", data);
-        //   }
-        // }
-
+      } catch (e: unknown) {
+        if (!isContractRevert(e)) throw e;
+        const reason = (e instanceof Error ? e.message : String(e)).split("\n")[0].slice(0, 200);
+        log(`Proposal ${proposalId} execution reverted, retrying one hour later: ${reason}`);
         await advanceChainTime(ONE_HOUR);
         attempts++;
         lastError = e;
@@ -393,9 +386,7 @@ async function mockEnactDGProposal(state: DeploymentState, proposalId: bigint, e
     const receipt = await txWaitAndLog(execTx!);
     log.success("executed proposalId:", proposalId);
 
-    if (receipt.gasUsed > FUSAKA_TX_GAS_LIMIT) {
-      throw new Error("Gas used exceeds FUSAKA_TX_GAS_LIMIT");
-    }
+    await checkExecutionGas(receipt);
     return receipt;
   }
 
@@ -440,6 +431,7 @@ export async function mockDGAragonVoting(state: DeploymentState) {
     const submitReceipt = (await submitTx.wait())!;
     log.success("Proposal submitted ID:", proposalId);
     log.success("Proposal submit gas used", submitReceipt.gasUsed);
+    await checkExecutionGas(submitReceipt);
   }
 
   const receipt = await mockEnactDGProposal(state, proposalId, agent);
@@ -516,6 +508,42 @@ export const upgCtx = (state: DeploymentState): Promise<Ctx> => {
   return ctxPromise;
 };
 
+// The EIP-7825 cap bounds execution gas only; from Amsterdam the receipt also counts state gas (EIP-8037).
+async function checkExecutionGas(receipt: ContractTransactionReceipt) {
+  const { total, execution, state } = await getGasUsage(receipt);
+  log.info("Gas usage", { Execution: execution, State: state ?? "not reported", Total: total });
+  if (execution > MAX_EXECUTION_GAS) {
+    throw new Error(
+      `Execution gas ${execution} of ${receipt.hash} is above ${MAX_EXECUTION_GAS}, ` +
+        `the margin below the EIP-7825 cap of ${FUSAKA_TX_GAS_LIMIT}`,
+    );
+  }
+}
+
+function errorText(error: unknown): string {
+  const texts: string[] = [];
+  const collect = (value: unknown, depth: number) => {
+    if (depth > 4 || value === null || value === undefined) return;
+    if (typeof value === "string") {
+      texts.push(value);
+    } else if (typeof value === "object") {
+      for (const key of Object.getOwnPropertyNames(value)) {
+        collect((value as Record<string, unknown>)[key], depth + 1);
+      }
+    }
+  };
+  collect(error, 0);
+  return texts.join("\n");
+}
+
+// A contract revert can depend on the chain time: the Dual Governance TimeConstraints, or a post-upgrade check of an
+// oracle frame. Running out of gas or a node error does not, so it is not worth a retry.
+function isContractRevert(error: unknown): boolean {
+  const text = errorText(error);
+  if (/out of gas|gas required exceeds|gas cap|gas limit/i.test(text)) return false;
+  return /revert/i.test(text);
+}
+
 export async function txWaitAndLog(tx: ContractTransactionResponse): Promise<ContractTransactionReceipt> {
   const receipt = await tx.wait();
   if (!receipt) {
@@ -543,4 +571,91 @@ export async function checkArtifactDeployedAndLog(artifactName: Sk): Promise<boo
     log(yl(`Artifact <${or(artifactName)}> exists and deployed at [${bl(address)}], skipping...`));
   }
   return isDeployed;
+}
+
+// ITimelock.ProposalStatus.Executed (see contracts/upgrade/interfaces/ITimelock.sol)
+const PROPOSAL_STATUS_EXECUTED = 3n;
+
+type OmnibusVoteScript = {
+  getVotingVoteItems(): Promise<unknown>;
+  getVoteItems(): Promise<unknown>;
+};
+
+/**
+ * Enacts an omnibus vote script on a fork: the Aragon items are executed directly from the Voting app,
+ * and the Dual Governance items are submitted by the proposer as one proposal, then scheduled and executed
+ * through the timelock in one transaction, as on-chain (an upgrade template checks that `startUpgrade` and
+ * `finishUpgrade` run in the same transaction).
+ * A non-zero `proposalId` enacts that DG proposal and skips the Aragon items; items of a vote or
+ * proposal already enacted on-chain are skipped as well.
+ */
+export async function mockEnactOmnibus(
+  state: DeploymentState,
+  voteScript: OmnibusVoteScript,
+  { voteId, proposalId }: { voteId: bigint; proposalId: bigint },
+) {
+  if (proposalId) {
+    log.warning("Proposal id is set, skipping non-DG vote items:", proposalId);
+  } else if (voteId && (await isVoteEnacted(state, voteId))) {
+    log.warning("Vote already enacted, skipping non-DG vote items:", voteId);
+  } else {
+    const voteItems = (await voteScript.getVotingVoteItems()) as VoteItem[];
+    const voting = await impersonate(getAddress(Sk.appVoting, state), ether("100"));
+    await execVoteItems(voteItems, voting);
+  }
+
+  if (proposalId && (await isProposalEnacted(state, proposalId))) {
+    log.warning("Proposal already enacted, skipping DG items:", proposalId);
+    return;
+  }
+
+  const dg = await loadContract<IDualGovernance>("IDualGovernance", getAddress(Sk.dgDualGovernance, state));
+  const proposers = await dg.getProposers();
+  if (!proposers.length) throw new Error("No proposer found in DualGovernance.");
+  const proposer = await impersonate(proposers[0].account, ether("100"));
+
+  if (!proposalId) {
+    const voteItemsDG = (await voteScript.getVoteItems()) as VoteItem[];
+    const proposalCalls = voteItemsDG.map(({ call: { to, data } }) => ({ target: to, value: 0n, payload: data }));
+    for (const item of voteItemsDG) log(`DG proposal item: ${or(item.description)}`);
+
+    proposalId = (await dg
+      .connect(proposer)
+      .getFunction("submitProposal")
+      .staticCall(proposalCalls, PROPOSAL_METADATA)) as bigint;
+    const submitReceipt = await txWaitAndLog(
+      await dg.connect(proposer).submitProposal(proposalCalls, PROPOSAL_METADATA),
+    );
+    log.success("Proposal submitted ID:", proposalId);
+    // In the real vote this submit runs inside `executeVote`, which the mock does not send
+    await checkExecutionGas(submitReceipt);
+  }
+
+  await mockEnactDGProposal(state, proposalId, proposer);
+}
+
+async function isVoteEnacted(state: DeploymentState, voteId: bigint): Promise<boolean> {
+  const voting = await loadContract<Voting>("Voting", getAddress(Sk.appVoting, state));
+  const { executed } = await voting.getVote(voteId);
+  return executed;
+}
+
+async function isProposalEnacted(state: DeploymentState, proposalId: bigint): Promise<boolean> {
+  const timelock = await loadContract<ITimelock>("ITimelock", getAddress(Sk.dgEmergencyProtectedTimelock, state));
+  const { status } = await timelock.getProposalDetails(proposalId);
+  return status === PROPOSAL_STATUS_EXECUTED;
+}
+
+async function execVoteItems(voteItems: VoteItem[], executor: HardhatEthersSigner) {
+  for (const item of voteItems) {
+    log(`Execute vote item: ${or(item.description)}`);
+    // The node's gas estimate can fall short for the nested DG item
+    const tx = await executor.sendTransaction({
+      to: item.call.to,
+      data: ethers.hexlify(item.call.data),
+      value: 0n,
+      gasLimit: FUSAKA_TX_GAS_LIMIT,
+    });
+    await tx.wait();
+  }
 }

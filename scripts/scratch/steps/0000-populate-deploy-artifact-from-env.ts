@@ -78,6 +78,14 @@ export async function main() {
     ...(consolidationMigratorTargetModuleId && { targetModuleId: parseInt(consolidationMigratorTargetModuleId) }),
   };
 
+  // The controller works inside CMv2, the target module of the migrator
+  if (consolidationMigratorTargetModuleId) {
+    state.consolidationController.deployParameters = {
+      ...state.consolidationController.deployParameters,
+      moduleId: parseInt(consolidationMigratorTargetModuleId),
+    };
+  }
+
   // Initialize gas usage tracking
   state[Sk.scratchDeployGasUsed] = 0n.toString();
 

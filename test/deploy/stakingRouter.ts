@@ -10,7 +10,7 @@ import {
   StakingRouter__Harness,
 } from "typechain-types";
 
-import { MAX_EFFECTIVE_BALANCE_WC_TYPE_01, MAX_EFFECTIVE_BALANCE_WC_TYPE_02, proxify } from "lib";
+import { MAX_EFFECTIVE_BALANCE_WC_TYPE_01, proxify } from "lib";
 
 import { deployLidoLocator } from "test/deploy";
 
@@ -25,18 +25,11 @@ export interface DeployStakingRouterParams {
   lido?: Lido__MockForStakingRouter;
   lidoLocator?: LidoLocator;
   maxEBType1?: bigint;
-  maxEBType2?: bigint;
 }
 
 export async function deployStakingRouter(
   { deployer, admin, user }: DeployStakingRouterSigners,
-  {
-    depositContract,
-    lido,
-    lidoLocator,
-    maxEBType1 = MAX_EFFECTIVE_BALANCE_WC_TYPE_01,
-    maxEBType2 = MAX_EFFECTIVE_BALANCE_WC_TYPE_02,
-  }: DeployStakingRouterParams = {},
+  { depositContract, lido, lidoLocator, maxEBType1 = MAX_EFFECTIVE_BALANCE_WC_TYPE_01 }: DeployStakingRouterParams = {},
 ): Promise<{
   depositContract: DepositContract__MockForBeaconChainDepositor;
   stakingRouter: StakingRouter__Harness;
@@ -71,9 +64,7 @@ export async function deployStakingRouter(
     },
   });
 
-  const impl = await stakingRouterFactory
-    .connect(deployer)
-    .deploy(depositContract, lido, lidoLocator, maxEBType1, maxEBType2);
+  const impl = await stakingRouterFactory.connect(deployer).deploy(depositContract, lido, lidoLocator, maxEBType1);
   const [stakingRouter] = await proxify({ impl, admin, caller: user });
 
   return { stakingRouter, depositContract, impl, beaconChainDepositor };

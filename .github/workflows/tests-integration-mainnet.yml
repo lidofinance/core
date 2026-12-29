@@ -15,9 +15,11 @@ jobs:
 
     services:
       hardhat-node:
-        image: ghcr.io/lidofinance/hardhat-node:2.28.0
+        image: ghcr.io/lidofinance/hardhat-node:2.30.0
         env:
           ETH_RPC_URL: ${{ secrets.ETH_RPC_URL }}
+          HARDFORK: amsterdam
+          BLOCK_GAS_LIMIT: "60000000"
         ports:
           - 8545:8545
 
@@ -31,7 +33,7 @@ jobs:
       - name: Install foundry
         uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
         with:
-          version: v1.7.1
+          version: v1.9.0
 
       - name: Install just
         run: cargo install just
@@ -46,5 +48,5 @@ jobs:
           # Target the DG proposal explicitly: the Aragon vote already executed on
           # mainnet, so its non-DG items must be skipped on the fork. Works both before
           # the proposal is enacted (DG items are mock-executed) and after (already
-          # enacted -> skipped). See scripts/upgrade/steps/0500-mock-upgrade.ts.
+          # enacted -> skipped). See scripts/upgrade/gloas/0500-mock-upgrade.ts.
           # PROPOSAL_ID: "12"

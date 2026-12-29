@@ -285,12 +285,12 @@ async function getLocatorConfig(locatorAddress: string) {
     "burner",
     "stakingRouter",
     "treasury",
-    "validatorsExitBusOracle",
+    "withdrawalsOracle",
     "withdrawalQueue",
     "withdrawalVault",
     "oracleDaemonConfig",
-    "validatorExitDelayVerifier",
     "triggerableWithdrawalsGateway",
+    "triggerableWithdrawalsBus",
     "consolidationGateway",
     "accounting",
     "predepositGuarantee",
@@ -299,7 +299,6 @@ async function getLocatorConfig(locatorAddress: string) {
     "vaultFactory",
     "lazyOracle",
     "operatorGrid",
-    "topUpGateway",
   ]) as (keyof LidoLocator.ConfigStruct)[];
 
   const config = await Promise.all(locatorKeys.map((name) => locator[name]()));

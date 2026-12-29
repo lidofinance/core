@@ -25,8 +25,8 @@ interface ISRBase {
     event StakingModuleMinDepositBlockDistanceSet(
         uint256 indexed stakingModuleId, uint256 minDepositBlockDistance, address setBy
     );
-    event MaxTopUpPerBlockGweiSet(uint256 maxTopUpPerBlockGwei, address setBy);
     event StakingModuleStatusSet(uint256 indexed stakingModuleId, StakingModuleStatus status, address setBy);
+    event StakingModulePartialWithdrawalsAllowedSet(uint256 indexed stakingModuleId, bool allowed, address setBy);
 
     event WithdrawalCredentialsSet(bytes32 withdrawalCredentials, address setBy);
 
@@ -40,9 +40,6 @@ interface ISRBase {
         uint256 indexed stakingModuleId, uint256 unreportedExitedValidatorsCount
     );
     event WithdrawalsCredentialsChangeFailed(uint256 indexed stakingModuleId, bytes lowLevelRevertData);
-    event StakingModuleExitNotificationFailed(
-        uint256 indexed stakingModuleId, uint256 indexed nodeOperatorId, bytes _publicKey
-    );
 
     /**
      * Errors
@@ -82,7 +79,6 @@ interface ISRBase {
 
     // Staking module
     error StakingModuleAddressExists();
-    error AlreadyMigrated();
     error StakingModulesLimitExceeded();
     error StakingModuleWrongName();
     error StakingModuleUnregistered();
@@ -91,11 +87,9 @@ interface ISRBase {
     error InvalidPriorityExitShareThreshold();
     error InvalidMinDepositBlockDistance();
     error InvalidMaxDepositPerBlockValue();
-    error InvalidMaxTopUpPerBlockGwei();
     error LidoDepositsPaused();
     error InvalidStakeShareLimit();
     error InvalidFeeSum();
     error InconsistentFeeSum();
     error UnexpectedModuleId(uint256 expectedId, uint256 actualId);
-    error UnexpectedContractVersion(uint256 expected, uint256 actual);
 }
