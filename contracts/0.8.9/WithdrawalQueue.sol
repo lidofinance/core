@@ -181,7 +181,7 @@ abstract contract WithdrawalQueue is AccessControlEnumerable, PausableUntil, Wit
     ///  The standalone withdrawal request will be created for each item in the passed list.
     /// @param _owner address that will be able to manage the created requests.
     ///  If `address(0)` is passed, `msg.sender` will be used as an owner.
-    /// @param _permit data required for the wtETH.permit() method to set the allowance
+    /// @param _permit data required for the wstETH.permit() method to set the allowance
     /// @return requestIds an array of the created withdrawal request ids
     function requestWithdrawalsWstETHWithPermit(
         uint256[] calldata _amounts,
@@ -274,7 +274,7 @@ abstract contract WithdrawalQueue is AccessControlEnumerable, PausableUntil, Wit
         }
     }
 
-    /// @notice Claim one`_requestId` request once finalized sending locked ether to the owner
+    /// @notice Claim one `_requestId` request once finalized sending locked ether to the owner
     /// @param _requestId request id to claim
     /// @dev use unbounded loop to find a hint, which can lead to OOG
     /// @dev

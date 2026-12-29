@@ -400,7 +400,7 @@ contract DepositSecurityModule {
     }
 
     /**
-     * @notice Pauses deposits if both conditions are satisfied.
+     * @notice Pauses deposits if all conditions are satisfied.
      * @param blockNumber The block number at which the pause intent was created.
      * @param sig The signature of the guardian.
      * @dev Does nothing if deposits are already paused.

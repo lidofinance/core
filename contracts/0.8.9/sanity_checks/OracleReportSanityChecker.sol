@@ -176,7 +176,7 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
     /// @param _exitedEthAmountPerDayLimit new exitedEthAmountPerDayLimit value
     function setExitedEthAmountPerDayLimit(
         uint256 _exitedEthAmountPerDayLimit
-    ) public onlyRole(EXITED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE) {
+    ) external onlyRole(EXITED_ETH_AMOUNT_PER_DAY_LIMIT_MANAGER_ROLE) {
         LimitsListValidator.checkLimitValue(_exitedEthAmountPerDayLimit, 0, type(uint32).max);
         AccountingCoreLimitsPacked memory limits = _accountingCoreLimits;
         limits.exitedEthAmountPerDayLimit = SafeCast.toUint32(_exitedEthAmountPerDayLimit);
@@ -296,7 +296,7 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
         _updateOperationalLimits(limits);
     }
 
-    /// @notice Sets the new value for the max maxNodeOperatorsPerExtraDataItem
+    /// @notice Sets the new value for the maxNodeOperatorsPerExtraDataItem
     /// @param _maxNodeOperatorsPerExtraDataItem new maxNodeOperatorsPerExtraDataItem value
     function setMaxNodeOperatorsPerExtraDataItem(
         uint256 _maxNodeOperatorsPerExtraDataItem
@@ -481,7 +481,7 @@ contract OracleReportSanityChecker is AccessControlEnumerable {
 
     /// @notice check the number of node operators reported per extra data item in the accounting oracle report.
     /// @param _itemIndex Index of item in extra data
-    /// @param _nodeOperatorsCount Number of validator exit requests supplied per oracle report
+    /// @param _nodeOperatorsCount Number of node operators in the extra data item
     function checkNodeOperatorsPerExtraDataItemCount(uint256 _itemIndex, uint256 _nodeOperatorsCount) external view {
         uint256 limit = _operationalLimits.maxNodeOperatorsPerExtraDataItem;
         if (_nodeOperatorsCount > limit) {
