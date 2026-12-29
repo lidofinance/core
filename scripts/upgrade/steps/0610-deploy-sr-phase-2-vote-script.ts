@@ -1,10 +1,12 @@
 import { ethers } from "hardhat";
+import { getStakingModulesUpgradeParams } from "scripts/utils/staking-modules-upgrade";
 import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import {
   ConsolidationMigrator__factory,
   LidoLocator,
   OssifiableProxy__factory,
+  SRPhase2StakingModulesUpgrade__factory,
   SRPhase2UpgradeTemplate__factory,
   SRPhase2UpgradeVoteScript__factory,
 } from "typechain-types";
@@ -38,7 +40,8 @@ function nonZeroAddress(value: string | undefined, field: string): string {
 
 /**
  * Deploys the pre/post upgrade checks, `SRPhase2UpgradeTemplate` (which builds `SRPhase2UpgradeConfig` in its
- * constructor) and the `SRPhase2UpgradeVoteScript` omnibus on top of it.
+ * constructor), `SRPhase2StakingModulesUpgrade` with the actions of CSM, CSM 0x02 and CMv2, and the
+ * `SRPhase2UpgradeVoteScript` omnibus on top of them.
  *
  * @dev The outgoing gateway, verifier, DSM, TopUpGateway, sanity checker and locator implementation are read from the live
  *      locator, not from the state file: `0600` has already overwritten those entries with the incoming addresses.
@@ -67,14 +70,21 @@ export async function main() {
   // so the ejectors are picked by name rather than by their order in the parameters file
   const triggerableWithdrawalsBusAddress = getAddress(Sk.triggerableWithdrawalsBus, state);
   const { busLimits, ejectors } = parameters.triggerableWithdrawalsGateway;
-  const ejectorNames = ["CSM", "CSM 0x02", "CMv2"];
+  // The vote replaces the ejectors together with the staking modules, so the consumers are the new ones
+  const stakingModules = getStakingModulesUpgradeParams(state);
+  const newEjectors: Record<string, string> = {
+    "CSM": stakingModules.csm.upgrade.newEjector,
+    "CSM 0x02": stakingModules.csm0x02.upgrade.newEjector,
+    "CMv2": stakingModules.curated.upgrade.newEjector,
+  };
+  const ejectorNames = Object.keys(newEjectors);
   if (ejectors.length !== ejectorNames.length) {
     throw new Error(`Expected ejectors ${ejectorNames.join(", ")}, got ${ejectors.map((e) => e.name).join(", ")}`);
   }
   const ejectorLimits = (name: string): GatewayConsumerLimitsStruct => {
     const ejector = ejectors.find((e) => e.name === name);
     if (!ejector) throw new Error(`Missing ejector "${name}" in the upgrade parameters`);
-    return { consumer: ejector.address, pwrLimit: ejector.pwr, fwrLimit: ejector.fwr };
+    return { consumer: newEjectors[name], pwrLimit: ejector.pwr, fwrLimit: ejector.fwr };
   };
   const gatewayConsumers: GatewayConsumerLimitsStruct[] = [
     { consumer: triggerableWithdrawalsBusAddress, pwrLimit: busLimits.pwr, fwrLimit: busLimits.fwr },
@@ -339,8 +349,26 @@ export async function main() {
     constructorArgs: [upgradeParams],
   });
 
+  const stakingModulesUpgradeArgs: ConstructorArgs<SRPhase2StakingModulesUpgrade__factory> = [
+    upgradeParams.agent,
+    [stakingModules.csm.upgrade, stakingModules.csm0x02.upgrade, stakingModules.curated.upgrade],
+    stakingModules.curated.metaRegistry,
+  ];
+
+  logStartReview();
+  await logArgs("SRPhase2StakingModulesUpgrade", stakingModulesUpgradeArgs);
+  await logConfirmReview();
+
+  const stakingModulesUpgrade = await deployWithoutProxy(
+    Sk.srPhase2StakingModulesUpgrade,
+    "SRPhase2StakingModulesUpgrade",
+    deployer,
+    stakingModulesUpgradeArgs,
+  );
+
   const scriptParams: SRPhase2UpgradeVoteScript.ScriptParamsStruct = {
     upgradeTemplate: template.address,
+    stakingModulesUpgrade: stakingModulesUpgrade.address,
     timeConstraints: timeConstraintsContract,
     enabledDaySpanStart,
     enabledDaySpanEnd,

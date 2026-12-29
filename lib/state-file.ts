@@ -143,6 +143,7 @@ export enum Sk {
   srPhase2PreUpgradeChecks = "srPhase2PreUpgradeChecks",
   srPhase2PostUpgradeChecks = "srPhase2PostUpgradeChecks",
   srPhase2UpgradeTemplate = "srPhase2UpgradeTemplate",
+  srPhase2StakingModulesUpgrade = "srPhase2StakingModulesUpgrade",
   srPhase2UpgradeVoteScript = "srPhase2UpgradeVoteScript",
   // Staking modules
   sm_CSM = "sm:CSM",
@@ -235,6 +236,7 @@ export function getAddress(contractKey: Sk, state: DeploymentState): string {
     case Sk.upgradeTemplate:
     case Sk.upgradeVoteScript:
     case Sk.srPhase2UpgradeTemplate:
+    case Sk.srPhase2StakingModulesUpgrade:
     case Sk.srPhase2UpgradeVoteScript:
     case Sk.gateSealFactory:
       return state[contractKey].address;

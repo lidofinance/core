@@ -51,23 +51,20 @@ consolidationRequestContract = "0x0000BBdDc7CE488642fb579F8B00f3a590007251"
 pwr = { maxLimit = 6_400_000_000_000, limitPerFrame = 32_000_000_000, frameDurationInSec = 48 }   # 6,400 ETH, 32 ETH per 48 s
 fwr = { maxLimit = 200, limitPerFrame = 1, frameDurationInSec = 48 }                              # 200 validators, 1 per 48 s
 
-# Staking module ejectors: the live ejectors from the Lido KB access-control registry (block 26126589, 2026-10-05),
-# not yet read on-chain. Replace them if the CSM release deploys new ejectors that call `triggerWithdrawals`.
+# Staking module ejectors: the new ones the vote switches the modules to. Their addresses come from the staking module
+# upgrade in the state file (`srPhase2StakingModulesUpgrade.parameters`).
 [[triggerableWithdrawalsGateway.ejectors]]
 name = "CSM"   # 0x01
-address = "0x610B517D380f287c239C93F8eF6FfBd567AA4bA5"
 pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
 fwr = { maxLimit = 400, limitPerFrame = 1, frameDurationInSec = 192 }
 
 [[triggerableWithdrawalsGateway.ejectors]]
 name = "CSM 0x02"   # 0x02
-address = "0x2EE500885870b020e84E86a09A5d26D1EEec3E5E"
 pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
 fwr = { maxLimit = 150, limitPerFrame = 1, frameDurationInSec = 384 }
 
 [[triggerableWithdrawalsGateway.ejectors]]
 name = "CMv2"   # 0x02
-address = "0xe181A377A2d2BDE9A83f1474BC3DB7A412de091E"
 pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
 fwr = { maxLimit = 150, limitPerFrame = 1, frameDurationInSec = 384 }
 

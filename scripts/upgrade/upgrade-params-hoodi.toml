@@ -51,23 +51,20 @@ consolidationRequestContract = "0x0000BBdDc7CE488642fb579F8B00f3a590007251"
 pwr = { maxLimit = 6_400_000_000_000, limitPerFrame = 32_000_000_000, frameDurationInSec = 48 }   # 6,400 ETH, 32 ETH per 48 s
 fwr = { maxLimit = 200, limitPerFrame = 1, frameDurationInSec = 48 }                              # 200 validators, 1 per 48 s
 
-# Staking module ejectors: the ejectors that hold ADD_FULL_WITHDRAWAL_REQUEST_ROLE on the live gateway
-# (read on-chain on 2026-10-27). Replace them if the CSM release deploys new ejectors that call `triggerWithdrawals`.
+# Staking module ejectors: the new ones the vote switches the modules to. Their addresses come from the staking module
+# upgrade in the state file (`srPhase2StakingModulesUpgrade.parameters`).
 [[triggerableWithdrawalsGateway.ejectors]]
 name = "CSM"   # staking module 4, 0x01
-address = "0xCAe028378d69D54dc8bF809e6C44CF751F997b80"
 pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
 fwr = { maxLimit = 400, limitPerFrame = 1, frameDurationInSec = 192 }
 
 [[triggerableWithdrawalsGateway.ejectors]]
 name = "CSM 0x02"   # staking module 6, 0x02
-address = "0xf8a71C08DBe7D2efaD76D3951a3065B8cE20e4f0"
 pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
 fwr = { maxLimit = 150, limitPerFrame = 1, frameDurationInSec = 384 }
 
 [[triggerableWithdrawalsGateway.ejectors]]
 name = "CMv2"   # staking module 5, 0x02
-address = "0xfDbde2B3554B69C84e0f8d7daB68D390Ff0f4394"
 pwr = { maxLimit = 0, limitPerFrame = 0, frameDurationInSec = 0 }
 fwr = { maxLimit = 150, limitPerFrame = 1, frameDurationInSec = 384 }
 

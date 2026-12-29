@@ -116,7 +116,6 @@ const TriggerableWithdrawalsGatewayUpgradeSchema = z.object({
   ejectors: z.array(
     TriggerableWithdrawalsConsumerLimitsSchema.extend({
       name: z.string(),
-      address: EthereumAddressSchema,
     }),
   ),
 });

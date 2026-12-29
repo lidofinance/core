@@ -1,4 +1,6 @@
-import { mockEnactOmnibus } from "scripts/utils/upgrade";
+import { ethers } from "hardhat";
+import { getStakingModulesUpgradeParams } from "scripts/utils/staking-modules-upgrade";
+import { mockEnactOmnibus, txWaitAndLog } from "scripts/utils/upgrade";
 
 import { SRPhase2UpgradeTemplate, SRPhase2UpgradeVoteScript } from "typechain-types";
 
@@ -38,4 +40,16 @@ export async function main() {
   );
 
   await mockEnactOmnibus(state, voteScript, { voteId: VOTE_ID, proposalId: PROPOSAL_ID });
+
+  // The CMv2 upgrade resets the deposit info of every node operator. The module takes no deposits and top-ups until
+  // someone makes this permissionless call, on a live network too.
+  const cmv2 = new ethers.Contract(
+    getStakingModulesUpgradeParams(state).curated.upgrade.module,
+    [
+      "function getNodeOperatorsCount() view returns (uint256)",
+      "function batchDepositInfoUpdate(uint256 maxCount) returns (uint256)",
+    ],
+    await getDeployerSigner(),
+  );
+  await txWaitAndLog(await cmv2.batchDepositInfoUpdate(await cmv2.getNodeOperatorsCount()));
 }
