@@ -629,13 +629,7 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
         uint256 smDepositableEthAmount = Math.min(_getModuleDepositAllocation(_stakingModuleId, depositableEther, true), maxTopUpWei);
 
         // When the smDepositableEthAmount is zero we still call the module to allow module queue cursor advancement
-        // (e.g. CSM queue), but ONLY if Lido itself is in a deposit-enabled
-        // state. If Lido is paused, withdrawDepositableEther on the `amount > 0` path
-        // would revert with `CAN_NOT_DEPOSIT`; on the zero smDepositableEthAmount path that check is
-        // bypassed, so we must guard the stateful module call explicitly here.
-        if (smDepositableEthAmount == 0 && !LIDO.canDeposit()) {
-            revert LidoDepositsPaused();
-        }
+        // (e.g. CSM queue), but ONLY if Lido itself is in a deposit-enabled state (see the `amount == 0` branch below).
 
         // The DepositSecurityModule reads the module last deposit block for the min deposit distance
         SRLib._updateModuleLastDepositState(_stakingModuleId);
@@ -684,6 +678,10 @@ contract StakingRouter is ISRBase, AccessControlEnumerableUpgradeable {
 
             /// @dev All pulled ETH must be deposited
             assert(etherBalanceBeforeDeposits == etherBalanceAfterDeposits);
+        } else if (!LIDO.canDeposit()) {
+            // withdrawDepositableEther checks canDeposit on the `amount > 0` path only, so a zero top-up
+            // must check it explicitly to roll back the stateful module call and the last deposit state update.
+            revert LidoDepositsPaused();
         }
 
         emit StakingRouterETHTopUp(_stakingModuleId, amount);

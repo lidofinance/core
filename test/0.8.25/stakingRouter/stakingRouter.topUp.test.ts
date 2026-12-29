@@ -380,7 +380,7 @@ describe("StakingRouter.sol:topUp", () => {
     });
 
     it("reverts with LidoDepositsPaused when budget is 0 and Lido cannot deposit", async () => {
-      const [, id] = await setupModule(ctx, {
+      const [stakingModule, id] = await setupModule(ctx, {
         ...DEFAULT_CONFIG,
         deposited: 100n,
         totalModuleStake: 100n * 2048n * 10n ** 18n,
@@ -389,6 +389,32 @@ describe("StakingRouter.sol:topUp", () => {
 
       // smDepositableEthAmount ends up at 0:
       await lidoMock.setDepositableEther(0n);
+      // the module allocates nothing:
+      await stakingModule.mock__allocateDeposits([0n]);
+      // and Lido is paused
+      await lidoMock.setCanDeposit(false);
+
+      const keyIndices = [0n];
+      const operatorIds = [0n];
+      const topUpLimits = [10n * ONE_GWEI * WEI_PER_GWEI];
+
+      await expect(
+        stakingRouter.connect(dsmSigner).topUp(id, keyIndices, operatorIds, topUpLimits),
+      ).to.be.revertedWithCustomError(stakingRouter, "LidoDepositsPaused");
+    });
+
+    it("reverts with LidoDepositsPaused when budget is non-zero, allocations sum to 0 and Lido cannot deposit", async () => {
+      const [stakingModule, id] = await setupModule(ctx, {
+        ...DEFAULT_CONFIG,
+        deposited: 100n,
+        totalModuleStake: 100n * 2048n * 10n ** 18n,
+        withdrawalCredentialsType: WithdrawalCredentialsType.WC0x02,
+      });
+
+      // smDepositableEthAmount is non-zero:
+      await lidoMock.setDepositableEther(100n * NEW_MEB);
+      // the module allocates nothing:
+      await stakingModule.mock__allocateDeposits([0n]);
       // and Lido is paused
       await lidoMock.setCanDeposit(false);
 
