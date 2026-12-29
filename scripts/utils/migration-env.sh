@@ -103,7 +103,6 @@ prepare_migration_env() {
   else
     derive_rpc_url "$RUN_NETWORK"
   fi
-  echo "RPC_URL: $RPC_URL"
 
   if [[ -n ${FORKING_BLOCK_NUMBER:-} ]]; then
     echo "FORKING_BLOCK_NUMBER: ${FORKING_BLOCK_NUMBER}"
