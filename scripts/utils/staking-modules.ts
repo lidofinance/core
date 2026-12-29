@@ -28,11 +28,11 @@ type ExternalDeployArtifact = Record<string, unknown> & {
 // ---- Artifact -> canonical substate mapping ----
 //
 // The external deploy artifacts are flat maps of PascalCase keys: a proxy `X` and its implementation
-// `XImpl`, plus singletons (`Verifier`, `CuratedVerifier`, `Ejector`, gates) and lists (`CuratedGates`). We
-// map them into canonical sub-keys that mirror the on-chain upgrade config / TOML params.
+// `XImpl`, plus singletons (`Verifier`, `Ejector`, gates) and lists (`CuratedGates`). We map them into
+// canonical sub-keys that mirror the on-chain upgrade config / TOML params.
 //
 // Verifier and CuratedVerifier are different contracts: CSM and CSM 0x02 deploy Verifier, CMv2 deploys
-// CuratedVerifier.
+// CuratedVerifier. All three artifacts store the address under `Verifier`.
 //
 type ContractMap =
   | { kind: "proxied"; proxyKey?: string; implKey?: string }
@@ -71,7 +71,7 @@ const CM_CONTRACTS: Record<string, ContractMap> = {
   metaRegistry: { kind: "proxied", proxyKey: "MetaRegistry", implKey: "MetaRegistryImpl" },
   gateFactory: { kind: "single", addressKey: "CuratedGateFactory" },
   depositAllocator: { kind: "single", addressKey: "CuratedDepositAllocator" },
-  curatedVerifier: { kind: "single", addressKey: "CuratedVerifier" },
+  curatedVerifier: { kind: "single", addressKey: "Verifier" },
   curatedGates: { kind: "list", listKey: "CuratedGates" },
 };
 
@@ -361,6 +361,8 @@ export async function deployStakingModules(state: DeploymentState): Promise<void
   );
   const capellaSlot = Number(await validatorExitDelayVerifier.CAPELLA_SLOT());
   const capellaEpoch = Math.floor(capellaSlot / slotsPerEpoch);
+  // bigint: GLOAS_SLOT is 2^64 - 1 while the fork is disabled, Number would lose precision
+  const gloasEpoch = (await validatorExitDelayVerifier.GLOAS_SLOT()) / BigInt(slotsPerEpoch);
   const hashConsensus = await loadContract<HashConsensus>(
     "HashConsensus",
     getAddress(Sk.hashConsensusForAccountingOracle, state),
@@ -392,6 +394,7 @@ export async function deployStakingModules(state: DeploymentState): Promise<void
       DEVNET_GENESIS_TIME: genesisTime.toString(),
       DEVNET_CAPELLA_EPOCH: capellaEpoch.toString(),
       DEVNET_ELECTRA_EPOCH: capellaEpoch.toString(),
+      DEVNET_GLOAS_EPOCH: gloasEpoch.toString(),
       CSM_EPOCHS_PER_FRAME: epochsPerFrame.toString(),
       CSM_LOCATOR_ADDRESS: state[Sk.lidoLocator].proxy.address,
       CSM_ARAGON_AGENT_ADDRESS: state[Sk.appAgent].proxy.address,

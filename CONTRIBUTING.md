@@ -374,7 +374,7 @@ will be automatically executed.
 > Install `just` on the host and start an empty node with `MODE=scratch yarn hardhat node --trace`.
 > Use `--fulltrace` to include storage operations. For a Docker node without tracing, use `yarn test:node:docker:scratch`.
 > In the test terminal, run `export NETWORK=local RPC_URL=http://127.0.0.1:8545`.
-> Ensure that `DEPLOYER`, `GENESIS_TIME`, `GAS_PRIORITY_FEE`, and `GAS_MAX_FEE` are set in the `.env` file.
+> Ensure that `DEPLOYER` and `GENESIS_TIME` are set in the `.env` file.
 
 For more details, refer to the [Scratch Deploy](./docs/scratch-deploy.md) documentation.
 

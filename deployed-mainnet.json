@@ -286,22 +286,20 @@
     },
     "implementation": {
       "contract": "contracts/0.8.25/consolidation/ConsolidationBus.sol",
-      "address": "0xFfDe8Acab9D7037f29198Ad03ad6d05bac8B0a2E",
-      "constructorArgs": ["0x17be979344f2c2cC806229a532D92f8742C10462"]
+      "address": "0xC614398F65F5e6cB6f2751DEf9070Fc3fda2227F",
+      "constructorArgs": ["0xD6f4F8877d5166f8E41213D9Bc4fA9de45e3c5ba"]
     }
   },
   "consolidationGateway": {
     "contract": "contracts/0.8.25/consolidation/ConsolidationGateway.sol",
-    "address": "0x17be979344f2c2cC806229a532D92f8742C10462",
+    "address": "0xD6f4F8877d5166f8E41213D9Bc4fA9de45e3c5ba",
     "constructorArgs": [
-      "0x57Cc953D3d27E7E8bAd04566bfd4Cd416c3B0855",
+      "0xCa034DE191C5Ab04aa828C77C66271d8D0363056",
       "0xC1d0b3DE6792Bf6b4b37EccdcC24e45978Cfd2Eb",
       2900,
       1,
       30,
-      "0x0000000000000000000000000000000000000000000000000096000000000028",
-      "0x0000000000000000000000000000000000000000000000000096000000000028",
-      0
+      "16179200"
     ]
   },
   "consolidationMigrator": {
@@ -641,7 +639,7 @@
     },
     "implementation": {
       "contract": "contracts/0.8.9/LidoLocator.sol",
-      "address": "0x60E09F1791F1168d0450E4F100616B4a3F95119C",
+      "address": "0x9bDF9DaDcB30F603a7AAbc9Da94B00E1274c69D1",
       "constructorArgs": [
         {
           "accountingOracle": "0x852deD011285fe67063a08005c71a85690503Cee",
@@ -657,9 +655,9 @@
           "withdrawalQueue": "0x889edC2eDab5f40e902b864aD4d7AdE8E412F9B1",
           "withdrawalVault": "0xB9D7934878B5FB9610B3fE8A5e441e8fad7E293f",
           "oracleDaemonConfig": "0xbf05A929c3D7885a6aeAd833a992dA6E5ac23b09",
-          "validatorExitDelayVerifier": "0xbDb567672c867DB533119C2dcD4FB9d8b44EC82f",
+          "validatorExitDelayVerifier": "0xAd928b8753B35357907C092f21d27aCC0709045E",
           "triggerableWithdrawalsGateway": "0xDC00116a0D3E064427dA2600449cfD2566B3037B",
-          "consolidationGateway": "0x17be979344f2c2cC806229a532D92f8742C10462",
+          "consolidationGateway": "0xD6f4F8877d5166f8E41213D9Bc4fA9de45e3c5ba",
           "accounting": "0x23ED611be0e1a820978875C0122F92260804cdDf",
           "predepositGuarantee": "0xF4bF42c6D6A0E38825785048124DBAD6c9eaaac3",
           "wstETH": "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0",
@@ -782,19 +780,14 @@
     },
     "implementation": {
       "contract": "contracts/0.8.25/vaults/predeposit_guarantee/PredepositGuarantee.sol",
-      "address": "0xE78717192C45736DF0E4be55c0219Ee7f9aDdd0D",
-      "constructorArgs": [
-        "0x00000000",
-        "0x0000000000000000000000000000000000000000000000000096000000000028",
-        "0x0000000000000000000000000000000000000000000000000096000000000028",
-        0
-      ]
+      "address": "0x8F35bE9658D4c1cfa3DcA3FE5A1A4531E82d2bb7",
+      "constructorArgs": ["0x00000000", "16179200"]
     }
   },
   "resealManager": {
     "address": "0x7914b5a1539b97Bd0bbd155757F25FD79A522d24"
   },
-  "scratchDeployGasUsed": "130226317",
+  "scratchDeployGasUsed": "144095795",
   "sm:CM": {
     "proxy": {
       "address": "0xDa5F930cE326EB5205085D66c72A4E79d60cB8C1",
@@ -887,14 +880,8 @@
     },
     "implementation": {
       "contract": "contracts/0.8.25/TopUpGateway.sol",
-      "address": "0xb08dBc68C521cD7A4318dc4C807a42bEB20f1106",
-      "constructorArgs": [
-        "0xC1d0b3DE6792Bf6b4b37EccdcC24e45978Cfd2Eb",
-        "0x0000000000000000000000000000000000000000000000000096000000000028",
-        "0x0000000000000000000000000000000000000000000000000096000000000028",
-        0,
-        32
-      ]
+      "address": "0xD306d1139ADd7f695C78472b9a6cefd9C09E6840",
+      "constructorArgs": ["0xC1d0b3DE6792Bf6b4b37EccdcC24e45978Cfd2Eb", "16179200", 32, 12, 1606824023]
     }
   },
   "triggerableWithdrawalsGateway": {
@@ -1186,19 +1173,11 @@
   },
   "validatorExitDelayVerifier": {
     "contract": "contracts/0.8.25/ValidatorExitDelayVerifier.sol",
-    "address": "0xbDb567672c867DB533119C2dcD4FB9d8b44EC82f",
+    "address": "0xAd928b8753B35357907C092f21d27aCC0709045E",
     "constructorArgs": [
       "0xC1d0b3DE6792Bf6b4b37EccdcC24e45978Cfd2Eb",
-      {
-        "gIFirstValidatorPrev": "0x0000000000000000000000000000000000000000000000000096000000000028",
-        "gIFirstValidatorCurr": "0x0000000000000000000000000000000000000000000000000096000000000028",
-        "gIFirstHistoricalSummaryPrev": "0x000000000000000000000000000000000000000000000000000000b600000018",
-        "gIFirstHistoricalSummaryCurr": "0x000000000000000000000000000000000000000000000000000000b600000018",
-        "gIFirstBlockRootInSummaryPrev": "0x000000000000000000000000000000000000000000000000000000000040000d",
-        "gIFirstBlockRootInSummaryCurr": "0x000000000000000000000000000000000000000000000000000000000040000d"
-      },
       11649024,
-      11649024,
+      "16179200",
       6209536,
       8192,
       32,
@@ -1342,12 +1321,12 @@
     },
     "implementation": {
       "contract": "contracts/0.8.9/WithdrawalVault.sol",
-      "address": "0xfB4521BD151BFB45DB6045D2d07e58e0f597e340",
+      "address": "0xe5Ed3396671d895EE4885F221d86d58b4Bedb10E",
       "constructorArgs": [
         "0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84",
         "0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c",
         "0xDC00116a0D3E064427dA2600449cfD2566B3037B",
-        "0x17be979344f2c2cC806229a532D92f8742C10462",
+        "0xD6f4F8877d5166f8E41213D9Bc4fA9de45e3c5ba",
         "0x00000961Ef480Eb55e80D19ad83579A64c007002",
         "0x0000BBdDc7CE488642fb579F8B00f3a590007251"
       ]
