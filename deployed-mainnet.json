@@ -768,6 +768,50 @@
     "address": "0x62e0D92cf7B8752b5292B9BCbbacE4cFa1633428",
     "constructorArgs": ["0x5FbE8cEf9CCc56ad245736D3C5bAf82ad54Ca789", "0x"]
   },
+  "pqConsolidationAdapter": {
+    "contract": "contracts/0.8.25/pq/PQConsolidationAdapter.sol",
+    "address": "0x9440c96AB3336E1eFff876E91a875065501C2F40",
+    "constructorArgs": [
+      "0xA996362dDe633615F8CFd0EAe6a0a959087F62ab",
+      "0x27e10d20847755C5e36f3f61bA49eb60614091E1",
+      "0xDa5F930cE326EB5205085D66c72A4E79d60cB8C1"
+    ]
+  },
+  "pqRegistrationAdapterCM": {
+    "contract": "contracts/0.8.25/pq/PQRegistrationAdapter.sol",
+    "address": "0xdDECFD30E40D44Eceb2F12049a0d9B724B541F0A",
+    "constructorArgs": [
+      "0xA996362dDe633615F8CFd0EAe6a0a959087F62ab",
+      "0x27e10d20847755C5e36f3f61bA49eb60614091E1",
+      "0xDa5F930cE326EB5205085D66c72A4E79d60cB8C1",
+      8192
+    ]
+  },
+  "pqRegistrationAdapterCSM": {
+    "contract": "contracts/0.8.25/pq/PQRegistrationAdapter.sol",
+    "address": "0xa1694871bD8A3CbA418f49BB87E3036612d25790",
+    "constructorArgs": [
+      "0xA996362dDe633615F8CFd0EAe6a0a959087F62ab",
+      "0x27e10d20847755C5e36f3f61bA49eb60614091E1",
+      "0xdA7dE2ECdDfccC6c3AF10108Db212ACBBf9EA83F",
+      32
+    ]
+  },
+  "pqRegistrationAdapterCSM0x02": {
+    "contract": "contracts/0.8.25/pq/PQRegistrationAdapter.sol",
+    "address": "0x9487e67f33F72B153A8b0093D85C0B34b04d4804",
+    "constructorArgs": [
+      "0xA996362dDe633615F8CFd0EAe6a0a959087F62ab",
+      "0x27e10d20847755C5e36f3f61bA49eb60614091E1",
+      "0x792Cd25e4aE3578375031FB55e048E163A804F7B",
+      2048
+    ]
+  },
+  "pqRequestGateway": {
+    "contract": "contracts/0.8.25/pq/PQRequestGateway.sol",
+    "address": "0x27e10d20847755C5e36f3f61bA49eb60614091E1",
+    "constructorArgs": ["0xA996362dDe633615F8CFd0EAe6a0a959087F62ab", "0xC1d0b3DE6792Bf6b4b37EccdcC24e45978Cfd2Eb"]
+  },
   "predepositGuarantee": {
     "proxy": {
       "contract": "contracts/0.8.9/proxy/OssifiableProxy.sol",
@@ -787,7 +831,7 @@
   "resealManager": {
     "address": "0x7914b5a1539b97Bd0bbd155757F25FD79A522d24"
   },
-  "scratchDeployGasUsed": "144095795",
+  "scratchDeployGasUsed": "154776165",
   "sm:CM": {
     "proxy": {
       "address": "0xDa5F930cE326EB5205085D66c72A4E79d60cB8C1",
@@ -1328,12 +1372,14 @@
     },
     "implementation": {
       "contract": "contracts/0.8.9/WithdrawalVault.sol",
-      "address": "0xe5Ed3396671d895EE4885F221d86d58b4Bedb10E",
+      "address": "0x0FdaA49fa1EE9718B37f0573BA37c90B0b2bEE2f",
       "constructorArgs": [
         "0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84",
         "0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c",
         "0xDC00116a0D3E064427dA2600449cfD2566B3037B",
         "0xD6f4F8877d5166f8E41213D9Bc4fA9de45e3c5ba",
+        "0x27e10d20847755C5e36f3f61bA49eb60614091E1",
+        "0x2570e0b22AD904501dfB0d49575991ACB801dD91",
         "0x00000961Ef480Eb55e80D19ad83579A64c007002",
         "0x0000BBdDc7CE488642fb579F8B00f3a590007251"
       ]
