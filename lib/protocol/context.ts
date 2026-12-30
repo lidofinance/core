@@ -2,7 +2,16 @@ import { ContractTransactionReceipt, Interface } from "ethers";
 import hre from "hardhat";
 import { getMode } from "hardhat.helpers";
 
-import { deployScratchProtocol, deployUpgrade, ether, findEventsWithInterfaces, impersonate, log, toBool } from "lib";
+import {
+  deployScratchProtocol,
+  deployUpgrade,
+  ether,
+  findEventsWithInterfaces,
+  impersonate,
+  log,
+  toBool,
+  TOTAL_BASIS_POINTS,
+} from "lib";
 
 import { discover } from "./discover";
 import { unpauseCSM } from "./helpers";
@@ -24,7 +33,7 @@ export const withCMv2 = () => {
 };
 
 export const ensureVaultsShareLimit = async (ctx: ProtocolContext) => {
-  const { operatorGrid } = ctx.contracts;
+  const { operatorGrid, vaultHub, lido } = ctx.contracts;
   if (!operatorGrid) return;
 
   const agent = await ctx.getSigner("agent");
@@ -40,7 +49,15 @@ export const ensureVaultsShareLimit = async (ctx: ProtocolContext) => {
 
   const defaultTierParams = await operatorGrid.tier(defaultTierId);
 
-  if (defaultTierParams.shareLimit === 0n || defaultTierParams.reserveRatioBP !== 50_00n) {
+  // VaultHub rejects a connection with a share limit above this one
+  const maxShareLimit =
+    ((await lido.getTotalShares()) * (await vaultHub.MAX_RELATIVE_SHARE_LIMIT_BP())) / TOTAL_BASIS_POINTS;
+
+  if (
+    defaultTierParams.shareLimit === 0n ||
+    defaultTierParams.shareLimit > maxShareLimit ||
+    defaultTierParams.reserveRatioBP !== 50_00n
+  ) {
     await operatorGrid.connect(agent).alterTiers(
       [defaultTierId],
       [
