@@ -4,16 +4,12 @@ import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
-import { ICircuitBreaker } from "typechain-types";
-
 import {
   certainAddress,
   EIP8483_ADDRESS,
   ensureEIP8483PQRegistrationRequestContractPresent,
   ether,
-  getAddress,
   impersonate,
-  loadContract,
   readNetworkState,
   signPQRegistration,
   Sk,
@@ -178,14 +174,9 @@ export const getCommittee = async (ctx: ProtocolContext): Promise<string> => {
   return members[0];
 };
 
-// The CircuitBreaker committee of the gateway is the pauser that CircuitBreaker holds for it
-export const getCircuitBreakerCommittee = async (ctx: ProtocolContext): Promise<string> => {
-  const circuitBreaker = await loadContract<ICircuitBreaker>(
-    "ICircuitBreaker",
-    getAddress(Sk.circuitBreaker, readNetworkState()),
-  );
-  return circuitBreaker.getPauser(ctx.contracts.pqRequestGateway!.address);
-};
+// Scratch deployments have no CircuitBreaker committee, the Agent stands in for it
+export const getCircuitBreakerCommittee = async (ctx: ProtocolContext): Promise<string> =>
+  ctx.isScratch ? (await ctx.getSigner("agent")).address : readNetworkState()[Sk.gateSeal].sealingCommittee;
 
 // The setter sets the address of the registration contract after the upgrade vote, so a fork can have none yet
 export const ensurePQRegistrationRequest = async (ctx: ProtocolContext) => {

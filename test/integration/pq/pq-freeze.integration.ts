@@ -4,18 +4,9 @@ import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 
-import { ICircuitBreaker, PQConsolidationAdapter, PQRegistrationAdapter, PQRequestGateway } from "typechain-types";
+import { PQConsolidationAdapter, PQRegistrationAdapter, PQRequestGateway } from "typechain-types";
 
-import {
-  advanceChainTime,
-  ether,
-  getAddress,
-  impersonate,
-  loadContract,
-  readNetworkState,
-  readPQRegistrationRequests,
-  Sk,
-} from "lib";
+import { advanceChainTime, ether, impersonate, readPQRegistrationRequests } from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import { cmv2EnsureDepositedOperatorKeys, CMv2OperatorKeys } from "lib/protocol/helpers";
 import { LoadedContract } from "lib/protocol/types";
@@ -126,8 +117,7 @@ describe("Integration: PQ registration freeze", () => {
     await expect(register()).to.be.revertedWithCustomError(gateway, "ResumedExpected");
     await expect(consolidate()).to.be.revertedWithCustomError(gateway, "ResumedExpected");
 
-    const agent = await ctx.getSigner("agent");
-    await gateway.connect(agent).resume();
+    await gateway.connect(committee).resume();
 
     await register();
     await consolidate();
@@ -149,16 +139,13 @@ describe("Integration: PQ registration freeze", () => {
     expect(await queuedPQData()).to.deep.equal([registration.pqData, consolidationPQData()]);
   });
 
-  it("lets the registered pauser pause each PQ contract through CircuitBreaker", async () => {
-    const state = readNetworkState();
-    const circuitBreaker = await loadContract<ICircuitBreaker>("ICircuitBreaker", getAddress(Sk.circuitBreaker, state));
-    const pauserAddress = ctx.isScratch ? (await ctx.getSigner("agent")).address : state[Sk.gateSeal].sealingCommittee;
-    const pauser = await impersonate(pauserAddress, ether("100"));
-
+  it("lets the committee pause and resume each PQ contract", async () => {
     for (const contract of [gateway, ...adapters, pqConsolidationAdapter]) {
-      expect(await circuitBreaker.getPauser(contract.address), contract.address).to.equal(pauserAddress);
-      await circuitBreaker.connect(pauser).pause(contract.address);
+      await contract.connect(committee).pauseFor(PAUSE_DURATION);
       expect(await contract.isPaused(), contract.address).to.be.true;
+
+      await contract.connect(committee).resume();
+      expect(await contract.isPaused(), contract.address).to.be.false;
     }
   });
 
@@ -168,8 +155,7 @@ describe("Integration: PQ registration freeze", () => {
     await pause([gateway]);
     await expect(gateway.connect(circuitBreakerCommittee).shutdown()).to.emit(gateway, "Shutdown");
 
-    const agent = await ctx.getSigner("agent");
-    await gateway.connect(agent).resume();
+    await gateway.connect(committee).resume();
     expect(await gateway.isPaused()).to.be.false;
 
     await expect(register()).to.be.revertedWithCustomError(gateway, "GatewayShutdown");

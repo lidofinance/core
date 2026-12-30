@@ -4,6 +4,7 @@ export {
   ensureStakeLimit,
   seedProtocolPendingBaseline,
   getStakingModuleBalances,
+  unpauseCSM,
   unpauseStaking,
 } from "./staking";
 
