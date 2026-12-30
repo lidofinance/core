@@ -32,9 +32,12 @@ describe("Integration: PQ registration deployment", () => {
 
     expect(await withdrawalVault.LIDO()).to.equal(lido.address);
     expect(await withdrawalVault.TREASURY()).to.equal(await locator.treasury());
-    // Not the locator: it keeps the gateway that version 5 of the vault replaces
+    // The state file has the new gateway from its deployment on, and the locator keeps the previous one
+    const isGatewayReplaced = (await withdrawalVault.getContractVersion()) >= 5n;
     expect(await withdrawalVault.TRIGGERABLE_WITHDRAWALS_GATEWAY()).to.equal(
-      getAddress(Sk.triggerableWithdrawalsGateway, state),
+      isGatewayReplaced
+        ? getAddress(Sk.triggerableWithdrawalsGateway, state)
+        : await locator.triggerableWithdrawalsGateway(),
     );
     expect(await withdrawalVault.CONSOLIDATION_GATEWAY()).to.equal(await locator.consolidationGateway());
     expect(await withdrawalVault.WITHDRAWAL_REQUEST()).to.equal(EIP7002_ADDRESS);

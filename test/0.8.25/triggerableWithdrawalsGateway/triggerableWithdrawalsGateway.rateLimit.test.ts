@@ -404,6 +404,20 @@ describe("TriggerableWithdrawalsGateway.sol: consumer limits", () => {
       expect(await currentFwrLimit()).to.equal(5n * FWR.limitPerFrame);
     });
 
+    it("does not restart the current frame when quota is consumed inside it", async () => {
+      await advanceChainTime((3n * FRAME) / 2n);
+      await consumePwr(PWR.limitPerFrame);
+      await consumeFwr(FWR.limitPerFrame);
+      expect(await currentPwrLimit()).to.equal(0);
+      expect(await currentFwrLimit()).to.equal(0);
+
+      // The second frame ends here, although the requests above came less than one frame ago
+      await advanceChainTime(FRAME / 2n);
+
+      expect(await currentPwrLimit()).to.equal(PWR.limitPerFrame);
+      expect(await currentFwrLimit()).to.equal(FWR.limitPerFrame);
+    });
+
     it("caps the restored limits by the max limits", async () => {
       await advanceChainTime((FWR.maxLimit / FWR.limitPerFrame + PWR.maxLimit / PWR.limitPerFrame) * FRAME);
 

@@ -1,13 +1,23 @@
 import { expect } from "chai";
 import { concat, randomBytes, ZeroAddress } from "ethers";
 import { ethers } from "hardhat";
+import { readUpgradeParameters } from "scripts/utils/upgrade";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import { setBalance } from "@nomicfoundation/hardhat-network-helpers";
 
 import { ICircuitBreaker, TriggerableWithdrawalsGateway, WithdrawalVault } from "typechain-types";
 
-import { ether, getAddress, impersonate, loadContract, readNetworkState, readWithdrawalRequests, Sk } from "lib";
+import {
+  ether,
+  getAddress,
+  impersonate,
+  loadContract,
+  readNetworkState,
+  readWithdrawalRequests,
+  Sk,
+  toBool,
+} from "lib";
 import { getProtocolContext, ProtocolContext } from "lib/protocol";
 import { report } from "lib/protocol/helpers";
 
@@ -72,20 +82,39 @@ describe("Integration: TriggerableWithdrawalsGateway of the Curated Module Commi
 
   afterEach(async () => await Snapshot.restore(testSnapshot));
 
-  it("is governed by the Agent and has limits only for the committee", async () => {
-    const agent = await ctx.getSigner("agent");
-    expect(await gateway.getRoleMembers(await gateway.DEFAULT_ADMIN_ROLE())).to.deep.equal([agent.address]);
-    expect(await gateway.getRoleMembers(await gateway.TW_EXIT_LIMIT_MANAGER_ROLE())).to.deep.equal([agent.address]);
-    expect(await gateway.hasRole(await gateway.PAUSE_ROLE(), circuitBreaker)).to.be.true;
+  it("gives every role to exactly its holders", async () => {
+    const agent = (await ctx.getSigner("agent")).address;
+    // Scratch deployments have no ResealManager
+    const resealManagers = ctx.isScratch ? [] : [getAddress(Sk.resealManager, readNetworkState())];
+    const expectHolders = async (role: string, holders: string[]) =>
+      expect([...(await gateway.getRoleMembers(role))], role).to.have.members(holders);
 
+    await expectHolders(await gateway.DEFAULT_ADMIN_ROLE(), [agent]);
+    await expectHolders(await gateway.TW_EXIT_LIMIT_MANAGER_ROLE(), [agent]);
+    await expectHolders(await gateway.PAUSE_ROLE(), [await circuitBreaker.getAddress(), ...resealManagers]);
+    await expectHolders(await gateway.RESUME_ROLE(), resealManagers);
+  });
+
+  it("has the configured limits for the committee and none for the previous callers", async function () {
     const { pwrLimit, fwrLimit } = await gateway.getConsumerLimitsFullInfo(committee);
-    expect(pwrLimit.maxLimit).to.be.gt(0n);
-    expect(fwrLimit.maxLimit).to.be.gt(0n);
-
-    // The previous callers have none
     const vebLimits = await gateway.getConsumerLimitsFullInfo(ctx.contracts.validatorsExitBusOracle);
     expect(vebLimits.pwrLimit.maxLimit).to.equal(0n);
     expect(vebLimits.fwrLimit.maxLimit).to.equal(0n);
+
+    // On a plain fork the DAO can have changed them since the deployment
+    if (!ctx.isScratch && !toBool(process.env.UPGRADE)) return;
+
+    const { committeeLimits } = ctx.isScratch
+      ? readNetworkState()[Sk.triggerableWithdrawalsGateway].deployParameters
+      : readUpgradeParameters().triggerableWithdrawalsGateway;
+    for (const [actual, expected] of [
+      [pwrLimit, committeeLimits.pwr],
+      [fwrLimit, committeeLimits.fwr],
+    ]) {
+      expect(actual.maxLimit).to.equal(expected.maxLimit);
+      expect(actual.limitPerFrame).to.equal(expected.limitPerFrame);
+      expect(actual.frameDurationInSec).to.equal(expected.frameDurationInSec);
+    }
   });
 
   it("sends full and partial withdrawals of the committee to the EIP-7002 contract", async () => {
@@ -160,9 +189,10 @@ describe("Integration: TriggerableWithdrawalsGateway of the Curated Module Commi
 
   it("stops when the CircuitBreaker pauses it", async () => {
     const agent = await ctx.getSigner("agent");
-    // Scratch deployments register no pauser. On forks the Agent renews its heartbeat
+    // Scratch deployments register no pauser. On forks the upgrade does, and the Agent renews its heartbeat
     const registered = await circuitBreaker.getPauser(gateway);
-    const pauser = await impersonate(registered === ZeroAddress ? agent.address : registered, ether("1"));
+    if (!ctx.isScratch) expect(registered).to.equal(readNetworkState()[Sk.gateSeal].sealingCommittee);
+    const pauser = await impersonate(ctx.isScratch ? agent.address : registered, ether("1"));
     await circuitBreaker.connect(agent).registerPauser(gateway, pauser);
 
     await expect(circuitBreaker.connect(pauser).pause(gateway)).to.emit(gateway, "Paused");
