@@ -7,6 +7,7 @@ import {
   StakingRouter,
   TopUpGateway,
   TriggerableWithdrawalsGateway,
+  WithdrawalVault,
 } from "typechain-types";
 
 import { MAX_TOP_UP_PER_BLOCK_GWEI } from "lib";
@@ -20,6 +21,7 @@ import {
 } from "lib/deploy";
 import { EIP7002_ADDRESS } from "lib/eips/eip7002";
 import { EIP7251_ADDRESS } from "lib/eips/eip7251";
+import { EIP8483_ADDRESS } from "lib/eips/eip8483";
 import { log } from "lib/log";
 import { readNetworkState, Sk, updateObjectInState } from "lib/state-file";
 import { en0x } from "lib/string";
@@ -515,16 +517,32 @@ export async function main() {
   // Deploy WithdrawalVault
   //
 
+  const pqRequestGateway = await deployWithoutProxy(Sk.pqRequestGateway, "PQRequestGateway", deployer, [
+    admin,
+    locator.address,
+  ]);
+
   const withdrawalVaultImpl = await deployImplementation(Sk.withdrawalVault, "WithdrawalVault", deployer, [
     lidoAddress,
     treasuryAddress,
     triggerableWithdrawalsGateway.address,
     consolidationGateway.address,
+    pqRequestGateway.address,
+    deployer,
     EIP7002_ADDRESS,
     EIP7251_ADDRESS,
   ]);
 
-  await makeTx(withdrawalsManagerProxy, "proxy_upgradeTo", [withdrawalVaultImpl.address, "0x"], { from: deployer });
+  await makeTx(
+    withdrawalsManagerProxy,
+    "proxy_upgradeTo",
+    [withdrawalVaultImpl.address, await encodeFunctionCall("WithdrawalVault", "initialize", [])],
+    { from: deployer },
+  );
+
+  // The deployer is the setter: a scratch deployment has no committee that sets the address later
+  const withdrawalVault = await loadContract<WithdrawalVault>("WithdrawalVault", withdrawalsManagerProxy.address);
+  await makeTx(withdrawalVault, "setPQRegistrationRequest", [EIP8483_ADDRESS], { from: deployer });
 
   //
   // Deploy Burner

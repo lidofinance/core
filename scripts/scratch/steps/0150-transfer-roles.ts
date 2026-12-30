@@ -33,6 +33,14 @@ export async function main() {
     { name: "PredepositGuarantee", address: state[Sk.predepositGuarantee].proxy.address },
     { name: "OperatorGrid", address: state[Sk.operatorGrid].proxy.address },
     { name: "LazyOracle", address: state[Sk.lazyOracle].proxy.address },
+    { name: "PQRequestGateway", address: state[Sk.pqRequestGateway].address },
+    // Adapters exist only for the plugged modules
+    ...[
+      { name: "PQRegistrationAdapter", address: state[Sk.pqRegistrationAdapterCSM]?.address },
+      { name: "PQRegistrationAdapter", address: state[Sk.pqRegistrationAdapterCSM0x02]?.address },
+      { name: "PQRegistrationAdapter", address: state[Sk.pqRegistrationAdapterCM]?.address },
+      { name: "PQConsolidationAdapter", address: state[Sk.pqConsolidationAdapter]?.address },
+    ].filter(({ address }) => address),
   ];
 
   for (const contract of ozAdminTransfers) {

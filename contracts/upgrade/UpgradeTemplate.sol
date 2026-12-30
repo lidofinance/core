@@ -139,9 +139,9 @@ contract UpgradeTemplate is IUpgradeTemplate {
             agent
         );
 
-        // These two are redeployed only because they hold the gateway in an immutable, so that
-        // immutable is the one thing worth checking. It lives in the implementation bytecode and
-        // reads straight off the implementation address, before any proxy is touched.
+        // These two hold the gateway in an immutable, and it has to be the new one. It lives in the
+        // implementation bytecode and reads straight off the implementation address, before any
+        // proxy is touched.
         _assertAddress(
             "new-bus-impl-gateway",
             IConsolidationBus(config.NEW_CONSOLIDATION_BUS_IMPL()).getConsolidationGateway(),
@@ -152,6 +152,7 @@ contract UpgradeTemplate is IUpgradeTemplate {
             IWithdrawalVault(config.NEW_WITHDRAWAL_VAULT_IMPL()).CONSOLIDATION_GATEWAY(),
             newGatewayAddr
         );
+        _assertPQImmutables(config, config.NEW_WITHDRAWAL_VAULT_IMPL());
 
         // Every new artifact must carry the same fork switch, otherwise the protocol would
         // straddle the fork with half of the proofs on the pre-Gloas layout.
@@ -275,7 +276,7 @@ contract UpgradeTemplate is IUpgradeTemplate {
         _assertAddress("consolidation-bus-implementation", IOssifiableProxy(consolidationBus).proxy__getImplementation(), config.NEW_CONSOLIDATION_BUS_IMPL());
         _assertAddress("withdrawal-vault-implementation", IWithdrawalsManagerProxy(config.WITHDRAWAL_VAULT()).implementation(), config.NEW_WITHDRAWAL_VAULT_IMPL());
 
-        // Same immutable as the pre-check, now observed through the live proxies.
+        // Same immutables as the pre-check, now observed through the live proxies.
         _assertAddress(
             "bus-gateway",
             IConsolidationBus(consolidationBus).getConsolidationGateway(),
@@ -286,6 +287,8 @@ contract UpgradeTemplate is IUpgradeTemplate {
             IWithdrawalVault(config.WITHDRAWAL_VAULT()).CONSOLIDATION_GATEWAY(),
             newGatewayAddr
         );
+        _assertPQImmutables(config, config.WITHDRAWAL_VAULT());
+        _assertUint("withdrawal-vault-version", IWithdrawalVault(config.WITHDRAWAL_VAULT()).getContractVersion(), 4);
 
         IAccessControlEnumerable stakingRouter = IAccessControlEnumerable(stakingRouterAddr);
         _assertUint("report-role-members", stakingRouter.getRoleMemberCount(REPORT_VALIDATOR_EXITING_STATUS_ROLE), 1);
@@ -326,6 +329,17 @@ contract UpgradeTemplate is IUpgradeTemplate {
     }
 
     /// @dev Addresses the vote must leave untouched; checked identically before and after.
+    function _assertPQImmutables(UpgradeConfig config, address withdrawalVault) private view {
+        _assertAddress(
+            "wv-pq-request-gateway", IWithdrawalVault(withdrawalVault).PQ_REQUEST_GATEWAY(), config.PQ_REQUEST_GATEWAY()
+        );
+        _assertAddress(
+            "wv-pq-registration-setter",
+            IWithdrawalVault(withdrawalVault).PQ_REGISTRATION_REQUEST_SETTER(),
+            config.PQ_REGISTRATION_REQUEST_SETTER()
+        );
+    }
+
     function _assertUnchangedLocatorMembers(UpgradeConfig config, ILidoLocator locator) private view {
         _assertAddress("locator-staking-router", locator.stakingRouter(), config.STAKING_ROUTER());
         _assertAddress("locator-pdg", locator.predepositGuarantee(), config.PREDEPOSIT_GUARANTEE());

@@ -36,6 +36,8 @@ contract UpgradeConfig {
     address public immutable NEW_CONSOLIDATION_BUS_IMPL;
     address public immutable WITHDRAWAL_VAULT;
     address public immutable NEW_WITHDRAWAL_VAULT_IMPL;
+    address public immutable PQ_REQUEST_GATEWAY;
+    address public immutable PQ_REGISTRATION_REQUEST_SETTER;
 
     address public immutable OLD_VALIDATOR_EXIT_DELAY_VERIFIER;
     address public immutable NEW_VALIDATOR_EXIT_DELAY_VERIFIER;
@@ -68,6 +70,8 @@ contract UpgradeConfig {
         NEW_CONSOLIDATION_BUS_IMPL = _nonZero(params.newConsolidationBusImpl, "newConsolidationBusImpl");
         WITHDRAWAL_VAULT = _nonZero(params.withdrawalVault, "withdrawalVault");
         NEW_WITHDRAWAL_VAULT_IMPL = _nonZero(params.newWithdrawalVaultImpl, "newWithdrawalVaultImpl");
+        PQ_REQUEST_GATEWAY = _nonZero(params.pqRequestGateway, "pqRequestGateway");
+        PQ_REGISTRATION_REQUEST_SETTER = _nonZero(params.pqRegistrationRequestSetter, "pqRegistrationRequestSetter");
 
         OLD_VALIDATOR_EXIT_DELAY_VERIFIER =
             _nonZero(params.oldValidatorExitDelayVerifier, "oldValidatorExitDelayVerifier");

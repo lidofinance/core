@@ -71,7 +71,7 @@ A detailed overview of the deployment script's process:
 - Deploy non-Aragon Lido contracts: `OracleDaemonConfig`, `LidoLocator`, `OracleReportSanityChecker`, `EIP712StETH`,
   `WstETH`, `WithdrawalQueueERC721`, `WithdrawalVault`, `LidoExecutionLayerRewardsVault`, `StakingRouter`,
   `DepositSecurityModule`, `AccountingOracle`, `HashConsensus` for AccountingOracle, `ValidatorsExitBusOracle`,
-  `HashConsensus` for ValidatorsExitBusOracle, `Burner`
+  `HashConsensus` for ValidatorsExitBusOracle, `Burner`, `PQRequestGateway`
 - Finalize Lido DAO deployment: issue unvested LDO tokens, set Aragon permissions, register Lido DAO name in Aragon ID
   (via `LidoTemplate`)
 - Initialize non-Aragon Lido contracts
@@ -81,10 +81,13 @@ A detailed overview of the deployment script's process:
   - Skipped on the in-memory Hardhat network and with `SKIP_STAKING_MODULES=true`, see
     [Deployment Without CSM and CMv2](#deployment-without-csm-and-cmv2)
 - Plug staking modules: NodeOperatorsRegistry as Curated, SimpleDVT, and CSM/CMv2 if they were deployed
+- Deploy `PQRegistrationAdapter` for each plugged CSM/CMv2 module and `PQConsolidationAdapter` if CMv2 was deployed
+  (step `0145-deploy-pq-adapters`)
 - Transfer all admin roles from deployer to `Agent`
   - OpenZeppelin admin roles: `Burner`, `HashConsensus` for `AccountingOracle`, `HashConsensus` for
     `ValidatorsExitBusOracle`,
-    `StakingRouter`, `AccountingOracle`, `ValidatorsExitBusOracle`, `WithdrawalQueueERC721`, `OracleDaemonConfig`
+    `StakingRouter`, `AccountingOracle`, `ValidatorsExitBusOracle`, `WithdrawalQueueERC721`, `OracleDaemonConfig`,
+    `PQRequestGateway`, `PQRegistrationAdapter`, `PQConsolidationAdapter`
   - OssifiableProxy admin roles: `LidoLocator`, `StakingRouter`, `AccountingOracle`, `ValidatorsExitBusOracle`,
     `WithdrawalQueueERC721`
   - `DepositSecurityModule` owner

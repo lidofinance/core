@@ -29,6 +29,8 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
     address public immutable TREASURY;
     address public immutable TRIGGERABLE_WITHDRAWALS_GATEWAY;
     address public immutable CONSOLIDATION_GATEWAY;
+    address public immutable PQ_REQUEST_GATEWAY;
+    address public immutable PQ_REGISTRATION_REQUEST_SETTER;
 
     // Events
     /**
@@ -47,6 +49,8 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
     error NotLido();
     error NotTriggerableWithdrawalsGateway();
     error NotConsolidationGateway();
+    error NotPQRequestGateway();
+    error NotPQRegistrationRequestSetter();
     error NotEnoughEther(uint256 requested, uint256 balance);
     error ZeroAmount();
 
@@ -55,6 +59,8 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
      * @param _treasury the Lido treasury address (see ERC20/ERC721-recovery interfaces)
      * @param _triggerableWithdrawalsGateway the TriggerableWithdrawalsGateway address, the only caller allowed to submit EIP-7002 withdrawal requests
      * @param _consolidationGateway the ConsolidationGateway address, the only caller allowed to submit EIP-7251 consolidation requests
+     * @param _pqRequestGateway the PQRequestGateway address, the only caller allowed to submit EIP-8483 requests
+     * @param _pqRegistrationRequestSetter the only caller allowed to set the EIP-8483 validator registration request predeploy address
      * @param _withdrawalRequest the EIP-7002 withdrawal request predeploy address
      * @param _consolidationRequest the EIP-7251 consolidation request predeploy address
      */
@@ -63,6 +69,8 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
         address _treasury,
         address _triggerableWithdrawalsGateway,
         address _consolidationGateway,
+        address _pqRequestGateway,
+        address _pqRegistrationRequestSetter,
         address _withdrawalRequest,
         address _consolidationRequest
     ) WithdrawalVaultEIP7685(_withdrawalRequest, _consolidationRequest) {
@@ -70,11 +78,15 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
         _onlyNonZeroAddress(_treasury);
         _onlyNonZeroAddress(_triggerableWithdrawalsGateway);
         _onlyNonZeroAddress(_consolidationGateway);
+        _onlyNonZeroAddress(_pqRequestGateway);
+        _onlyNonZeroAddress(_pqRegistrationRequestSetter);
 
         LIDO = ILido(_lido);
         TREASURY = _treasury;
         TRIGGERABLE_WITHDRAWALS_GATEWAY = _triggerableWithdrawalsGateway;
         CONSOLIDATION_GATEWAY = _consolidationGateway;
+        PQ_REQUEST_GATEWAY = _pqRequestGateway;
+        PQ_REGISTRATION_REQUEST_SETTER = _pqRegistrationRequestSetter;
     }
 
     /// @dev Ensures the contract’s ETH balance is unchanged.
@@ -87,16 +99,16 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
     /// @notice Initializes the contract. Can be called only once.
     /// @dev Proxy initialization method.
     function initialize() external {
-        // Initializations for v0 --> v3
+        // Initializations for v0 --> v4
         _checkContractVersion(0);
-        _initializeContractVersionTo(3);
+        _initializeContractVersionTo(4);
     }
 
-    /// @notice Finalizes upgrade to v3 (from v2). Can be called only once.
-    function finalizeUpgrade_v3() external {
-        // Finalization for v2 --> v3
-        _checkContractVersion(2);
-        _updateContractVersion(3);
+    /// @notice Finalizes upgrade to v4 (from v3). Can be called only once.
+    function finalizeUpgrade_v4() external {
+        // Finalization for v3 --> v4
+        _checkContractVersion(3);
+        _updateContractVersion(4);
     }
 
     /**
@@ -207,6 +219,45 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
         _addConsolidationRequests(sourcePubkeys, targetPubkeys);
     }
 
+    /// @notice Sends PQ registration requests to the registration contract
+    /// @dev Can be called only by `PQ_REQUEST_GATEWAY`
+    /// @param blsPubkeys BLS public keys, 48 bytes each
+    /// @param pqData PQ material, 80 bytes for each BLS public key
+    /// @param sweepThresholds Sweep thresholds in ETH, one for each BLS public key
+    /// @param signatures Proofs of possession, 2264 bytes for each BLS public key
+    function addPQRegistrationRequests(
+        bytes[] calldata blsPubkeys,
+        bytes[] calldata pqData,
+        uint16[] calldata sweepThresholds,
+        bytes[] calldata signatures
+    ) external {
+        _onlyPQRequestGateway();
+
+        _addPQRegistrationRequests(blsPubkeys, pqData, sweepThresholds, signatures);
+    }
+
+    /// @notice Sends fork-consolidation requests to the registration contract
+    /// @dev Can be called only by `PQ_REQUEST_GATEWAY`
+    /// @param sourceBLSPubkeys BLS public keys of the validators to consolidate, 48 bytes each
+    /// @param targetBLSPubkeys BLS public keys of the targets, 48 bytes each, one for each source
+    function addPQConsolidationRequests(bytes[] calldata sourceBLSPubkeys, bytes[] calldata targetBLSPubkeys) external {
+        _onlyPQRequestGateway();
+
+        _addPQConsolidationRequests(sourceBLSPubkeys, targetBLSPubkeys);
+    }
+
+    /// @notice Sets the address of the registration contract. Can be called only once.
+    /// @dev Can be called only by `PQ_REGISTRATION_REQUEST_SETTER`.
+    ///      Until the address is set, `addPQRegistrationRequests` and `addPQConsolidationRequests` revert.
+    /// @param pqRegistrationRequest the EIP-8483 validator registration request predeploy address
+    function setPQRegistrationRequest(address pqRegistrationRequest) external {
+        if (msg.sender != PQ_REGISTRATION_REQUEST_SETTER) {
+            revert NotPQRegistrationRequestSetter();
+        }
+
+        _setPQRegistrationRequest(pqRegistrationRequest);
+    }
+
     /**
      * @dev Retrieves the current EIP-7002 withdrawal fee.
      * @return The minimum fee required per withdrawal request.
@@ -221,5 +272,11 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
      */
     function getConsolidationRequestFee() external view returns (uint256) {
         return _getConsolidationRequestFee();
+    }
+
+    function _onlyPQRequestGateway() internal view {
+        if (msg.sender != PQ_REQUEST_GATEWAY) {
+            revert NotPQRequestGateway();
+        }
     }
 }

@@ -1,10 +1,13 @@
 import { ethers, ZeroAddress } from "ethers";
 
+import { PausableUntilWithRoles } from "typechain-types";
+
 import {
   BigIntMath,
   certainAddress,
   ether,
   impersonate,
+  loadContract,
   log,
   ONE_GWEI,
   StakingModuleStatus,
@@ -50,6 +53,27 @@ export const unpauseStaking = async (ctx: ProtocolContext) => {
     await lido.connect(agentSigner).resume();
 
     log.success("Staking contract unpaused");
+  }
+};
+
+/**
+ * Resumes CSM and CSM 0x02. They can be paused on the forked network, and a paused module accepts no new keys.
+ */
+export const unpauseCSM = async (ctx: ProtocolContext) => {
+  const csModules = ctx.modules.all.filter(({ name }) => name.startsWith("Community Staking"));
+
+  for (const { name, stakingModuleAddress } of csModules) {
+    const module = await loadContract<PausableUntilWithRoles>("PausableUntilWithRoles", stakingModuleAddress);
+    if (!(await module.isPaused())) continue;
+
+    const resumeRole = await module.RESUME_ROLE();
+    const agentSigner = await ctx.getSigner("agent");
+
+    await module.connect(agentSigner).grantRole(resumeRole, agentSigner.address);
+    await module.connect(agentSigner).resume();
+    await module.connect(agentSigner).revokeRole(resumeRole, agentSigner.address);
+
+    log.success(`${name} unpaused`);
   }
 };
 

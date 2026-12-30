@@ -11,6 +11,8 @@ contract WithdrawalVault__Harness is WithdrawalVault {
         address _treasury,
         address _triggerableWithdrawalsGateway,
         address _consolidationGateway,
+        address _pqRequestGateway,
+        address _pqRegistrationRequestSetter,
         address _withdrawalRequest,
         address _consolidationRequest
     )
@@ -19,6 +21,8 @@ contract WithdrawalVault__Harness is WithdrawalVault {
             _treasury,
             _triggerableWithdrawalsGateway,
             _consolidationGateway,
+            _pqRequestGateway,
+            _pqRegistrationRequestSetter,
             _withdrawalRequest,
             _consolidationRequest
         )

@@ -111,6 +111,18 @@ interface IStakingModule {
             uint256 depositableValidatorsCount
         );
 
+    /// @notice Returns BLS public keys of a node operator
+    /// @dev `NodeOperatorsRegistry` returns a tuple that starts with the keys, so it decodes too
+    /// @param _nodeOperatorId ID of the node operator
+    /// @param _startIndex Index of the first key
+    /// @param _keysCount Number of keys
+    /// @return Concatenated BLS public keys, 48 bytes each
+    function getSigningKeys(
+        uint256 _nodeOperatorId,
+        uint256 _startIndex,
+        uint256 _keysCount
+    ) external view returns (bytes memory);
+
     /// @notice Returns a counter that MUST change its value whenever the deposit data set changes.
     ///     Below is the typical list of actions that requires an update of the nonce:
     ///     1. a node operator's deposit data is added

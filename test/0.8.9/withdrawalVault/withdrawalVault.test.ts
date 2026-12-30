@@ -3,7 +3,7 @@ import { ZeroAddress } from "ethers";
 import { ethers } from "hardhat";
 
 import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
-import { setBalance } from "@nomicfoundation/hardhat-network-helpers";
+import { setBalance, setStorageAt } from "@nomicfoundation/hardhat-network-helpers";
 
 import {
   EIP7002WithdrawalRequest__Mock,
@@ -15,12 +15,20 @@ import {
 } from "typechain-types";
 
 import {
+  certainAddress,
+  deployEIP7002WithdrawalRequestContract,
+  deployEIP7251ConsolidationRequestContract,
   EIP7002_ADDRESS,
   EIP7002_MIN_WITHDRAWAL_REQUEST_FEE,
   EIP7251_ADDRESS,
   EIP7251_MIN_CONSOLIDATION_FEE,
+  EIP8483_ADDRESS,
+  ensureEIP8483PQRegistrationRequestContractPresent,
   MAX_UINT256,
   proxify,
+  readConsolidationRequests,
+  readPQRegistrationRequests,
+  readWithdrawalRequests,
 } from "lib";
 
 import { Snapshot } from "test/suite";
@@ -37,9 +45,12 @@ import {
   findEIP7251MockEvents,
   testEIP7251Mock,
 } from "./eip7251Mock";
+import { consolidationPayload } from "./pqRegistrations";
 import { generateConsolidationRequestPayload, generateWithdrawalRequestPayload } from "./utils";
 
 const PETRIFIED_VERSION = MAX_UINT256;
+const PQ_REQUEST_GATEWAY = certainAddress("pqRequestGateway");
+const PQ_REGISTRATION_REQUEST_SETTER = certainAddress("pqRegistrationRequestSetter");
 
 describe("WithdrawalVault.sol", () => {
   let owner: HardhatEthersSigner;
@@ -83,6 +94,8 @@ describe("WithdrawalVault.sol", () => {
         treasury.address,
         triggerableWithdrawalsGateway.address,
         consolidationGateway.address,
+        PQ_REQUEST_GATEWAY,
+        PQ_REGISTRATION_REQUEST_SETTER,
         EIP7002_ADDRESS,
         EIP7251_ADDRESS,
       ],
@@ -106,6 +119,8 @@ describe("WithdrawalVault.sol", () => {
           treasury.address,
           triggerableWithdrawalsGateway.address,
           consolidationGateway.address,
+          PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           EIP7251_ADDRESS,
         ]),
@@ -119,6 +134,8 @@ describe("WithdrawalVault.sol", () => {
           ZeroAddress,
           triggerableWithdrawalsGateway.address,
           consolidationGateway.address,
+          PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           EIP7251_ADDRESS,
         ]),
@@ -132,6 +149,8 @@ describe("WithdrawalVault.sol", () => {
           treasury.address,
           ZeroAddress,
           consolidationGateway.address,
+          PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           EIP7251_ADDRESS,
         ]),
@@ -145,6 +164,8 @@ describe("WithdrawalVault.sol", () => {
           treasury.address,
           triggerableWithdrawalsGateway.address,
           ZeroAddress,
+          PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           EIP7251_ADDRESS,
         ]),
@@ -158,6 +179,8 @@ describe("WithdrawalVault.sol", () => {
           treasury.address,
           triggerableWithdrawalsGateway.address,
           consolidationGateway.address,
+          PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           ZeroAddress,
           EIP7251_ADDRESS,
         ]),
@@ -171,6 +194,8 @@ describe("WithdrawalVault.sol", () => {
           treasury.address,
           triggerableWithdrawalsGateway.address,
           consolidationGateway.address,
+          PQ_REQUEST_GATEWAY,
+          PQ_REGISTRATION_REQUEST_SETTER,
           EIP7002_ADDRESS,
           ZeroAddress,
         ]),
@@ -187,6 +212,11 @@ describe("WithdrawalVault.sol", () => {
       expect(await vault.CONSOLIDATION_GATEWAY()).to.equal(
         consolidationGateway.address,
         "Consolidation Gateway address",
+      );
+      expect(await vault.PQ_REQUEST_GATEWAY()).to.equal(PQ_REQUEST_GATEWAY, "PQ Request Gateway address");
+      expect(await vault.PQ_REGISTRATION_REQUEST_SETTER()).to.equal(
+        PQ_REGISTRATION_REQUEST_SETTER,
+        "PQ Registration Request setter address",
       );
       expect(await vault.WITHDRAWAL_REQUEST()).to.equal(EIP7002_ADDRESS, "Withdrawal Request address");
       expect(await vault.CONSOLIDATION_REQUEST()).to.equal(EIP7251_ADDRESS, "Consolidation Request address");
@@ -205,38 +235,38 @@ describe("WithdrawalVault.sol", () => {
     it("Should revert if the contract is already initialized", async () => {
       await vault.initialize();
 
-      await expect(vault.initialize()).to.be.revertedWithCustomError(vault, "UnexpectedContractVersion").withArgs(3, 0);
+      await expect(vault.initialize()).to.be.revertedWithCustomError(vault, "UnexpectedContractVersion").withArgs(4, 0);
     });
 
     it("Initializes the contract", async () => {
-      await expect(vault.initialize()).to.emit(vault, "ContractVersionSet").withArgs(3);
+      await expect(vault.initialize()).to.emit(vault, "ContractVersionSet").withArgs(4);
     });
   });
 
-  context("finalizeUpgrade_v3()", () => {
+  context("finalizeUpgrade_v4()", () => {
     it("Should revert with UnexpectedContractVersion error when called on implementation", async () => {
-      await expect(impl.finalizeUpgrade_v3())
+      await expect(impl.finalizeUpgrade_v4())
         .to.be.revertedWithCustomError(impl, "UnexpectedContractVersion")
-        .withArgs(MAX_UINT256, 2);
+        .withArgs(MAX_UINT256, 3);
     });
 
-    it("Should revert with UnexpectedContractVersion error when called on deployed from scratch WithdrawalVaultV3", async () => {
+    it("Should revert with UnexpectedContractVersion error when called on deployed from scratch WithdrawalVaultV4", async () => {
       await vault.initialize();
 
-      await expect(vault.finalizeUpgrade_v3())
+      await expect(vault.finalizeUpgrade_v4())
         .to.be.revertedWithCustomError(impl, "UnexpectedContractVersion")
-        .withArgs(3, 2);
+        .withArgs(4, 3);
     });
 
-    context("Simulate upgrade from v2", () => {
+    context("Simulate upgrade from v3", () => {
       beforeEach(async () => {
-        await vault.harness__initializeContractVersionTo(2);
+        await vault.harness__initializeContractVersionTo(3);
       });
 
       it("Should set correct contract version", async () => {
-        expect(await vault.getContractVersion()).to.equal(2);
-        await vault.finalizeUpgrade_v3();
-        expect(await vault.getContractVersion()).to.be.equal(3);
+        expect(await vault.getContractVersion()).to.equal(3);
+        await vault.finalizeUpgrade_v4();
+        expect(await vault.getContractVersion()).to.be.equal(4);
       });
     });
   });
@@ -326,13 +356,65 @@ describe("WithdrawalVault.sol", () => {
     });
   });
 
+  // A request contract takes its caller as the source of a request,
+  // and both recover functions call an address that their caller chooses
+  context("recovery calls to the request contracts", () => {
+    const SOURCE = "0x" + "11".repeat(48);
+    const TARGET = "0x" + "22".repeat(48);
+
+    const requestContracts = [
+      {
+        name: "EIP-7002 withdrawal",
+        address: EIP7002_ADDRESS,
+        deploy: deployEIP7002WithdrawalRequestContract,
+        request: encodeEIP7002Payload(SOURCE, 0n),
+        fee: EIP7002_MIN_WITHDRAWAL_REQUEST_FEE,
+        readRequests: readWithdrawalRequests,
+      },
+      {
+        name: "EIP-7251 consolidation",
+        address: EIP7251_ADDRESS,
+        deploy: deployEIP7251ConsolidationRequestContract,
+        request: encodeEIP7251Payload(SOURCE, TARGET),
+        fee: EIP7251_MIN_CONSOLIDATION_FEE,
+        readRequests: readConsolidationRequests,
+      },
+      {
+        name: "EIP-8483 PQ registration",
+        address: EIP8483_ADDRESS,
+        deploy: ensureEIP8483PQRegistrationRequestContractPresent,
+        request: consolidationPayload(SOURCE, TARGET),
+        fee: 0n,
+        readRequests: readPQRegistrationRequests,
+      },
+    ];
+
+    for (const { name, address, deploy, request, fee, readRequests } of requestContracts) {
+      it(`Cannot add a request to the ${name} request contract`, async () => {
+        // The real contract, with an empty queue and the minimal fee
+        await deploy();
+        for (const slot of [0, 1, 2, 3]) await setStorageAt(address, slot, 0);
+
+        await expect(vault.connect(stranger).recoverERC20(address, 1)).to.be.revertedWith(
+          "SafeERC20: low-level call failed",
+        );
+        await expect(vault.connect(stranger).recoverERC721(address, 1)).to.be.revertedWithoutReason();
+
+        // The contract works: it queues a request of the right length, with the sender as its source
+        await stranger.sendTransaction({ to: address, data: request, value: fee });
+        const queued = await readRequests();
+        expect(queued.map((queuedRequest) => queuedRequest.address)).to.deep.equal([stranger.address.toLowerCase()]);
+      });
+    }
+  });
+
   context("get triggerable withdrawal request fee", () => {
     it("Should get fee from the EIP 7002 contract", async function () {
       await withdrawalsPredeployed.mock__setFee(333n);
       expect(
-        (await vault.getWithdrawalRequestFee()) == 333n,
+        await vault.getWithdrawalRequestFee(),
         "withdrawal request should use fee from the EIP 7002 contract",
-      );
+      ).to.equal(333n);
     });
 
     it("Should revert if fee read fails", async function () {
@@ -684,9 +766,9 @@ describe("WithdrawalVault.sol", () => {
     it("Should get fee from the EIP-7251 contract", async function () {
       await consolidationPredeployed.mock__setFee(333n);
       expect(
-        (await vault.getConsolidationRequestFee()) == 333n,
+        await vault.getConsolidationRequestFee(),
         "consolidation request should use fee from the EIP-7251 contract",
-      );
+      ).to.equal(333n);
     });
 
     it("Should revert if fee read fails", async function () {

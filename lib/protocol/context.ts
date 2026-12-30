@@ -5,6 +5,7 @@ import { getMode } from "hardhat.helpers";
 import { deployScratchProtocol, deployUpgrade, ether, findEventsWithInterfaces, impersonate, log, toBool } from "lib";
 
 import { discover } from "./discover";
+import { unpauseCSM } from "./helpers";
 import { MAINNET_LOCATOR_ADDRESS } from "./mainnet";
 import { provision } from "./provision";
 import { ProtocolContext, ProtocolContextFlags, ProtocolSigners, Signer } from "./types";
@@ -96,6 +97,7 @@ export const getProtocolContext = async (skipV3Contracts: boolean = false): Prom
     await provision(context);
   } else {
     await ensureVaultsShareLimit(context);
+    await unpauseCSM(context);
   }
 
   return context;

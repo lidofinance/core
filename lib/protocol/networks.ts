@@ -85,6 +85,12 @@ const defaultEnv = {
   // consolidation
   consolidationBus: "CONSOLIDATION_BUS_ADDRESS",
   consolidationMigrator: "CONSOLIDATION_MIGRATOR_ADDRESS",
+  // PQ registration
+  pqRequestGateway: "PQ_REQUEST_GATEWAY_ADDRESS",
+  pqRegistrationAdapterCSM: "PQ_REGISTRATION_ADAPTER_CSM_ADDRESS",
+  pqRegistrationAdapterCSM0x02: "PQ_REGISTRATION_ADAPTER_CSM0X02_ADDRESS",
+  pqRegistrationAdapterCM: "PQ_REGISTRATION_ADAPTER_CM_ADDRESS",
+  pqConsolidationAdapter: "PQ_CONSOLIDATION_ADAPTER_ADDRESS",
 } as ProtocolNetworkItems;
 
 const getPrefixedEnv = (prefix: string, obj: ProtocolNetworkItems) =>
@@ -107,6 +113,11 @@ async function getLocalNetworkConfig(network: string, source: "fork" | "scratch"
     validatorConsolidationRequests: config[Sk.validatorConsolidationRequests].address,
     consolidationBus: config[Sk.consolidationBus].proxy.address,
     consolidationMigrator: config[Sk.consolidationMigrator].proxy.address,
+    pqRequestGateway: config[Sk.pqRequestGateway]?.address,
+    pqRegistrationAdapterCSM: config[Sk.pqRegistrationAdapterCSM]?.address,
+    pqRegistrationAdapterCSM0x02: config[Sk.pqRegistrationAdapterCSM0x02]?.address,
+    pqRegistrationAdapterCM: config[Sk.pqRegistrationAdapterCM]?.address,
+    pqConsolidationAdapter: config[Sk.pqConsolidationAdapter]?.address,
   };
   return new ProtocolNetworkConfig(getPrefixedEnv(network.toUpperCase(), defaultEnv), defaults, `${network}-${source}`);
 }
@@ -124,6 +135,11 @@ async function getMainnetForkNetworkConfig(): Promise<ProtocolNetworkConfig> {
     stakingVaultBeacon: state[Sk.stakingVaultBeacon].address,
     operatorGrid: state[Sk.operatorGrid].proxy.address,
     validatorConsolidationRequests: state[Sk.validatorConsolidationRequests].address,
+    pqRequestGateway: state[Sk.pqRequestGateway]?.address,
+    pqRegistrationAdapterCSM: state[Sk.pqRegistrationAdapterCSM]?.address,
+    pqRegistrationAdapterCSM0x02: state[Sk.pqRegistrationAdapterCSM0x02]?.address,
+    pqRegistrationAdapterCM: state[Sk.pqRegistrationAdapterCM]?.address,
+    pqConsolidationAdapter: state[Sk.pqConsolidationAdapter]?.address,
   };
   return new ProtocolNetworkConfig(getPrefixedEnv("MAINNET", defaultEnv), defaults, "mainnet-fork");
 }
@@ -143,6 +159,11 @@ async function getForkingNetworkConfig(): Promise<ProtocolNetworkConfig> {
     validatorConsolidationRequests: state[Sk.validatorConsolidationRequests]?.address,
     consolidationBus: state[Sk.consolidationBus]?.proxy.address,
     consolidationMigrator: state[Sk.consolidationMigrator]?.proxy.address,
+    pqRequestGateway: state[Sk.pqRequestGateway]?.address,
+    pqRegistrationAdapterCSM: state[Sk.pqRegistrationAdapterCSM]?.address,
+    pqRegistrationAdapterCSM0x02: state[Sk.pqRegistrationAdapterCSM0x02]?.address,
+    pqRegistrationAdapterCM: state[Sk.pqRegistrationAdapterCM]?.address,
+    pqConsolidationAdapter: state[Sk.pqConsolidationAdapter]?.address,
   };
 
   const chainId = state[Sk.chainId];
