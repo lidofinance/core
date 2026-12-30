@@ -42,8 +42,10 @@ export async function main() {
   if ((await proxy.implementation()) === implementation) return;
 
   const withdrawalVault = await loadContract<WithdrawalVault>("WithdrawalVault", proxyAddress);
-  const isFinalized = (await withdrawalVault.getContractVersion()) === 4n;
-  const setupCalldata = isFinalized ? "0x" : await encodeFunctionCall("WithdrawalVault", "finalizeUpgrade_v4", []);
+  const isFinalized = (await withdrawalVault.getContractVersion()) >= 4n;
+  const setupCalldata = isFinalized
+    ? "0x"
+    : await encodeFunctionCall("WithdrawalVault__LIP46", "finalizeUpgrade_v4", []);
 
   const admin = await impersonate(await proxy.proxy_getAdmin(), ether("100"));
   const proxyAsAdmin = await loadContract<WithdrawalsManagerProxy>("WithdrawalsManagerProxy", proxyAddress, admin);

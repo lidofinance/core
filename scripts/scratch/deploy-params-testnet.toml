@@ -161,11 +161,11 @@ capellaSlot = 0                            # Devnet: Capella active from genesis
 slotsPerHistoricalRoot = 8192              # Number of slots per historical root
 shardCommitteePeriodInSeconds = 98304      # Shard committee period in seconds (2^8 * 32 * 12)
 
-# Triggerable withdrawals gateway for managing validator exit requests
-[triggerableWithdrawalsGateway]
-maxExitRequestsLimit = 250          # Maximum number of exit requests that can be processed
-exitsPerFrame = 1                     # Number of exits processed per frame
-frameDurationInSec = 240               # Duration of each processing frame in seconds
+# Limits of the Agent on the triggerable withdrawals gateway: it stands in for the Curated Module Committee.
+# `pwr` limits partial withdrawals in gwei, `fwr` limits full withdrawals in validators; all zero disables a limit.
+[triggerableWithdrawalsGateway.committeeLimits]
+pwr = { maxLimit = 100_000_000_000_000, limitPerFrame = 500_000_000_000, frameDurationInSec = 3600 } # 100,000 ETH, 500 ETH per hour
+fwr = { maxLimit = 200, limitPerFrame = 1, frameDurationInSec = 3600 }                               # 200 validators, 1 per hour
 
 [consolidationGateway]
 maxConsolidationRequestsLimit = 2900  # Maximum number of consolidations requests that can be processed

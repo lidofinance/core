@@ -10,7 +10,13 @@ import { LoadedContract } from "lib/protocol/types";
 
 import { Snapshot } from "test/suite";
 
-import { ensurePQRegistrationRequest, getStakingModule, PQ_REGISTRATION_ADAPTERS, signRegistration } from "./setup";
+import {
+  ensurePQRegistrationRequest,
+  ensureStakingModuleResumed,
+  getStakingModule,
+  PQ_REGISTRATION_ADAPTERS,
+  signRegistration,
+} from "./setup";
 
 describe("Integration: PQ registration adapter", () => {
   let ctx: ProtocolContext;
@@ -47,6 +53,7 @@ describe("Integration: PQ registration adapter", () => {
         await ensurePQRegistrationRequest(ctx);
 
         module = getStakingModule(ctx, moduleName);
+        await ensureStakingModuleResumed(ctx, moduleName);
         ({ operatorId, keyIndex } = await ensureDepositedKey(ctx));
         blsPubkey = await module.getSigningKeys(operatorId, keyIndex, 1n);
         registration = { keyIndex, ...(await signRegistration(blsPubkey)) };

@@ -55,13 +55,6 @@ export async function main() {
   await makeTx(
     stakingRouter,
     "grantRole",
-    [await stakingRouter.REPORT_VALIDATOR_EXIT_TRIGGERED_ROLE(), triggerableWithdrawalsGatewayAddress],
-    { from: deployer },
-  );
-
-  await makeTx(
-    stakingRouter,
-    "grantRole",
     [await stakingRouter.REPORT_VALIDATOR_EXITING_STATUS_ROLE(), validatorExitDelayVerifierAddress],
     { from: deployer },
   );
@@ -90,12 +83,26 @@ export async function main() {
     "TriggerableWithdrawalsGateway",
     triggerableWithdrawalsGatewayAddress,
   );
+  const limitManagerRole = await triggerableWithdrawalsGateway.TW_EXIT_LIMIT_MANAGER_ROLE();
+  const { committeeLimits } = state[Sk.triggerableWithdrawalsGateway].deployParameters;
+  await makeTx(triggerableWithdrawalsGateway, "grantRole", [limitManagerRole, deployer], { from: deployer });
+  // The Agent stands in for the Curated Module Committee, which scratch deployments do not have
   await makeTx(
     triggerableWithdrawalsGateway,
-    "grantRole",
-    [await triggerableWithdrawalsGateway.ADD_FULL_WITHDRAWAL_REQUEST_ROLE(), validatorsExitBusOracleAddress],
+    "setConsumerLimits",
+    [agentAddress, committeeLimits.pwr, committeeLimits.fwr],
     { from: deployer },
   );
+  await makeTx(triggerableWithdrawalsGateway, "grantRole", [limitManagerRole, agentAddress], { from: deployer });
+  await makeTx(triggerableWithdrawalsGateway, "renounceRole", [limitManagerRole, deployer], { from: deployer });
+  if (circuitBreakerAddress) {
+    await makeTx(
+      triggerableWithdrawalsGateway,
+      "grantRole",
+      [await triggerableWithdrawalsGateway.PAUSE_ROLE(), circuitBreakerAddress],
+      { from: deployer },
+    );
+  }
 
   // WithdrawalQueue
   const withdrawalQueue = await loadContract<WithdrawalQueueERC721>("WithdrawalQueueERC721", withdrawalQueueAddress);

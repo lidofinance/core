@@ -58,6 +58,16 @@ const PAIRS_TO_SKIP: {
     contractFqn: "contracts/0.8.9/oracle/AccountingOracle.sol:AccountingOracle",
     reason: "Optimization to avoid memory struct allocation on each deposit.",
   },
+  {
+    interfaceFqn: "contracts/0.8.9/oracle/ValidatorsExitBus.sol:ITriggerableWithdrawalsGateway",
+    contractFqn: "contracts/0.8.25/TriggerableWithdrawalsGateway.sol:TriggerableWithdrawalsGateway",
+    reason: "ValidatorsExitBus is not redeployed: it keeps calling the previous gateway, which the vault now rejects",
+  },
+  {
+    interfaceFqn: "contracts/upgrade/UpgradeTypes.sol:IWithdrawalVault",
+    contractFqn: "contracts/0.8.9/WithdrawalVault.sol:WithdrawalVault",
+    reason: "The vote script of the previous upgrade finalizes version 4 of the vault, which LIP-46 deploys",
+  },
 ];
 
 task("check-interfaces").setAction(async (_, hre) => {

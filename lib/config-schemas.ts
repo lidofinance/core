@@ -73,11 +73,33 @@ const WithdrawalVaultSchema = z.object({
   pqRegistrationRequestContract: EthereumAddressSchema,
 });
 
-// Triggerable withdrawals gateway schema (used in scratch configs)
+// A quota of the triggerable withdrawals gateway (`LimitConfig`): all zero disables it
+const TriggerableWithdrawalsLimitSchema = z
+  .object({
+    maxLimit: NonNegativeIntSchema,
+    limitPerFrame: NonNegativeIntSchema,
+    frameDurationInSec: NonNegativeIntSchema,
+  })
+  .refine(
+    ({ maxLimit, limitPerFrame, frameDurationInSec }) =>
+      maxLimit === 0
+        ? limitPerFrame === 0 && frameDurationInSec === 0
+        : limitPerFrame > 0 && limitPerFrame <= maxLimit && frameDurationInSec > 0,
+    { message: "a limit is either all zero (disabled) or has 0 < limitPerFrame <= maxLimit and a non-zero frame" },
+  );
+
+// Max partial withdrawal amount in gwei (MAX_PWR_AMOUNT_GWEI): an enabled PWR limit must hold it
+const MAX_PWR_AMOUNT_GWEI = 2016 * 1e9;
+
+// Triggerable withdrawals gateway schema: the limits of the Curated Module Committee, its only consumer.
+// Partial withdrawals (`pwr`) are in gwei, full withdrawals (`fwr`) in validators
 const TriggerableWithdrawalsGatewaySchema = z.object({
-  maxExitRequestsLimit: PositiveIntSchema,
-  exitsPerFrame: PositiveIntSchema,
-  frameDurationInSec: PositiveIntSchema,
+  committeeLimits: z.object({
+    pwr: TriggerableWithdrawalsLimitSchema.refine(({ maxLimit }) => maxLimit === 0 || maxLimit >= MAX_PWR_AMOUNT_GWEI, {
+      message: "an enabled PWR limit must be at least 2016 ETH in gwei",
+    }),
+    fwr: TriggerableWithdrawalsLimitSchema,
+  }),
 });
 
 // Consolidation gateway schema

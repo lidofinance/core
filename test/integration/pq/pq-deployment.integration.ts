@@ -26,13 +26,15 @@ describe("Integration: PQ registration deployment", () => {
 
   it("sets all immutables of WithdrawalVault", async () => {
     const { locator, lido, withdrawalVault, pqRequestGateway } = ctx.contracts;
+    const state = readNetworkState();
     // Scratch deployments have no committee, their deployer sets the address of the registration contract
-    const setter = ctx.isScratch ? readNetworkState()[Sk.deployer] : await getCommittee(ctx);
+    const setter = ctx.isScratch ? state[Sk.deployer] : await getCommittee(ctx);
 
     expect(await withdrawalVault.LIDO()).to.equal(lido.address);
     expect(await withdrawalVault.TREASURY()).to.equal(await locator.treasury());
+    // Not the locator: it keeps the gateway that version 5 of the vault replaces
     expect(await withdrawalVault.TRIGGERABLE_WITHDRAWALS_GATEWAY()).to.equal(
-      await locator.triggerableWithdrawalsGateway(),
+      getAddress(Sk.triggerableWithdrawalsGateway, state),
     );
     expect(await withdrawalVault.CONSOLIDATION_GATEWAY()).to.equal(await locator.consolidationGateway());
     expect(await withdrawalVault.WITHDRAWAL_REQUEST()).to.equal(EIP7002_ADDRESS);
@@ -57,8 +59,11 @@ describe("Integration: PQ registration deployment", () => {
     expect(await ctx.contracts.pqRequestGateway!.isShutdown()).to.be.false;
   });
 
-  it("has WithdrawalVault at version 4", async () => {
-    expect(await ctx.contracts.withdrawalVault.getContractVersion()).to.equal(4n);
+  it("has WithdrawalVault at version 5", async () => {
+    // A plain fork can be between the LIP-46 upgrade and the gateway upgrade
+    const allowed = ctx.isScratch || toBool(process.env.UPGRADE) ? [5n] : [4n, 5n];
+
+    expect(allowed).to.include(await ctx.contracts.withdrawalVault.getContractVersion());
   });
 
   it("deploys one PQRegistrationAdapter per plugged module with its sweep threshold", async () => {
