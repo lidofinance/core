@@ -23,6 +23,7 @@ import { ensureSubmitFitsStakeLimit, setModuleStakeShareLimit } from "./staking"
 
 const FAR_FUTURE_EPOCH = 2n ** 64n - 1n;
 const TOTAL_BASIS_POINTS = 100_00n;
+const MAX_TOP_UP_SUBMIT = ether("1000000");
 
 export interface TopUpValidatorState {
   pubkey: string;
@@ -201,10 +202,10 @@ export const topUpEnsureDepositableEther = async (ctx: ProtocolContext, minWei: 
  * Make sure the router allocates at least `minWei` of top-up capacity to the module.
  *
  * On forks the module's stake share limit may cap the allocation; raise it to 100%
- * through the manager role when the current allocation is not enough. Other 0x02 modules
- * with free top-up capacity share the depositable ether, so submit the shortfall until the
- * module gets enough. Reverts if the allocation is still short afterwards (e.g. module
- * capacity itself is the limit).
+ * through the manager role when the current allocation is not enough. The router fills
+ * the modules with the least stake first, so free keys of other modules can take all the
+ * ether of a small submit: find the amount that covers them too, then submit it once.
+ * Reverts if no reasonable amount is enough (e.g. module capacity itself is the limit).
  */
 export const topUpEnsureModuleAllocation = async (ctx: ProtocolContext, moduleId: bigint, minWei: bigint) => {
   const { lido, stakingRouter } = ctx.contracts;
@@ -213,28 +214,28 @@ export const topUpEnsureModuleAllocation = async (ctx: ProtocolContext, moduleId
   const moduleIndex = moduleIds.findIndex((id) => id === moduleId);
   if (moduleIndex === -1) throw new Error(`Staking module ${moduleId} is not registered`);
 
-  const allocationOf = async () => {
-    const { allocated } = await stakingRouter.getDepositAllocations(await lido.getDepositableEther(), true);
+  const allocationOf = async (depositable: bigint) => {
+    const { allocated } = await stakingRouter.getDepositAllocations(depositable, true);
     return allocated[moduleIndex] ?? 0n;
   };
 
-  if ((await allocationOf()) >= minWei) return;
+  const depositable = await lido.getDepositableEther();
+  if ((await allocationOf(depositable)) >= minWei) return;
 
   await setModuleStakeShareLimit(ctx, moduleId, TOTAL_BASIS_POINTS);
 
-  let allocation = await allocationOf();
-  for (let attempt = 0; attempt < 5 && allocation < minWei; attempt++) {
-    // The router allocates in 32 ETH units: add one unit on top of the shortfall
-    const shortfall = minWei - allocation + MAX_EFFECTIVE_BALANCE_WC_TYPE_01;
-    await topUpEnsureDepositableEther(ctx, (await lido.getDepositableEther()) + shortfall);
-    const increased = await allocationOf();
-    if (increased === allocation) break;
-    allocation = increased;
+  let extra = 0n;
+  let allocation = await allocationOf(depositable);
+  while (allocation < minWei) {
+    // The router allocates in 32 ETH units: start with one unit on top of the needed amount
+    extra = extra === 0n ? minWei + MAX_EFFECTIVE_BALANCE_WC_TYPE_01 : extra * 2n;
+    if (extra > MAX_TOP_UP_SUBMIT) {
+      throw new Error(`Top-up allocation for module ${moduleId} is ${allocation}, expected at least ${minWei}`);
+    }
+    allocation = await allocationOf(depositable + extra);
   }
 
-  if (allocation < minWei) {
-    throw new Error(`Top-up allocation for module ${moduleId} is ${allocation}, expected at least ${minWei}`);
-  }
+  await topUpEnsureDepositableEther(ctx, depositable + extra);
 };
 
 /** Expected gateway top-up limit for one validator, in wei. */
