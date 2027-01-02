@@ -235,38 +235,54 @@ describe("WithdrawalVault.sol", () => {
     it("Should revert if the contract is already initialized", async () => {
       await vault.initialize();
 
-      await expect(vault.initialize()).to.be.revertedWithCustomError(vault, "UnexpectedContractVersion").withArgs(4, 0);
+      await expect(vault.initialize()).to.be.revertedWithCustomError(vault, "UnexpectedContractVersion").withArgs(5, 0);
     });
 
     it("Initializes the contract", async () => {
-      await expect(vault.initialize()).to.emit(vault, "ContractVersionSet").withArgs(4);
+      await expect(vault.initialize()).to.emit(vault, "ContractVersionSet").withArgs(5);
     });
   });
 
-  context("finalizeUpgrade_v4()", () => {
+  context("finalizeUpgrade_v5()", () => {
     it("Should revert with UnexpectedContractVersion error when called on implementation", async () => {
-      await expect(impl.finalizeUpgrade_v4())
+      await expect(impl.finalizeUpgrade_v5())
         .to.be.revertedWithCustomError(impl, "UnexpectedContractVersion")
-        .withArgs(MAX_UINT256, 3);
+        .withArgs(MAX_UINT256, 4);
     });
 
-    it("Should revert with UnexpectedContractVersion error when called on deployed from scratch WithdrawalVaultV4", async () => {
+    it("Should revert with UnexpectedContractVersion error when called on deployed from scratch WithdrawalVaultV5", async () => {
       await vault.initialize();
 
-      await expect(vault.finalizeUpgrade_v4())
+      await expect(vault.finalizeUpgrade_v5())
         .to.be.revertedWithCustomError(impl, "UnexpectedContractVersion")
-        .withArgs(4, 3);
+        .withArgs(5, 4);
     });
 
-    context("Simulate upgrade from v3", () => {
+    it("Should revert on v3, before the LIP-46 upgrade", async () => {
+      await vault.harness__initializeContractVersionTo(3);
+
+      await expect(vault.finalizeUpgrade_v5())
+        .to.be.revertedWithCustomError(vault, "UnexpectedContractVersion")
+        .withArgs(3, 4);
+    });
+
+    context("Simulate upgrade from v4", () => {
       beforeEach(async () => {
-        await vault.harness__initializeContractVersionTo(3);
+        await vault.harness__initializeContractVersionTo(4);
       });
 
       it("Should set correct contract version", async () => {
-        expect(await vault.getContractVersion()).to.equal(3);
-        await vault.finalizeUpgrade_v4();
-        expect(await vault.getContractVersion()).to.be.equal(4);
+        expect(await vault.getContractVersion()).to.equal(4);
+        await vault.finalizeUpgrade_v5();
+        expect(await vault.getContractVersion()).to.be.equal(5);
+      });
+
+      it("Should revert when called again", async () => {
+        await vault.finalizeUpgrade_v5();
+
+        await expect(vault.finalizeUpgrade_v5())
+          .to.be.revertedWithCustomError(vault, "UnexpectedContractVersion")
+          .withArgs(5, 4);
       });
     });
   });

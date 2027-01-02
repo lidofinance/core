@@ -33,9 +33,12 @@ const STAKING_MODULE_ABI = [
   "function getNodeOperatorSummary(uint256 nodeOperatorId) view returns (uint256, uint256, uint256, uint256, uint256, uint256, uint256 totalDepositedValidators, uint256)",
   "function DEFAULT_ADMIN_ROLE() view returns (bytes32)",
   "function PAUSE_ROLE() view returns (bytes32)",
+  "function RESUME_ROLE() view returns (bytes32)",
   "function getRoleMember(bytes32 role, uint256 index) view returns (address)",
   "function grantRole(bytes32 role, address account)",
+  "function revokeRole(bytes32 role, address account)",
   "function pauseFor(uint256 duration)",
+  "function resume()",
   "function isPaused() view returns (bool)",
 ];
 
@@ -51,6 +54,20 @@ export const getStakingModule = (ctx: ProtocolContext, moduleName: string) => {
   const module = ctx.modules.all.find(({ name }) => name === moduleName);
   if (!module) throw new Error(`${moduleName} is not registered in StakingRouter`);
   return new ethers.Contract(module.stakingModuleAddress, STAKING_MODULE_ABI, ethers.provider);
+};
+
+// On mainnet both Community Staking modules are paused, and a paused module accepts neither new operators nor pauseFor
+export const ensureStakingModuleResumed = async (ctx: ProtocolContext, moduleName: string) => {
+  const module = getStakingModule(ctx, moduleName);
+  if (!(await module.isPaused())) return;
+
+  const admin = await impersonate(await module.getRoleMember(await module.DEFAULT_ADMIN_ROLE(), 0), ether("100"));
+  const asAdmin = module.connect(admin) as typeof module;
+  const resumeRole = await module.RESUME_ROLE();
+  await asAdmin.grantRole(resumeRole, admin.address);
+  await asAdmin.resume();
+  await asAdmin.revokeRole(resumeRole, admin.address);
+  expect(await module.isPaused()).to.be.false;
 };
 
 const findPermissionlessGate = async (ctx: ProtocolContext, moduleName: string) => {

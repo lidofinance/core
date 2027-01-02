@@ -41,10 +41,12 @@ consolidationRequestContract = "0x0000BBdDc7CE488642fb579F8B00f3a590007251"
 # Not a constructor argument: the Curated Module Committee sets it once, after the upgrade vote
 pqRegistrationRequestContract = "0x8b60B223EedAaffD3d87794C0233a8cB540a8483"
 
-[triggerableWithdrawalsGateway]
-maxExitRequestsLimit = 250
-exitsPerFrame = 1
-frameDurationInSec = 240
+# Limits of the Curated Module Committee (`consolidationMigrator.consolidationCommittee`) on the new gateway.
+# TODO: placeholders until the analysts approve the numbers.
+# `pwr` limits partial withdrawals in gwei, `fwr` limits full withdrawals in validators; all zero disables a limit.
+[triggerableWithdrawalsGateway.committeeLimits]
+pwr = { maxLimit = 100_000_000_000_000, limitPerFrame = 500_000_000_000, frameDurationInSec = 3600 } # 100,000 ETH, 500 ETH per hour
+fwr = { maxLimit = 200, limitPerFrame = 1, frameDurationInSec = 3600 }                               # 200 validators, 1 per hour
 
 # Accounting oracle configuration
 [accountingOracle]

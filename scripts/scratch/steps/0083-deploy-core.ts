@@ -6,7 +6,6 @@ import {
   ConsolidationMigrator,
   StakingRouter,
   TopUpGateway,
-  TriggerableWithdrawalsGateway,
   WithdrawalVault,
 } from "typechain-types";
 
@@ -198,7 +197,6 @@ export async function main() {
       maxTopUpPerBlockGwei,
     ]),
   );
-  const stakingRouter = await loadContract<StakingRouter>("StakingRouter", stakingRouter_.address);
 
   //
   // Deploy or use predefined DepositSecurityModule
@@ -345,34 +343,11 @@ export async function main() {
   // Deploy Triggerable Withdrawals Gateway
   //
 
-  const triggerableWithdrawalsGatewayParams = state[Sk.triggerableWithdrawalsGateway].deployParameters;
-  const triggerableWithdrawalsGateway_ = await deployWithoutProxy(
+  const triggerableWithdrawalsGateway = await deployWithoutProxy(
     Sk.triggerableWithdrawalsGateway,
     "TriggerableWithdrawalsGateway",
     deployer,
-    [
-      admin,
-      locator.address,
-      triggerableWithdrawalsGatewayParams.maxExitRequestsLimit,
-      triggerableWithdrawalsGatewayParams.exitsPerFrame,
-      triggerableWithdrawalsGatewayParams.frameDurationInSec,
-    ],
-  );
-  await makeTx(
-    stakingRouter,
-    "grantRole",
-    [await stakingRouter.REPORT_VALIDATOR_EXIT_TRIGGERED_ROLE(), triggerableWithdrawalsGateway_.address],
-    { from: deployer },
-  );
-  const triggerableWithdrawalsGateway = await loadContract<TriggerableWithdrawalsGateway>(
-    "TriggerableWithdrawalsGateway",
-    triggerableWithdrawalsGateway_.address,
-  );
-  await makeTx(
-    triggerableWithdrawalsGateway,
-    "grantRole",
-    [await triggerableWithdrawalsGateway.ADD_FULL_WITHDRAWAL_REQUEST_ROLE(), validatorsExitBusOracle.address],
-    { from: deployer },
+    [admin, locator.address],
   );
 
   //

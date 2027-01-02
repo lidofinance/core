@@ -78,6 +78,11 @@ const getCoreContracts = async (
   config: ProtocolNetworkConfig,
   skipV3AndTwContracts: boolean,
 ) => {
+  const withdrawalVault = await loadContract(
+    "WithdrawalVault",
+    config.get("withdrawalVault") || (await locator.withdrawalVault()),
+  );
+
   return (await batch({
     accountingOracle: loadContract(
       "AccountingOracle",
@@ -106,10 +111,7 @@ const getCoreContracts = async (
       "WithdrawalQueueERC721",
       config.get("withdrawalQueue") || (await locator.withdrawalQueue()),
     ),
-    withdrawalVault: loadContract(
-      "WithdrawalVault",
-      config.get("withdrawalVault") || (await locator.withdrawalVault()),
-    ),
+    withdrawalVault: new Promise((resolve) => resolve(withdrawalVault)), // Avoiding double loading
     oracleDaemonConfig: loadContract(
       "OracleDaemonConfig",
       config.get("oracleDaemonConfig") || (await locator.oracleDaemonConfig()),
@@ -123,7 +125,8 @@ const getCoreContracts = async (
           ),
           triggerableWithdrawalsGateway: loadContract(
             "TriggerableWithdrawalsGateway",
-            config.get("triggerableWithdrawalsGateway") || (await locator.triggerableWithdrawalsGateway()),
+            // The vault decides which gateway works: on mainnet the locator keeps the previous one
+            config.get("triggerableWithdrawalsGateway") || (await withdrawalVault.TRIGGERABLE_WITHDRAWALS_GATEWAY()),
           ),
           consolidationGateway: loadContract(
             "ConsolidationGateway",

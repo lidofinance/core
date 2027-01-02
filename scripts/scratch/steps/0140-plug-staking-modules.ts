@@ -1,6 +1,6 @@
 import { ethers } from "hardhat";
 
-import { Burner, ConsolidationMigrator, StakingRouter, TriggerableWithdrawalsGateway } from "typechain-types";
+import { Burner, ConsolidationMigrator, StakingRouter } from "typechain-types";
 
 import { ether, impersonate, WithdrawalCredentialsType } from "lib";
 import { loadContract } from "lib/contract";
@@ -117,7 +117,6 @@ const CSM0X02_CIRCUIT_BREAKER_PAUSABLES: ExternalArtifactField[] = [
 
 type ExternalModuleSetup = {
   accounting: string;
-  ejector: string;
   hashConsensus: string;
   module: string;
   moduleLabel: string;
@@ -160,7 +159,6 @@ function getExternalModuleSetup(
 
   return {
     accounting: requireArtifactAddress(artifact, "Accounting", moduleLabel),
-    ejector: requireArtifactAddress(artifact, "Ejector", moduleLabel),
     hashConsensus: requireArtifactAddress(artifact, "HashConsensus", moduleLabel),
     module,
     moduleLabel,
@@ -199,18 +197,8 @@ async function enableExternalModule(
   const agentSigner = await impersonate(agent, ether("1"));
 
   const burner = await loadContract<Burner>("Burner", state[Sk.burner].proxy.address);
-  const triggerableWithdrawalsGateway = await loadContract<TriggerableWithdrawalsGateway>(
-    "TriggerableWithdrawalsGateway",
-    state[Sk.triggerableWithdrawalsGateway].address,
-  );
 
   await makeTx(burner, "grantRole", [await burner.REQUEST_BURN_MY_STETH_ROLE(), setup.accounting], { from: deployer });
-  await makeTx(
-    triggerableWithdrawalsGateway,
-    "grantRole",
-    [await triggerableWithdrawalsGateway.ADD_FULL_WITHDRAWAL_REQUEST_ROLE(), setup.ejector],
-    { from: deployer },
-  );
 
   const module = externalContract(setup.moduleLabel, setup.module, EXTERNAL_ACCESS_CONTROL_ABI, agentSigner);
   const resumeRole = await module.RESUME_ROLE();

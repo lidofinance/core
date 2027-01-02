@@ -1,9 +1,3 @@
 {
-  "steps": [
-    "upgrade/steps/0000-check-env",
-    "upgrade/steps/0410-deploy-gloas-vote-script",
-    "upgrade/steps/0500-mock-upgrade",
-    "upgrade/steps/0500-mock-pq-upgrade",
-    "upgrade/steps/0510-mock-set-pq-registration-request"
-  ]
+  "steps": ["upgrade/steps/0000-check-env", "upgrade/steps/0520-mock-triggerable-withdrawals-gateway-upgrade"]
 }

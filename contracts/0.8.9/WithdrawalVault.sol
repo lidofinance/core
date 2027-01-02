@@ -99,16 +99,17 @@ contract WithdrawalVault is Versioned, WithdrawalVaultEIP7685 {
     /// @notice Initializes the contract. Can be called only once.
     /// @dev Proxy initialization method.
     function initialize() external {
-        // Initializations for v0 --> v4
+        // Initializations for v0 --> v5
         _checkContractVersion(0);
-        _initializeContractVersionTo(4);
+        _initializeContractVersionTo(5);
     }
 
-    /// @notice Finalizes upgrade to v4 (from v3). Can be called only once.
-    function finalizeUpgrade_v4() external {
-        // Finalization for v3 --> v4
-        _checkContractVersion(3);
-        _updateContractVersion(4);
+    /// @notice Finalizes upgrade to v5 (from v4). Can be called only once.
+    /// @dev Reverts on v3, so an upgrade that calls it cannot be enacted before the LIP-46 upgrade to v4.
+    function finalizeUpgrade_v5() external {
+        // Finalization for v4 --> v5
+        _checkContractVersion(4);
+        _updateContractVersion(5);
     }
 
     /**
