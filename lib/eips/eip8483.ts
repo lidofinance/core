@@ -1,9 +1,9 @@
-// Test support pinned to ethereum/sys-asm ff99c158 (PR 64): addresses and bytecode.
+// Test support pinned to ethereum/sys-asm 5557dd8b (PR 64): addresses and bytecode.
 import { ethers } from "hardhat";
 
 import { impersonate, log } from "lib";
 
-export const EIP8483_ADDRESS = "0x49712d0f0EB49256e45299F9b50F1Df6080A8483";
+export const EIP8483_ADDRESS = "0x8b60B223EedAaffD3d87794C0233a8cB540a8483";
 export const EIP8483_VERIFIER_ADDRESS = "0xF6CC809047689a1aDf3cee4F53D6F1aA980c8483";
 
 const EIP8483_RUNTIME =
